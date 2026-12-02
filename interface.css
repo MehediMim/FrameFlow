@@ -1,4 +1,6 @@
 /* Shared UI components. Load after page-specific layouts; keep map artwork independent. */
+.modes .ff-video-studio-link{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;min-height:32px;color:var(--ff-muted);font:500 12px var(--ff-font-body);text-decoration:none;border:1px solid var(--ff-border);border-radius:var(--ff-radius);white-space:nowrap;background:var(--ff-surface)}
+.modes .ff-video-studio-link:hover{color:var(--ff-text);background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
 :root{--bg:var(--ff-bg);--panel:var(--ff-panel);--line:var(--ff-border);--text:var(--ff-text);--muted:var(--ff-muted);--accent:var(--ff-accent)}
 body{font-family:var(--ff-font-body)}
 .ff-icon{display:inline-block;width:var(--ff-icon-size);height:var(--ff-icon-size);flex:0 0 var(--ff-icon-size);vertical-align:middle;pointer-events:none}
@@ -8,12 +10,12 @@ body.ff-unified #mapStudio :is(.add-grid,.m-presets) b{display:inline-flex;align
 /* Secondary actions use neutral surfaces. Primary actions and selected states carry lime. */
 body.ff-unified :is(button,.help),.guide-header .studio-link,.player-controls button,.lesson-footer button,#clearSearch{border-radius:var(--ff-radius);font-family:var(--ff-font-body);font-weight:500}
 body.ff-unified button:not(.ff-color-chip):not(.m-key):not(.diamond):not([data-war-jump]):not(.m-hit-menu-item){transition:background-color .15s,border-color .15s,color .15s}
-body.ff-unified>header button,body.ff-unified #mapStudio :is(.stagebar button,.transport button,.timeline-tools button,.layer-actions button,.starter button),.player-controls button,.lesson-footer button,#clearSearch{background:var(--ff-surface);color:var(--ff-text);border:1px solid var(--ff-border);border-radius:var(--ff-radius);min-height:var(--ff-control-height);padding:6px 10px;line-height:1.4}
-body.ff-unified>header button:hover,body.ff-unified #mapStudio :is(.stagebar button,.transport button,.timeline-tools button,.layer-actions button,.starter button):hover,.player-controls button:hover,.lesson-footer button:hover,#clearSearch:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
+body.ff-unified>header button,body.ff-unified :is(#mapStudio,.video-studio-shell) :is(.stagebar button,.transport button,.timeline-tools button,.layer-actions button,.starter button),.player-controls button,.lesson-footer button,#clearSearch{background:var(--ff-surface);color:var(--ff-text);border:1px solid var(--ff-border);border-radius:var(--ff-radius);min-height:var(--ff-control-height);padding:6px 10px;line-height:1.4}
+body.ff-unified>header button:hover,body.ff-unified :is(#mapStudio,.video-studio-shell) :is(.stagebar button,.transport button,.timeline-tools button,.layer-actions button,.starter button):hover,.player-controls button:hover,.lesson-footer button:hover,#clearSearch:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
 body.ff-unified>header button.primary,body.ff-unified #mapStudio .transport button.primary,.guide-header .studio-link{background:var(--ff-accent);color:var(--ff-on-accent);border:1px solid var(--ff-accent);font-weight:700}
 body.ff-unified .modes button.on{background:var(--ff-surface-hover);color:var(--ff-text);box-shadow:inset 0 -2px var(--ff-accent)}
 body.ff-unified>header{background:var(--ff-panel);border-color:var(--ff-border)}
-body.ff-unified>header #mProjectName{background:var(--ff-control);border-radius:var(--ff-radius);color:var(--ff-text);font-family:var(--ff-font-body)}
+body.ff-unified>header :is(#mProjectName,#vName){background:var(--ff-control);border-radius:var(--ff-radius);color:var(--ff-text);font-family:var(--ff-font-body)}
 body.ff-unified :is(button,input,select,textarea,summary):focus-visible{outline-color:var(--ff-focus)}
 body.ff-unified .support-link,#landing .support-link{background:transparent;border-color:var(--ff-border);color:var(--ff-muted);border-radius:var(--ff-radius)}
 body.ff-unified .support-link:hover,#landing .support-link:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong);color:var(--ff-text)}
@@ -76,8 +78,8 @@ body.ff-unified #mapStudio .transport{display:grid;grid-template-columns:minmax(
 body.ff-unified #mapStudio .transport .time{font-size:11px;white-space:nowrap}
 body.ff-unified #mapStudio .transport>label{justify-self:end;min-width:0}
 body.ff-unified #mapStudio .transport .play-controls{display:flex;justify-self:center;gap:4px;flex-wrap:nowrap}
-body.ff-unified #mapStudio .transport .play-controls button{display:grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;line-height:1;border-radius:var(--ff-radius)}
-body.ff-unified #mapStudio .transport .play-controls button:is(.active,[aria-pressed=true]),body.ff-unified #mapStudio .timeline-tools button[aria-pressed=true]{background:var(--ff-selection);color:var(--ff-accent);border-color:var(--ff-selection-border);box-shadow:inset 0 -2px var(--ff-accent)}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .transport .play-controls button{display:grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;line-height:1;border-radius:var(--ff-radius)}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .transport .play-controls button:is(.active,[aria-pressed=true]),body.ff-unified #mapStudio .timeline-tools button[aria-pressed=true]{background:var(--ff-selection);color:var(--ff-accent);border-color:var(--ff-selection-border);box-shadow:inset 0 -2px var(--ff-accent)}
 body.ff-unified #mapStudio .timeline-head{height:auto;min-height:44px;flex:0 0 auto;padding:6px 10px;gap:8px 12px;flex-wrap:wrap}
 body.ff-unified #mapStudio .timeline-tools{gap:8px;flex-wrap:wrap}
 body.ff-unified #mapStudio .ff-magnet-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:106px}
@@ -121,17 +123,17 @@ body.ff-unified #mapStudio .ff-row-actions>button[data-row-action=delete]:hover{
 .search-wrap input{font-family:var(--ff-font-body);font-size:12px}
 @media(prefers-reduced-motion:reduce){body.ff-unified button{transition:none}}
 /* Compact toolbars retain descriptive tooltips and accessible names. */
-body.ff-unified>header button.ff-icon-button,body.ff-unified #mapStudio :is(.stagebar,.ff-preview-actions,.timeline-tools) button.ff-icon-button{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:var(--ff-radius);line-height:1}
+body.ff-unified>header button.ff-icon-button,body.ff-unified :is(#mapStudio,.video-studio-shell) :is(.stagebar,.ff-preview-actions,.timeline-tools) button.ff-icon-button{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:var(--ff-radius);line-height:1}
 body.ff-unified #mapStudio .ff-magnet-toggle.ff-icon-button::before{content:none}
-body.ff-unified>header button.ff-icon-button svg,body.ff-unified #mapStudio button.ff-icon-button svg{width:18px;height:18px}
+body.ff-unified>header button.ff-icon-button svg,body.ff-unified :is(#mapStudio,.video-studio-shell) button.ff-icon-button svg{width:18px;height:18px}
 body.ff-unified #mapStudio .ff-magnet-toggle[aria-pressed=true]{background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent);box-shadow:inset 0 -2px var(--ff-accent)}
 /* One bottom bar leaves the space above the map available for the preview. */
-body.ff-unified #mapStudio .transport.ff-preview-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:8px 12px;height:auto;min-height:52px;flex:0 0 auto}
-body.ff-unified #mapStudio .ff-playback-status{display:flex;flex-direction:column;gap:2px;flex:0 0 auto;min-width:90px}
-body.ff-unified #mapStudio .ff-playback-status>span:not(.time){color:var(--ff-muted);font-size:9px;line-height:1.3;white-space:nowrap}
-body.ff-unified #mapStudio .ff-playback-status b{font-weight:400}
-body.ff-unified #mapStudio .ff-preview-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto;margin-left:auto}
-body.ff-unified #mapStudio .ff-preview-actions .canvas-zoom{display:flex;align-items:center;gap:4px}
-body.ff-unified #mapStudio .transport.ff-preview-toolbar>label{flex:0 0 auto;white-space:nowrap}
-body.ff-unified #mapStudio .ff-preview-actions button.active{background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent)}
-@container ff-preview (max-width:760px){body.ff-unified #mapStudio .ff-preview-actions{justify-content:flex-end;flex-basis:100%;padding-top:6px;border-top:1px solid var(--ff-border)}}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .transport.ff-preview-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:8px 12px;height:auto;min-height:52px;flex:0 0 auto}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-playback-status{display:flex;flex-direction:column;gap:2px;flex:0 0 auto;min-width:90px}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-playback-status>span:not(.time){color:var(--ff-muted);font-size:9px;line-height:1.3;white-space:nowrap}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-playback-status b{font-weight:400}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-preview-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto;margin-left:auto}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-preview-actions .canvas-zoom{display:flex;align-items:center;gap:4px}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .transport.ff-preview-toolbar>label{flex:0 0 auto;white-space:nowrap}
+body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-preview-actions button.active{background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent)}
+@container ff-preview (max-width:760px){body.ff-unified :is(#mapStudio,.video-studio-shell) .ff-preview-actions{justify-content:flex-end;flex-basis:100%;padding-top:6px;border-top:1px solid var(--ff-border)}}

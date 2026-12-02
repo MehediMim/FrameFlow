@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { GRAPHIC_TEMPLATES } from '../video-graphic-templates.mjs';
+import { graphicDataFor } from '../video-graphics.mjs';
+import { parseGraphicRows, chartData, diagramData, normalizeGraphic, normalizeTypography } from '../video-graphics-data.mjs';
+import { newVideoProject, validateVideoProject, makeClip } from '../video-project.mjs';
+import { makeTemplateLayer } from '../video-templates.mjs';
+
+const project=newVideoProject(),asset={id:'source',type:'image',name:'source.png',duration:12,width:1280,height:720};
+project.media=[asset];project.clips=[makeClip(asset)];
+for(const preset of GRAPHIC_TEMPLATES){
+  assert.doesNotThrow(()=>graphicDataFor(preset,preset.graphic),preset.id);
+  const layer=makeTemplateLayer(preset.id,0,project);
+  layer.typography={...layer.typography,fontFamily:'Georgia',textColor:'#ea12bc',fontSize:63};
+  layer.graphic={...layer.graphic,revealSeconds:4.5,prefix:'$',decimals:2};
+  project.layers=[layer];
+  const restored=validateVideoProject(JSON.parse(JSON.stringify(project))).layers[0];
+  assert.deepEqual(restored.typography,layer.typography,preset.id+' typography persists');
+  assert.deepEqual(restored.graphic,layer.graphic,preset.id+' data persists');
+}
+assert.deepEqual(parseGraphicRows('Name,Note\r\n"North, east","He said ""go"""'),[['Name','Note'],['North, east','He said "go"']]);
+assert.deepEqual(parseGraphicRows('Name\tValue\nAlpha\t12'),[['Name','Value'],['Alpha','12']]);
+assert.deepEqual(parseGraphicRows('Name;Value\nAlpha;12'),[['Name','Value'],['Alpha','12']]);
+assert.deepEqual(parseGraphicRows('"Name, full";Value\nAlpha;12'),[['Name, full','Value'],['Alpha','12']]);
+assert.throws(()=>parseGraphicRows('"unclosed'),/quoted cell/);
+assert.throws(()=>parseGraphicRows(Array.from({length:66},()=> 'a,b').join('\n')),/64/);
+assert.deepEqual(chartData('Label,X,Y\nA,-10,20','scatter').points[0].values,[-10,20]);
+assert.equal(chartData('Name,2020,2021\nA,10,15','race').headings[1],'2020');
+assert.throws(()=>chartData('Label,Value\nA,0','pie'),/positive/);
+assert.throws(()=>chartData('Label,Value\nA,-1','donut'),/non-negative/);
+assert.throws(()=>chartData('Label,Value\nA,12\nB,no','bar'),/numeric/);
+assert.throws(()=>diagramData('ID,Label\na,One\na,Two','','network'),/unique/);
+assert.throws(()=>diagramData('ID,Label\na,One','From,To\na,b','network'),/existing/);
+assert.throws(()=>diagramData('Source,Target,Value\na,b,10\nb,a,10','','sankey'),/cycles/);
+assert.throws(()=>diagramData('Task,Start,End\nBuild,3,2','','gantt'),/after/);
+assert.deepEqual(diagramData('Task,Start,End\nBuild,"1,000","2,000"','','gantt').rows[0],['Build',1000,2000]);
+const family=diagramData('ID,Label,Parent\na,Alex,\nb,Sam,\nc,Child,a|b','','family-tree');
+assert.equal(family.edges.length,2);assert.equal(family.levels.get('c'),1);
+const flow=GRAPHIC_TEMPLATES.find(p=>p.id==='diagram-flowchart');
+assert.equal(graphicDataFor(flow,flow.graphic).levels.get('finish'),3,'Flowchart loops keep readable forward levels');
+assert.throws(()=>graphicDataFor(GRAPHIC_TEMPLATES.find(p=>p.id==='table-data'),{rows:'A,B\n1'}),/same number/);
+assert.equal(normalizeGraphic({maximum:0,decimals:20}).decimals,4);
+assert.ok(normalizeGraphic({maximum:0}).maximum>0);
+assert.equal(normalizeTypography({fontFamily:'url(evil)',textColor:'red'}).fontFamily,'Arial');
+assert.doesNotThrow(()=>normalizeGraphic(null));assert.doesNotThrow(()=>normalizeTypography(null));
+console.log(`Graphics: ${GRAPHIC_TEMPLATES.length} preset datasets, editable data/style roundtrips, CSV/TSV, signed charts, graph parents/loops, and invalid data checks passed.`);

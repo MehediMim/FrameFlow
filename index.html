@@ -34,7 +34,7 @@ body.landing #landing{display:block}
 <section id="landing" aria-label="FrameFlow Map Studio home">
   <nav class="mh-nav" aria-label="Main navigation">
     <a class="mh-brand" href="#home" aria-label="FrameFlow Map Studio home"><span class="mh-brand-mark" aria-hidden="true">◈</span><span>FrameFlow<small>MAP STUDIO <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span></small></span></a>
-    <div class="mh-nav-links"><a href="#acts">Campaign</a><a href="#journeys">Exploration</a><a href="#regions">Conquest</a><a href="#campaign">War</a><a href="#units">Armies</a><a href="#feature-library">All tools</a><a href="guide.html">Animated guide</a><a href="#support">Support</a></div>
+    <div class="mh-nav-links"><a href="#acts">Campaign</a><a href="#journeys">Exploration</a><a href="#regions">Conquest</a><a href="#campaign">War</a><a href="#units">Armies</a><a href="#feature-library">All tools</a><a href="video.html">Video Studio</a><a href="guide.html">Animated guide</a><a href="#support">Support</a></div>
     <a class="mh-button mh-button-small mh-primary" href="#map">Open Map Studio <span aria-hidden="true">↗</span></a>
   </nav>
   <main class="mh-main" id="homeContent">
@@ -249,7 +249,7 @@ body.landing #landing{display:block}
 <script type="module" src="landing-showcase.mjs"></script>
 <script type="module" src="landing-war.mjs?v=campaign-landing-1"></script>
 
-<header><a class="brand" id="homeLink" href="#home" title="Back to home" aria-label="FrameFlow home"><span class="logo">◈</span> FrameFlow <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span><small>MAP STUDIO</small></a><nav class="modes" aria-label="Studio"><button data-mode="map" class="on">Map Studio</button></nav><input id="mProjectName" class="map-only" aria-label="Map project name" value="Untitled map"><span id="mSaveState" class="muted map-only">Saved locally</span><button id="mUndo" class="map-only" title="Undo (Ctrl Z)">↶</button><button id="mRedo" class="map-only" title="Redo (Ctrl Shift Z)">↷</button><button id="mOpen" class="map-only">Open</button><button id="mSave" class="map-only">Save project</button><button id="mExport" class="map-only primary">Export video ↗</button></header>
+<header><a class="brand" id="homeLink" href="#home" title="Back to home" aria-label="FrameFlow home"><span class="logo">◈</span> FrameFlow <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span><small>MAP STUDIO</small></a><nav class="modes" aria-label="Studio"><button data-mode="map" class="on">Map Studio</button><a class="ff-video-studio-link" href="video.html">Video Studio</a></nav><input id="mProjectName" class="map-only" aria-label="Map project name" value="Untitled map"><span id="mSaveState" class="muted map-only">Saved locally</span><button id="mUndo" class="map-only" title="Undo (Ctrl Z)">↶</button><button id="mRedo" class="map-only" title="Redo (Ctrl Shift Z)">↷</button><button id="mOpen" class="map-only">Open</button><button id="mSave" class="map-only">Save project</button><button id="mExport" class="map-only primary">Export video ↗</button></header>
 <div id="mapStudio">
 <link rel="stylesheet" href="map-storyboard.css">
 <link rel="stylesheet" href="storyboard-ai-copy.css">
@@ -397,7 +397,7 @@ function routeStudio() {
   }
   document.body.classList.toggle('landing', !studio);
   if (studio) {
-    document.querySelector(`.modes [data-mode="${mode}"]`).click();
+    if (!document.body.classList.contains('mode-map')) document.querySelector(`.modes [data-mode="${mode}"]`).onclick?.();
     document.title = 'FrameFlow — Map Studio';
     document.getElementById('homeLink').focus({ preventScroll: true });
     window.dispatchEvent(new Event('resize'));
@@ -410,15 +410,19 @@ function routeStudio() {
   }
 }
 window.addEventListener('hashchange', routeStudio);
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('pageshow', routeStudio);
+function bindStudioNavigation() {
   document.querySelectorAll('.modes [data-mode]').forEach(button => {
     button.addEventListener('click', () => {
       const hash = '#' + button.dataset.mode;
       if (location.hash !== hash) history.replaceState(null, '', hash);
+      routeStudio();
     });
   });
   routeStudio();
-}, { once: true });
+}
+if (document.readyState === 'loading' || !document.querySelector('.modes [data-mode="map"]').onclick) window.addEventListener('DOMContentLoaded', bindStudioNavigation, { once: true });
+else bindStudioNavigation();
 
 </script><script type="module">
 // FrameFlow shared color presets. Automatically enhances every existing and future

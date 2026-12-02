@@ -123,11 +123,14 @@ body.video-studio .v-header>button{min-height:34px}
 .v-timeline-tools b{font-size:11px}
 .v-timeline-tools span,.v-timeline-tools label{font-size:10px}
 .v-timeline-tools button{font-size:10px;padding:6px 10px;min-height:32px}
-#vTimelineContent{padding-left:var(--ff-left)}
+.v-timeline-scroll{display:flex;isolation:isolate}
+.v-timeline-labels{position:sticky;left:0;flex:0 0 var(--ff-left);width:var(--ff-left);align-self:stretch;z-index:4;background:var(--ff-panel)}
+.v-track-label-spacer{height:30px;border-bottom:1px solid #33383d;border-right:1px solid var(--ff-border)}
+#vTimelineContent{padding-left:0;flex:0 0 auto}
 .v-ruler{height:30px;border-bottom:1px solid #33383d;background:#1d2125}
 .v-tick{font-size:9px;border-left-color:#454c54}
 .v-track{height:37px;border-bottom-color:#252a2e;background:repeating-linear-gradient(to right,transparent,transparent 64px,#ffffff03 64px,#ffffff03 65px)}
-.v-track-label{left:calc(-1 * var(--ff-left));width:var(--ff-left);padding:0 17px;gap:8px;font-size:10px;height:37px;border-right:1px solid var(--ff-border)}
+.v-track-label{position:relative;left:auto;top:auto;width:100%;padding:0 17px;gap:8px;font-size:10px;height:37px;border-right:1px solid var(--ff-border);border-bottom:1px solid #252a2e}
 .v-clip{top:6px;height:25px;padding:0 10px;border-radius:5px;border-color:#4cc9f0;background:#4cc9f055;color:#fff;font-size:9px}
 .v-clip:hover{background:#4cc9f077;border-color:#4cc9f0}
 .v-clip.v-overlay{background:#9fd3ee55;border-color:#9fd3ee;color:#fff}

@@ -239,6 +239,8 @@ try {
   await click('#vStart');
   console.log('Mouse dragging works on the ruler and playhead, pauses playback, handles scrolling/zoom, and releases outside the timeline.');
   const beforeZoomProject=await readProject();
+  const timelineLabels=()=>evaluate(`(()=>{const label=document.querySelector('.v-track-label'),box=label.getBoundingClientRect(),css=getComputedStyle(label);return {left:box.left,width:box.width,height:box.height,fontSize:css.fontSize}})()`);
+  const fixedLabels=await timelineLabels();
   const originalPixels=await evaluate(`({width:document.querySelector('#vCanvas').width,height:document.querySelector('#vCanvas').height})`);
   await click('.v-editor [data-zoom=actual]');
   assert.equal(await evaluate(`document.querySelector('#vCanvas').getBoundingClientRect().width`),originalPixels.width,'100% preview uses actual pixels');
@@ -255,6 +257,7 @@ try {
   await click('.v-editor [data-zoom=fit]');
   assert.equal(await evaluate(`document.querySelector('.v-stage').scrollLeft+document.querySelector('.v-stage').scrollTop`),0,'Fit resets preview panning');
   assert.deepEqual(await evaluate(`({width:document.querySelector('#vCanvas').width,height:document.querySelector('#vCanvas').height})`),originalPixels,'Preview zoom preserves export resolution');
+  assert.deepEqual(await timelineLabels(),fixedLabels,'Preview zoom leaves timeline labels unchanged');
   await evaluate(`(()=>{const zoom=document.querySelector('#vTimelineZoom');zoom.value=160;zoom.dispatchEvent(new Event('input'));document.querySelector('#vTimelineScroll').scrollLeft=600})()`);
   const wheelPoint=await point(8);
   const beforeWheel=await evaluate(`+document.querySelector('#vTimelineZoom').value`);
@@ -262,11 +265,23 @@ try {
   await waitFor(`+document.querySelector('#vTimelineZoom').value>${beforeWheel}`);
   const anchoredTime=await evaluate(`(${wheelPoint.x}-document.querySelector('#vRuler').getBoundingClientRect().left)/+document.querySelector('#vTimelineZoom').value`);
   assert.ok(Math.abs(anchoredTime-8)<.02,'Timeline wheel zoom keeps the time under the cursor fixed');
+  assert.deepEqual(await timelineLabels(),fixedLabels,'Timeline zoom and horizontal scrolling keep the label column fixed');
+  await evaluate(`(()=>{const zoom=document.querySelector('#vTimelineZoom');zoom.value=300;zoom.dispatchEvent(new Event('input'));const scroll=document.querySelector('#vTimelineScroll');scroll.scrollLeft=scroll.scrollWidth;scroll.scrollTop=37})()`);
+  assert.deepEqual(await timelineLabels(),fixedLabels,'Slider zoom and scrolling to the end preserve label size and position');
+  assert.equal(await evaluate(`(()=>{const names=[...document.querySelectorAll('.v-track-label')],rows=[...document.querySelectorAll('.v-track')];return names.length===rows.length&&names.every((label,i)=>Math.abs(label.getBoundingClientRect().top-rows[i].getBoundingClientRect().top)<1)})()`),true,'Labels stay aligned with their rows during vertical scrolling');
+  await evaluate(`document.querySelector('#vTimelineScroll').scrollTop=0`);
+  const labelPoint=await evaluate(`(()=>{const rect=document.querySelector('.v-track-label').getBoundingClientRect();return{x:rect.left+30,y:rect.top+15}})()`);
+  assert.equal(await evaluate(`document.elementFromPoint(${labelPoint.x},${labelPoint.y}).closest('.v-timeline-labels')!==null`),true,'Scrolled clips and the playhead remain behind the frozen label pane');
+  const beforeLabelClick=await evaluate(`+document.querySelector('#vSeek').value`);
+  await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...labelPoint,button:'left',buttons:1,clickCount:1});
+  await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...labelPoint,button:'left',buttons:0,clickCount:1});
+  assert.equal(await evaluate(`+document.querySelector('#vSeek').value`),beforeLabelClick,'Clicking track labels does not seek hidden clips');
+  await writeFile(join(tmpdir(),'frameflow-video-timeline-zoom.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await click('#vFitTimeline');
   assert.equal(await evaluate(`document.querySelector('#vTimelineScroll').scrollLeft`),0);
   assert.equal(await evaluate(`document.querySelector('#vTimelineScroll').scrollWidth<=document.querySelector('#vTimelineScroll').clientWidth+1`),true,'Fit timeline fits the complete film');
   assert.deepEqual(await readProject(),beforeZoomProject,'Workspace zoom does not alter source clips, project settings or timing');
-  console.log('Preview zoom, Ctrl+wheel, actual size, fit, middle-button panning, cursor-centered timeline zoom, and Fit timeline pass without changing the film.');
+  console.log('Preview zoom, Ctrl+wheel, actual size, fit, middle-button panning, cursor-centered timeline zoom, frozen aligned labels, and Fit timeline pass without changing the film.');
   const addGraphic=async(category,id,edit)=>{
     await click('#vStart');await change('#vCategory',category);await click('[data-template="'+id+'"]');
     if(edit)await edit();await click('#vAddTemplate');await waitFor(`!document.querySelector('#vTemplateDialog').open`);

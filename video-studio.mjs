@@ -72,7 +72,7 @@ function setTime(value) {
   if (document.activeElement !== $('#vCurrentTime')) $('#vCurrentTime').value = time.toFixed(2);
   $('#vCurrentTime').max = Math.max(0, durationOf(project) - 1 / project.fps);
   $('#vCurrentTime').step = 1 / project.fps;
-  $('#vPlayhead').style.left = `${trackLabelWidth() + time * +$('#vTimelineZoom').value}px`;
+  $('#vPlayhead').style.left = `${time * +$('#vTimelineZoom').value}px`;
   $('#vPlayhead').setAttribute('aria-valuemax', String(Math.max(0, durationOf(project) - 1 / project.fps)));
   $('#vPlayhead').setAttribute('aria-valuenow', String(time));
   $('#vPlayhead').setAttribute('aria-valuetext', formatTime(time));
@@ -180,22 +180,28 @@ function renderTimeline() {
   if (timelineAutoFit) $('#vTimelineZoom').value = clamp(($('#vTimelineScroll').clientWidth - trackLabelWidth() - 80) / durationOf(project), +$('#vTimelineZoom').min, +$('#vTimelineZoom').max);
   const scale = +$('#vTimelineZoom').value, duration = durationOf(project), labelWidth = trackLabelWidth(), width = Math.max(duration * scale + 80, $('#vTimelineScroll').clientWidth - labelWidth);
   renderedTimelineScale = scale;
-  $('#vTimelineContent').style.width = `${width + labelWidth}px`;
+  $('#vTimelineContent').style.width = `${width}px`;
   const step = Math.max(1, Math.ceil(65 / scale)), ticks = [];
   for (let second = 0; second <= duration; second += step) ticks.push(`<span class="v-tick" style="left:${second * scale}px">${formatTime(second).split('.')[0]}</span>`);
   $('#vRuler').innerHTML = ticks.join('');
   const bar = (item, start, type = '') => `<button class="v-clip ${type}" data-item="${esc(item.id)}" aria-pressed="${item.id === selection}" title="${esc(item.name)} · ${formatTime(start)} · ${formatTime(item.duration)}" style="left:${start * scale}px;width:${Math.max(12, item.duration * scale - 2)}px"><small>${type === '' ? '▣' : type === 'v-audio' ? '♫' : '◇'}</small>${esc(item.name)}</button>`;
   const clips = clipRanges(project);
-  let rows = `<div class="v-track"><span class="v-track-label">Background <small>source</small></span>${clips.length ? clips.map(c => bar(c, c.start)).join('') : '<p class="v-timeline-empty">Upload footage or try the example to begin.</p>'}</div>`;
+  const labels = ['Background <small>source</small>'];
+  let rows = `<div class="v-track">${clips.length ? clips.map(c => bar(c, c.start)).join('') : '<p class="v-timeline-empty">Upload footage or try the example to begin.</p>'}</div>`;
   for (const layer of project.layers) {
     const type = layer.templateId === 'audio' ? 'v-audio' : templateById(layer.templateId)?.kind === 'effect' ? 'v-effect' : 'v-overlay';
-    rows += `<div class="v-track"><span class="v-track-label">${type === 'v-audio' ? 'Audio' : type === 'v-effect' ? 'Effect' : 'Template'}</span>${bar(layer, layer.start, type)}</div>`;
+    labels.push(type === 'v-audio' ? 'Audio' : type === 'v-effect' ? 'Effect' : 'Template');
+    rows += `<div class="v-track">${bar(layer, layer.start, type)}</div>`;
   }
-  if (!project.layers.length) rows += '<div class="v-track"><span class="v-track-label">Templates</span><p class="v-timeline-empty">Pick a title, pop-up, transition, or effect from the library.</p></div>';
+  if (!project.layers.length) {
+    labels.push('Templates');
+    rows += '<div class="v-track"><p class="v-timeline-empty">Pick a title, pop-up, transition, or effect from the library.</p></div>';
+  }
+  $('#vTimelineLabels').innerHTML = '<div class="v-track-label-spacer" aria-hidden="true"></div>' + labels.map(label => `<div class="v-track-label">${label}</div>`).join('');
   $('#vTracks').innerHTML = rows;
   $('#vTimelineCount').textContent = `${project.clips.length} clip${project.clips.length === 1 ? '' : 's'} · ${project.layers.length} layers`;
   $('#vTracks').querySelectorAll('[data-item]').forEach(button => button.onclick = () => selectItem(button.dataset.item, true));
-  $('#vPlayhead').style.left = `${labelWidth + time * scale}px`;
+  $('#vPlayhead').style.left = `${time * scale}px`;
 }
 const field = (label, key, value, type = 'text', extra = '') => `<label>${label}<input data-field="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 const mediaOptions = (kind, chosen) => project.media.filter(asset => kind === 'image' ? asset.type === 'image' : asset.type !== 'audio').map(asset => `<option value="${esc(asset.id)}" ${chosen === asset.id ? 'selected' : ''}>${esc(asset.name)}${media.get(asset.id) ? '' : ' · missing'}</option>`).join('');
@@ -564,7 +570,7 @@ function finishScrub(event) {
   if (timelineScroll.hasPointerCapture(pointerId)) timelineScroll.releasePointerCapture(pointerId);
 }
 timelineScroll.addEventListener('pointerdown', event => {
-  if (!canEdit() || event.button !== 0 || !event.isPrimary || event.target.closest('.v-clip,.v-track-label')) return;
+  if (!canEdit() || event.button !== 0 || !event.isPrimary || event.target.closest('.v-clip,.v-timeline-labels')) return;
   const handle = event.target.closest('#vPlayhead'), bounds = $('#vRuler').getBoundingClientRect();
   if (!handle && event.clientX < bounds.left) return;
   event.preventDefault(); pause();
@@ -591,8 +597,9 @@ $('#vPlayhead').addEventListener('keydown', event => {
 });
 function zoomTimeline(value, pointerX = null) {
   const viewport = timelineScroll.getBoundingClientRect(), ruler = $('#vRuler').getBoundingClientRect();
+  const contentLeft = viewport.left + trackLabelWidth();
   const playheadX = ruler.left + time * renderedTimelineScale;
-  const anchorX = pointerX ?? (playheadX >= viewport.left && playheadX <= viewport.right ? playheadX : viewport.left + viewport.width / 2);
+  const anchorX = pointerX === null ? (playheadX >= contentLeft && playheadX <= viewport.right ? playheadX : (contentLeft + viewport.right) / 2) : clamp(pointerX, contentLeft, viewport.right);
   const anchorTime = Math.max(0, (anchorX - ruler.left) / renderedTimelineScale);
   timelineAutoFit = false;
   $('#vTimelineZoom').value = clamp(value, +$('#vTimelineZoom').min, +$('#vTimelineZoom').max);

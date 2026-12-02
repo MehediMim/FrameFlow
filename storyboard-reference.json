@@ -84,6 +84,7 @@
       "texture",
       "imagery",
       "terrain",
+      "mapDetails",
       "lighting",
       "atlasLabels",
       "labelStyle",
@@ -172,7 +173,18 @@
       "shallow": "#7fc8ed",
       "deep": "#246c93",
       "highlightColor": "#e8be4f",
-      "highlightOpacity": 0.85
+      "highlightOpacity": 0.85,
+      "contours": false,
+      "contourInterval": 100,
+      "contourColor": "#8d765a",
+      "contourOpacity": 0.38
+    },
+    "mapDetails": {
+      "enabled": false,
+      "names": false,
+      "terrain": false,
+      "opacity": 1,
+      "terrainOpacity": 0.6
     },
     "lighting": {
       "enabled": false,
@@ -185,6 +197,12 @@
       "shadowStrength": 1
     },
     "atlasLabels": {
+      "visible": true,
+      "baseOpacity": 1,
+      "topographicCities": true,
+      "regions": true,
+      "roadNames": false,
+      "naturalNames": false,
       "countries": false,
       "oceans": false,
       "declutter": true,
@@ -917,6 +935,10 @@
       {
         "id": "relief",
         "label": "Cartographic Relief"
+      },
+      {
+        "id": "topographic",
+        "label": "Topographic · contours, roads & towns"
       },
       {
         "id": "earth",
@@ -1829,6 +1851,22 @@
       {
         "id": "column",
         "label": "Column"
+      },
+      {
+        "id": "diagonalDown",
+        "label": "Diagonal row ↘ · 30°"
+      },
+      {
+        "id": "diagonalUp",
+        "label": "Diagonal row ↗ · 30°"
+      },
+      {
+        "id": "isometricGrid",
+        "label": "Isometric grid"
+      },
+      {
+        "id": "isometricStaggered",
+        "label": "Isometric staggered ranks"
       },
       {
         "id": "staggered",

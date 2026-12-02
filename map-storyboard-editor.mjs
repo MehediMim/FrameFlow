@@ -1,7 +1,7 @@
 import { makeAction, makeShot, ACTION_TYPES, PRESETS, validateMapProject } from './map-engine.mjs?v=shape-sizing-1';
 
 export const STORYBOARD_MAX_BYTES=5e6;
-export const PROJECT_SETTING_FIELDS=['width','height','theme','texture','imagery','terrain','lighting','atlasLabels','labelStyle','area','graticule','mapBackground','armyPresets','camera'];
+export const PROJECT_SETTING_FIELDS=['width','height','theme','texture','imagery','terrain','mapDetails','lighting','atlasLabels','labelStyle','area','graticule','mapBackground','armyPresets','camera'];
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function checkStoryboardData(value){
   if(!value||typeof value!=='object')return;

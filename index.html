@@ -303,13 +303,19 @@ body.landing #landing{display:block}
 <label hidden>Neighbouring countries <select id="mAreaNeighbors"><option value="dim">Dimmed</option><option value="show">Shown normally</option><option value="hide">Hidden</option></select></label>
 <label hidden><input type="checkbox" id="mAreaFit"> Frame the view on this country</label>
 <label hidden>Margin <span class="m-val" id="mAreaPadValue"></span><input id="mAreaPad" type="range" min="2" max="45" step="1"></label>
-<label class="m-chk"><input type="checkbox" id="mAreaName"> Show the country name</label>
-<label class="m-chk"><input type="checkbox" id="mAreaCities"> Show main cities</label>
 <p class="mini-label" id="mAreaNote"></p>
 </div>
 <label id="mMapStyleBox">Map style <select id="mTheme"></select></label>
 <label id="mImageryBox" hidden>Imagery source <select id="mImagery"></select><span class="mini-label" id="mImageryNote"></span></label>
 <div id="mTextureSlot"></div><div id="mAtlasLabels"></div><div id="mLabelStyle"></div>
+<section id="mMapDetailsBox" class="m-settings-group">
+<h4>Map details</h4>
+<label class="m-chk"><input id="mMapDetailsEnabled" type="checkbox"> Load roads, rivers &amp; buildings</label>
+<label id="mMapDetailsOpacityBox">Roads &amp; features opacity<input id="mMapDetailsOpacity" type="range" min="0" max="1" step=".01"><output id="mMapDetailsOpacityValue"></output></label>
+<label class="m-chk"><input id="mMapDetailsTerrain" type="checkbox"> Add terrain texture</label>
+<label id="mTerrainTextureOpacityBox">Terrain texture opacity<input id="mTerrainTextureOpacity" type="range" min="0" max="1" step=".01"><output id="mTerrainTextureOpacityValue"></output></label>
+<p class="mini-label" id="mMapDetailsNote"></p>
+</section>
 <section id="mLightingBox" class="m-settings-group">
 <h4>Sunlight &amp; day / night</h4>
 <button id="mAddSunlightEffect" type="button">Add animated Sunlight effect</button>
@@ -328,7 +334,7 @@ body.landing #landing{display:block}
 </section>
 <section id="mTerrainBox" class="m-settings-group" hidden>
 <h4>Terrain &amp; relief</h4>
-<p class="mini-label">Elevation tiles load for the visible map. Detail varies by location. Colors and shading apply to previews and exports.</p>
+<p class="mini-label" id="mTerrainNote">Elevation tiles load for the visible map. Detail varies by location. Colors and shading apply to previews and exports.</p>
 <label>Sun direction <input id="mTerrainAzimuth" type="range" min="0" max="360" step="5"><output id="mTerrainAzimuthValue"></output></label>
 <label>Sun altitude <input id="mTerrainAltitude" type="range" min="5" max="85" step="1"><output id="mTerrainAltitudeValue"></output></label>
 <label>Relief strength <input id="mTerrainStrength" type="range" min="0" max="1" step=".05"><output id="mTerrainStrengthValue"></output></label>
@@ -336,6 +342,9 @@ body.landing #landing{display:block}
 <label>Ambient shading <input id="mTerrainAmbient" type="range" min="0" max="1" step=".05"><output id="mTerrainAmbientValue"></output></label>
 <label class="m-chk"><input id="mTerrainMultidirectional" type="checkbox"> Softer multidirectional lighting</label>
 <label class="m-chk"><input id="mTerrainBathymetry" type="checkbox"> Ocean depth shading</label>
+<label class="m-chk"><input id="mTerrainContours" type="checkbox"> Elevation contours</label>
+<div class="two"><label>Contour interval (metres)<input id="mTerrainContourInterval" type="number" min="10" max="2000" step="10"></label><label>Contour color<input id="mTerrainContourColor" type="color"></label></div>
+<label>Contour opacity<input id="mTerrainContourOpacity" type="range" min="0" max="1" step=".05"><output id="mTerrainContourOpacityValue"></output></label>
 <div class="two"><label>Lowlands · 0 m<input id="mTerrainLow" type="color"></label><label>Uplands · 1,800 m<input id="mTerrainMiddle" type="color"></label></div>
 <label>Peaks · 6,000 m<input id="mTerrainHigh" type="color"></label>
 <div class="two"><label>Shallow water<input id="mTerrainShallow" type="color"></label><label>Deep ocean<input id="mTerrainDeep" type="color"></label></div>

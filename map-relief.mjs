@@ -5,6 +5,7 @@ export const RELIEF_DEFAULTS = Object.freeze({
   exaggeration: 3, multidirectional: true, bathymetry: true,
   low: '#596653', middle: '#89917f', high: '#b9bbaa',
   shallow: '#7fc8ed', deep: '#246c93', highlightColor: '#e8be4f', highlightOpacity: .85,
+  contours: false, contourInterval: 100, contourColor: '#8d765a', contourOpacity: .38,
 });
 export const RELIEF_ATTRIBUTION = 'Terrain: Mapzen / USGS / NOAA / Copernicus and contributors · frameflow terrain credits';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -15,10 +16,10 @@ export function validateRelief(s) {
   if (s === undefined) return;
   const bad = () => { throw Error('Invalid terrain settings.'); };
   if (!s || typeof s !== 'object' || Array.isArray(s)) bad();
-  for (const [k, lo, hi] of [['azimuth', 0, 360], ['altitude', 5, 85], ['strength', 0, 1], ['ambient', 0, 1], ['exaggeration', .5, 6], ['highlightOpacity', 0, 1]])
+  for (const [k, lo, hi] of [['azimuth', 0, 360], ['altitude', 5, 85], ['strength', 0, 1], ['ambient', 0, 1], ['exaggeration', .5, 6], ['highlightOpacity', 0, 1], ['contourInterval', 10, 2000], ['contourOpacity', 0, 1]])
     if (s[k] !== undefined && (!Number.isFinite(s[k]) || s[k] < lo || s[k] > hi)) bad();
-  for (const k of ['low', 'middle', 'high', 'shallow', 'deep', 'highlightColor']) if (s[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(s[k])) bad();
-  for (const k of ['multidirectional', 'bathymetry']) if (s[k] !== undefined && typeof s[k] !== 'boolean') bad();
+  for (const k of ['low', 'middle', 'high', 'shallow', 'deep', 'highlightColor', 'contourColor']) if (s[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(s[k])) bad();
+  for (const k of ['multidirectional', 'bathymetry', 'contours']) if (s[k] !== undefined && typeof s[k] !== 'boolean') bad();
 }
 export function decodeTerrarium(rgba) {
   const heights = new Float32Array(rgba.length / 4);
@@ -53,13 +54,36 @@ export function shadeRelief(heights, size, z, tileY, settings) {
       // Retain a bright continental shelf, then deepen rapidly down the slope.
       const depth = clamp((-h - 180) / 3500, 0, 1);
       const oceanBlend = depth * depth * (3 - 2 * depth);
-      const color = sea ? (s.bathymetry ? mix(shallow, deep, oceanBlend) : deep) : h < 1800 ? mix(low, mid, h / 1800) : mix(mid, high, (h - 1800) / 4200);
+      const color = s.textureOnly ? [128,128,128] : sea ? (s.bathymetry ? mix(shallow, deep, oceanBlend) : deep) : h < 1800 ? mix(low, mid, h / 1800) : mix(mid, high, (h - 1800) / 4200);
       const i = (y * size + x) * 4;
       for (let c = 0; c < 3; c++) out[i + c] = color[c] * shade;
-      out[i + 3] = 255;
+      out[i + 3] = s.textureOnly && sea ? 0 : 255;
     }
   }
   return out;
+}
+
+// Marching squares uses measured elevations; map zoom controls contour density.
+export function elevationContours(heights, size, interval) {
+  if(!Number.isFinite(interval)||interval<=0)throw Error('Invalid contour interval');
+  const segments = [];
+  for (let y = 0; y < size-1; y++) for (let x = 0; x < size-1; x++) {
+    const h = [heights[y*size+x],heights[y*size+x+1],heights[(y+1)*size+x+1],heights[(y+1)*size+x]];
+    const lo = Math.max(interval,Math.ceil(Math.min(...h)/interval)*interval), hi = Math.max(...h);
+    for (let level = lo; level <= hi; level += interval) {
+      const points = [], corners = [[x+.5,y+.5],[x+1.5,y+.5],[x+1.5,y+1.5],[x+.5,y+1.5]];
+      for (let edge=0;edge<4;edge++) {
+        const next=(edge+1)%4;
+        if ((h[edge]<level)===(h[next]<level)) continue;
+        const t=(level-h[edge])/(h[next]-h[edge]);
+        points.push([corners[edge][0]+(corners[next][0]-corners[edge][0])*t,corners[edge][1]+(corners[next][1]-corners[edge][1])*t]);
+      }
+      // Resolve saddle cells using the center's elevation.
+      if (points.length===4 && h.reduce((a,b)=>a+b,0)/4>=level) points.push(points.shift());
+      for (let i=0;i+1<points.length;i+=2) segments.push({level,a:points[i],b:points[i+1]});
+    }
+  }
+  return segments;
 }
 
 // Bounded decoded-height and styled-tile caches. Recoloring never refetches a DEM.
@@ -110,30 +134,30 @@ export function createRelief({ limit = 220, concurrency = 4, load = loadElevatio
     for (const e of styled.values()) { e.img?.close?.(); e.resolve(); }
     styled.clear(); queue.splice(0);
   };
-  const keyOf = (z, x, y) => `${generation}/${z}/${x}/${y}`;
+  const keyOf = (z, x, y, id='relief') => `${generation}/${id==='terrainTexture'?'texture':'relief'}/${z}/${x}/${y}`;
   api.retain = tiles => {
-    const visible = new Set(tiles.map(t => keyOf(t.z, t.x, t.y)));
+    const visible = new Set(tiles.map(t => keyOf(t.z, t.x, t.y,t.src)));
     for (let i = queue.length - 1; i >= 0; i--) {
-      const job = queue[i], key = keyOf(job.z, job.x, job.y);
+      const job = queue[i], key = keyOf(job.z, job.x, job.y,job.id);
       if (!visible.has(key)) { queue.splice(i, 1); styled.delete(key); job.e.resolve(); }
     }
   };
-  api.get = (_id, z, x, y) => {
-    const key = keyOf(z, x, y); let e = styled.get(key);
+  api.get = (id, z, x, y) => {
+    const key = keyOf(z, x, y,id); let e = styled.get(key);
     if (!e) {
       e = { img: null, state: 'loading' }; e.promise = new Promise(resolve => { e.resolve = resolve; });
-      styled.set(key, e); queue.push({ e, z, x, y, generation, settings: current }); pump(); trim(styled);
+      styled.set(key, e); queue.push({ e, z, x, y, id, generation, settings: id==='terrainTexture'?{...current,textureOnly:true}:current }); pump(); trim(styled);
     } else touch(styled, key, e);
     return e.img;
   };
-  api.peek = (_id, z, x, y) => styled.get(keyOf(z, x, y))?.img || null;
-  api.opacity = (_id, z, x, y) => {
-    const a = clamp((performance.now() - (styled.get(keyOf(z, x, y))?.time ?? 0)) / 240, 0, 1);
+  api.peek = (id, z, x, y) => styled.get(keyOf(z, x, y,id))?.img || null;
+  api.opacity = (id, z, x, y) => {
+    const a = clamp((performance.now() - (styled.get(keyOf(z, x, y,id))?.time ?? 0)) / 240, 0, 1);
     if (a < 1) api.onTile?.();
     return a;
   };
   api.ready = async (tiles, cancelled = () => false) => {
-    await Promise.all(tiles.map(t => { api.get(t.src, t.z, t.x, t.y); return styled.get(keyOf(t.z, t.x, t.y))?.promise; }));
+    await Promise.all(tiles.map(t => { api.get(t.src, t.z, t.x, t.y); return styled.get(keyOf(t.z, t.x, t.y,t.src))?.promise; }));
     if (cancelled()) throw new DOMException('Export cancelled.', 'AbortError');
   };
   api.prefetch = tiles => { for (const t of tiles) api.get(t.src, t.z, t.x, t.y); };
@@ -167,5 +191,16 @@ async function renderElevation(data, z, y, settings) {
   await new Promise(resolve => setTimeout(resolve, 0));
   const canvas = surface(data.size), ctx = canvas.getContext('2d');
   ctx.putImageData(new ImageData(shadeRelief(data.heights, data.size, z, y, settings), data.size, data.size), 0, 0);
+  if (settings.contours && settings.contourOpacity > 0 && z >= 5) {
+    const interval = Math.max(settings.contourInterval, z < 8 ? 1000 : z < 10 ? 500 : z < 12 ? 200 : 10);
+    const segments = elevationContours(data.heights,data.size,interval);
+    ctx.strokeStyle=settings.contourColor;ctx.globalAlpha=settings.contourOpacity;
+    for (const major of [false,true]) {
+      ctx.beginPath();ctx.lineWidth=major ? .9 : .45;
+      for(const s of segments)if((Math.round(s.level/interval)%5===0)===major){ctx.moveTo(...s.a);ctx.lineTo(...s.b);}
+      ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
   return canvas;
 }

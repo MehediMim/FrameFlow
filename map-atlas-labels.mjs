@@ -13,17 +13,25 @@ export const OCEAN_LABELS = Object.freeze([
   { name: 'Caribbean Sea', angle: -10, lon: -75, lat: 15 },
 ]);
 export const ATLAS_LABEL_DEFAULTS = Object.freeze({
+  visible: true, baseOpacity: 1, topographicCities: true, regions: true,
+  roadNames: false, naturalNames: false,
   countries: false, oceans: false, declutter: true, fitCountries: true, countryAngles: true, caps: false, size: 30, oceanSize: 23,
   font: 'Libre Baskerville', text: '#d5e3df', outline: '#172c30',
   opacity: .9, spacing: 8, haloWidth: .08, textPath: 'straight', curveAngle: 60, placement: 'map', scaleMode: 'world', referenceZoom: 3,
 });
 export const atlasLabelSettings = value => ({ ...ATLAS_LABEL_DEFAULTS, ...value });
+export const cityLabelsEnabled = project => typeof project.atlasLabels?.topographicCities === 'boolean' ? project.atlasLabels.topographicCities : project.area?.cities !== false;
+// Older maps used the city switch for local names. Preserve that choice until
+// the user explicitly chooses the new, independent region-name setting.
+export const regionLabelsEnabled = project => typeof project.atlasLabels?.regions === 'boolean'
+  ? project.atlasLabels.regions
+  : cityLabelsEnabled(project);
 export function validateAtlasLabels(s) {
   if (s === undefined) return;
   const bad = () => { throw Error('Invalid atlas label settings.'); };
   if (!s || typeof s !== 'object' || Array.isArray(s)) bad();
-  for (const k of ['countries', 'oceans', 'declutter', 'fitCountries', 'countryAngles', 'caps']) if (s[k] !== undefined && typeof s[k] !== 'boolean') bad();
-  for (const [k, lo, hi] of [['size', 6, 240], ['oceanSize', 6, 240], ['opacity', 0, 1], ['spacing', 0, 40], ['haloWidth', 0, 1], ['referenceZoom', 0, 14], ['curveAngle',-360,360]])
+  for (const k of ['visible', 'topographicCities', 'regions', 'roadNames', 'naturalNames', 'countries', 'oceans', 'declutter', 'fitCountries', 'countryAngles', 'caps']) if (s[k] !== undefined && typeof s[k] !== 'boolean') bad();
+  for (const [k, lo, hi] of [['baseOpacity',0,1], ['size', 6, 240], ['oceanSize', 6, 240], ['opacity', 0, 1], ['spacing', 0, 40], ['haloWidth', 0, 1], ['referenceZoom', 0, 14], ['curveAngle',-360,360]])
     if (s[k] !== undefined && (!Number.isFinite(s[k]) || s[k] < lo || s[k] > hi)) bad();
   for (const k of ['text', 'outline']) if (s[k] !== undefined && !/^#[a-f0-9]{6}$/i.test(s[k])) bad();
   if (s.textPath !== undefined && !['straight','arc'].includes(s.textPath)) bad();

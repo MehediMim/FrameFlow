@@ -16,7 +16,7 @@ const other=applyDocumentaryLook(newMapProject());p.terrain.low='#112233';p.atla
 assert.equal(other.terrain.low,DOCUMENTARY_TERRAIN.low,'preset values are independently editable');
 assert.equal(other.atlasLabels.size,27);
 delete p.terrain;
-assert.deepEqual(terrainSettingsOf(p),DOCUMENTARY_TERRAIN,'reset terrain uses the documentary palette');
+assert.deepEqual(terrainSettingsOf(p),{...RELIEF_DEFAULTS,...DOCUMENTARY_TERRAIN},'reset terrain uses the documentary palette and default contour settings');
 p.terrain={low:'#998877'};assert.equal(terrainSettingsOf(p).low,'#998877');
 assert.equal(terrainSettingsOf(newMapProject()).low,RELIEF_DEFAULTS.low,'existing themes keep their defaults');
 let configured;

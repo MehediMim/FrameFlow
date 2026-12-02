@@ -4,6 +4,7 @@ import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { migrateLegacyTravelAction } from './map-legacy-travel.mjs';
 import { mapStackOrder } from './map-layer-actions.mjs?v=map-order-1';
 import { mapBackgroundOf, validateMapBackground } from './map-background.mjs';
+import { mapDetailsOf, validateMapDetails } from './map-details.mjs';
 import { SCENE_PANEL_DEFAULTS, drawScenePanel, validateScenePanel } from './map-scene-panel.mjs';
 // FrameFlow Map Studio engine: vector world map, camera presets and map animations.
 // Pure JavaScript with no DOM access, so it can be unit tested and rendered headlessly.
@@ -21,7 +22,7 @@ import { validatePlaqueStyle } from './map-plaque-text.mjs';
 import { validatePathAnimation } from './map-path-animation.mjs?v=shape-sizing-1';
 import { validPolygon } from './map-area-selection.mjs';
 import { transformGroupObject, validateObjectGroups } from './map-object-groups.mjs';
-import { OCEAN_LABELS, atlasLabelSettings, validateAtlasLabels, countryLabelLayout } from './map-atlas-labels.mjs';
+import { OCEAN_LABELS, atlasLabelSettings, validateAtlasLabels, countryLabelLayout, regionLabelsEnabled, cityLabelsEnabled } from './map-atlas-labels.mjs';
 import { cameraPoseAt, cameraPairsOf, cameraPairOwnsField, cameraSampleAt, putCameraKey, CAMERA_FIELDS } from './map-camera.mjs?v=composed-follow-4';
 import { detailLevelOf, isLevelId } from './map-country-details.mjs';
 import { detailCountriesOf, targetFeatures, featureForTarget, borderSection, borderRingOf } from './map-regions.mjs';
@@ -59,6 +60,7 @@ export const THEMES = {
   kingdom: { label:'Kingdom strategy · illustrated', strategy:true, void:'#293d35', ocean:'#4a8f9f', land:['#85a350','#8baa56','#97a75b','#7f9b4b','#a0ad60'], border:'#4c663d', borderA:.4, bw:.7, grat:'#e1e4af', gratA:.12, dim:'#182c24', vignette:.14, pill:'rgba(47,49,32,.94)', pillText:'#f6ecd1' },
   documentary: { label: 'War documentary · colored terrain', relief: true, terrain: DOCUMENTARY_TERRAIN, territoryTint: .72, void: '#263d4a', ocean: '#345772', land: ['#4a9c91', '#866083', '#bf643c', '#b39a4d', '#537d94'], border: '#303d36', borderA: .42, bw: .75, grat: '#c8d4ca', gratA: .12, dim: '#192c30', vignette: .24, pill: 'rgba(38,49,43,.94)', pillText: '#eee6cf' },
   relief: { label: 'Cartographic Relief', relief: true, void: '#263f4b', ocean: '#246c93', land: ['#596653', '#596653', '#596653', '#596653', '#596653'], border: '#45534a', borderA: .42, bw: .65, grat: '#dce5da', gratA: .12, dim: '#14242a', vignette: .12, pill: 'rgba(31,43,42,.9)', pillText: '#f5f0dc' },
+  topographic: { label: 'Topographic · contours, roads & towns', relief: true, topographic: true, terrain: {low:'#dce4bc',middle:'#d5c49b',high:'#f3f1e6',shallow:'#b2d9e5',deep:'#80b4cb',strength:.65,ambient:.18,exaggeration:2,contours:true}, void:'#b9cdd1',ocean:'#80b4cb',land:['#dce4bc','#dce4bc','#dce4bc','#dce4bc','#dce4bc'],border:'#8f927c',borderA:.28,bw:.5,grat:'#727d68',gratA:.1,dim:'#263d33',vignette:0,pill:'rgba(247,246,231,.94)',pillText:'#354133' },
   earth: { label: 'Earth vector', void: '#0b1620', ocean: '#a8d5ee', land: ['#e3ebc6', '#dbe7bc', '#e8e8c8', '#d8e5c3', '#e5e1c1'], border: '#ffffff', borderA: .9, bw: 1.1, grat: '#ffffff', gratA: .28, dim: '#06121c', vignette: .16, pill: 'rgba(12,28,40,.9)', pillText: '#ffffff' },
   dark: { label: 'Night', void: '#03060a', ocean: '#0c1a28', land: ['#1a2a3a', '#1d2e3f', '#182736', '#1b2c3b', '#203243'], border: '#3d5b75', borderA: .95, bw: 1, grat: '#6f9bbd', gratA: .12, dim: '#000000', vignette: .35, pill: 'rgba(235,242,248,.92)', pillText: '#0b1620' },
   paper: { label: 'Paper atlas', void: '#d9cfb8', ocean: '#f3eddf', land: ['#e2d6bb', '#dccfb1', '#e5dac1', '#d9ccae', '#e0d3b8'], border: '#faf5e8', borderA: .95, bw: 1.2, grat: '#b9a98a', gratA: .35, dim: '#2a2113', vignette: .1, pill: 'rgba(52,40,22,.9)', pillText: '#fbf4e2' },
@@ -946,19 +948,27 @@ function planTiles(v, maxZoom, detail = 0) {
   }
 }
 /** Tiles a frame needs, so an export can wait for them (and prefetch the next frames) before drawing. */
+export function mapTileProvider(proj,geo) {
+  const theme=THEMES[proj.theme];
+  const details=mapDetailsOf(proj);
+  return details.enabled||details.names||(!theme?.relief&&details.terrain) ? geo.topographic || geo.relief : theme?.relief ? geo.relief : geo.imagery;
+}
 export function imageryNeeds(proj, geo, W, H, frame) {
   if(mapBackgroundOf(proj).mode!=='modern')return [];
-  const th = THEMES[proj.theme], provider = th?.relief ? geo.relief : geo.imagery;
-  if (!(th?.imagery || th?.relief) || !provider) return [];
-  if (th.relief) provider.configure(terrainSettingsOf(proj));
-  const id = th.relief ? 'relief' : proj.imagery || 'gibs', v = makeView(cameraAt(proj, geo, W, H, frame), W, H), plan = planTiles(v, provider.maxZoom(id), th.relief ? 1 : 0);
-  if (!plan) return [];
-  const seen = new Set(), out = [];
-  for (const t of plan.list) { const x = ((t.tx % plan.n) + plan.n) % plan.n, k = x + ',' + t.ty; if (!seen.has(k)) { seen.add(k); out.push({ src: id, z: plan.z, x, y: t.ty }); } }
+  const th=THEMES[proj.theme],details=mapDetailsOf(proj),v=makeView(cameraAt(proj,geo,W,H,frame),W,H),out=[];
+  const add=(id,provider,detail=0)=>{
+    if(!provider)return;
+    const plan=planTiles(v,provider.maxZoom(id),detail);if(!plan)return;
+    const seen=new Set();for(const t of plan.list){const x=((t.tx%plan.n)+plan.n)%plan.n,key=x+','+t.ty;if(!seen.has(key)){seen.add(key);out.push({src:id,z:plan.z,x,y:t.ty});}}
+  };
+  if(th?.relief || details.terrain)geo.relief?.configure(terrainSettingsOf(proj));
+  if(th?.relief)add('relief',geo.relief,1);
+  else {if(th?.imagery)add(proj.imagery||'gibs',geo.imagery);if(details.terrain)add('terrainTexture',geo.relief,1);}
+  if(details.enabled||details.names)add('topographic',geo.topographic);
   return out;
 }
-function tileMesh(ctx, v, img, X0, Y0, w, sx, sy, ss, n, height = w, sourceHeight = ss, partial = false) { // draw one tile as an n x n mesh of affine-mapped cells (n = 1 when the map is not tilted)
-  const iw = img.width, ih = img.height, P = [], e = .9;
+function tileMesh(ctx, v, img, X0, Y0, w, sx, sy, ss, n, height = w, sourceHeight = ss, partial = false, overlap = .9) { // draw one tile as an n x n mesh of affine-mapped cells (n = 1 when the map is not tilted)
+  const iw = img.width, ih = img.height, P = [], e = overlap;
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) P.push(project(v, X0 + w * i / n, Y0 + height * j / n, 0));
   if (!partial && P.some(q => !Number.isFinite(q.x) || !Number.isFinite(q.y) || q.z < v.near * 2)) return;
   if (P.every(q => q.x < -40) || P.every(q => q.x > v.W + 40) || P.every(q => q.y < -40) || P.every(q => q.y > v.H + 40)) return;
@@ -983,30 +993,34 @@ function tileMesh(ctx, v, img, X0, Y0, w, sx, sy, ss, n, height = w, sourceHeigh
     if (put(p10, p11, p01, u1, v0, u1, v1, u0, v1, true)) { cell(); ctx.restore(); }
   }
 }
-function drawImagery(ctx, v, im, id) {
-  const plan = planTiles(v, im.maxZoom(id), id === 'relief' ? 1 : 0); if (!plan) return;
+function drawImagery(ctx, v, im, id, layerOpacity=1) {
+  const elevation=id==='relief'||id==='terrainTexture';
+  const plan = planTiles(v, im.maxZoom(id), elevation ? 1 : 0); if (!plan) return;
   if (im.retain) im.retain(plan.list.flatMap(t => {
     const x = ((t.tx % plan.n) + plan.n) % plan.n;
-    return [{ z: plan.z, x, y: t.ty }, ...(plan.z ? [{ z: plan.z - 1, x: Math.floor(x / 2), y: Math.floor(t.ty / 2) }] : [])];
+    return [{ src:id,z: plan.z, x, y: t.ty }, ...(plan.z ? [{ src:id,z: plan.z - 1, x: Math.floor(x / 2), y: Math.floor(t.ty / 2) }] : [])];
   }));
   const n = v.sp < 1e-4 ? 1 : (v.cam.pitch < 35 ? 4 : 8);
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  // Transparent feature tiles must not repeat their edge pixels: that would
+  // double land-cover opacity into a grid across otherwise continuous terrain.
+  const paintTile=(img,t,sx,sy,ss)=>tileMesh(ctx,v,img,t.tx/plan.n,t.ty/plan.n,1/plan.n,sx,sy,ss,n,undefined,undefined,false,id==='topographic'?0:.9);
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';ctx.globalAlpha=layerOpacity;
   for (const t of plan.list) {
     const x = ((t.tx % plan.n) + plan.n) % plan.n; let img = im.get(id, plan.z, x, t.ty), sx = 0, sy = 0, ss = 1;
     // Relief requests a visible parent too, for progressive loading and crossfades.
-    if (id === 'relief' && plan.z > 0) im.get(id, plan.z - 1, Math.floor(x / 2), Math.floor(t.ty / 2));
+    if (elevation && plan.z > 0) im.get(id, plan.z - 1, Math.floor(x / 2), Math.floor(t.ty / 2));
     const opacity = img && v.tileFade && im.opacity ? im.opacity(id, plan.z, x, t.ty) : 1;
-    if (!img || opacity < 1) for (let dz = 1; dz <= (id === 'relief' ? 14 : 4) && plan.z - dz >= 0; dz++) { // still loading: stretch a coarser tile that is already in memory
+    if (!img || opacity < 1) for (let dz = 1; dz <= (elevation ? 14 : 4) && plan.z - dz >= 0; dz++) { // still loading: stretch a coarser tile that is already in memory
       const m = 2 ** dz, a = im.peek(id, plan.z - dz, Math.floor(x / m), Math.floor(t.ty / m));
       if (a) {
-        if (img) tileMesh(ctx, v, a, t.tx / plan.n, t.ty / plan.n, 1 / plan.n, (x % m) / m, (t.ty % m) / m, 1 / m, n);
+        if (img) paintTile(a,t,(x%m)/m,(t.ty%m)/m,1/m);
         else { img = a; ss = 1 / m; sx = (x % m) / m; sy = (t.ty % m) / m; }
         break;
       }
     }
-    ctx.globalAlpha = opacity;
-    if (img) tileMesh(ctx, v, img, t.tx / plan.n, t.ty / plan.n, 1 / plan.n, sx, sy, ss, n);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = opacity*layerOpacity;
+    if (img) paintTile(img,t,sx,sy,ss);
+    ctx.globalAlpha = layerOpacity;
   }
   ctx.restore();
 }
@@ -1017,6 +1031,14 @@ function drawAttribution(ctx, v, text) {
 }
 // ---------------------------------------------------------------- Base map
 const baseMapCache = new WeakMap();
+const terrainTextureCache = new WeakMap();
+function terrainTextureSurface(ctx,W,H){
+  if(typeof OffscreenCanvas==='undefined'&&typeof document==='undefined')return null;
+  let canvas=terrainTextureCache.get(ctx);
+  if(!canvas){canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(W,H):document.createElement('canvas');terrainTextureCache.set(ctx,canvas);}
+  if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
+  const context=canvas.getContext('2d');context.clearRect(0,0,W,H);return{canvas,context};
+}
 const mapForegroundCache = new WeakMap();
 const highlightBaseCache = new WeakMap();
 function highlightBaseSurface(ctx,W,H){
@@ -1037,7 +1059,7 @@ function mapForeground(ctx,W,H){
 function drawPreviewBase(ctx, v, geo, th, proj) {
   // One bounded raster per preview context. Animated overlays and exports keep
   // their normal rendering path; satellite tiles must refresh as they arrive.
-  if (v.img || proj.mapBackground?.mode==='image' || v.W * v.H > 4_000_000 || (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined')) { drawBase(ctx, v, geo, th, proj); return; }
+  if (v.img || v.mapDetails?.enabled || v.mapDetails?.terrain || proj.mapBackground?.mode==='image' || v.W * v.H > 4_000_000 || (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined')) { drawBase(ctx, v, geo, th, proj); return; }
   const b=mapBackgroundOf(proj);
   const key = JSON.stringify([v.W, v.H, v.cx, v.cy, v.cam.zoom, v.cam.pitch, v.cam.bearing, proj.theme, b.mode, b.color, b.west, b.east, b.north, b.south, proj.graticule, proj.area, geo.detailRevision || 0]);
   let cached = baseMapCache.get(ctx);
@@ -1140,6 +1162,45 @@ function drawBase(ctx, v, geo, th, proj) {
     if (f) for (let k = k0 - 1; k <= k0 + 1; k++) if (bboxVisible(v, f.bbox, k)) paint(f, k, fillOf(f, k), 1, th.bw * v.unit * 1.7, true);
   }
   if(!coastline)for (const {region, off, alpha} of visibleDetailRegions(proj, geo, v)) paint(region, off, fillOf(region, off), th.borderA, th.bw * v.unit, false, alpha);
+  if(!coastline && v.mapDetails?.terrain && !th.relief && geo.relief){
+    // Blend the assembled terrain once, so overlapping tile edges cannot darken
+    // the map into a visible grid under the soft-light composite operation.
+    const texture=terrainTextureSurface(ctx,v.W,v.H);
+    if(texture){
+      drawImagery(texture.context,v,geo.relief,'terrainTexture');
+      ctx.save();ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=v.mapDetails.terrainOpacity;ctx.drawImage(texture.canvas,0,0);ctx.restore();
+    }else{ctx.save();ctx.globalCompositeOperation='soft-light';drawImagery(ctx,v,geo.relief,'terrainTexture',v.mapDetails.terrainOpacity);ctx.restore();}
+  }
+  if(!coastline && v.mapDetails?.enabled && geo.topographic)drawImagery(ctx,v,geo.topographic,'topographic',v.mapDetails.opacity);
+}
+export function topographicMapLabels(proj,geo,v,existing=[]) {
+  const settings=atlasLabelSettings(proj.atlasLabels),provider=geo.topographic;
+  if(!provider || !settings.visible || !mapDetailsOf(proj).names || mapBackgroundOf(proj).mode!=='modern')return [];
+  const plan=planTiles(v,provider.maxZoom('topographic'));if(!plan)return [];
+  const candidates=[],seen=new Set(),out=[],occupied=existing.map(l=>({x:l.x,y:l.y,w:l.text.length*7*v.unit,h:16*v.unit}));
+  for(const t of plan.list){
+    const x=((t.tx%plan.n)+plan.n)%plan.n;
+    provider.get?.('topographic',plan.z,x,t.ty);
+    for(const label of provider.labels(plan.z,x,t.ty)){
+      // Country/ocean names use the same switches and lettering as every map.
+      if(label.kind==='country' || (label.water && ['ocean','sea'].includes(label.kind)))continue;
+      const show=label.settlement?cityLabelsEnabled(proj):label.administrative?regionLabelsEnabled(proj):
+        (label.category||label.kind)==='transportation_name'?settings.roadNames:settings.naturalNames;
+      if(!show)continue;
+      const X=(t.tx+label.x)/plan.n,Y=(t.ty+label.y)/plan.n,q=project(v,X,Y);
+      if(q.z<=v.near || q.x < -80 || q.y < -30 || q.x>v.W+80 || q.y>v.H+30)continue;
+      const key=label.text+'/'+Math.round(q.x/8)+'/'+Math.round(q.y/8);if(seen.has(key))continue;seen.add(key);
+      candidates.push({...label,X,Y,q});
+    }
+  }
+  candidates.sort((left,right)=>left.rank-right.rank || right.size-left.size || left.text.localeCompare(right.text));
+  for(const l of candidates){
+    const box={x:l.q.x,y:l.q.y,w:l.text.length*l.size*.58*v.unit+8*v.unit,h:(l.size+8)*v.unit};
+    if(settings.declutter && occupied.some(b=>Math.abs(b.x-box.x)<(b.w+box.w)/2 && Math.abs(b.y-box.y)<(b.h+box.h)/2))continue;
+    occupied.push(box);out.push({x:l.q.x,y:l.q.y,ground:{X:l.X,Y:l.Y},text:l.text,alpha:1,scale:1,over:{font:'Arial',weight:l.kind==='city'?700:500,size:l.size,shape:'none',halo:true,haloWidth:.18,text:l.water?'#346d88':'#3e4335',bg:'#f8f7e9',useTheme:false,placement:'screen',scaleMode:'fixed',spacing:0,italic:l.water}});
+    if(out.length>=1200)break;
+  }
+  return out;
 }
 /** A spot inside the country, as far from its cities as possible, where the country name can sit without covering a city. */
 function nameAnchor(f, cities, midX) {
@@ -1164,7 +1225,7 @@ export function atlasMapLabels(proj, geo, v) {
   if(!['modern','historical1300'].includes(mapBackgroundOf(proj).mode))return [];
   if(mapBackgroundOf(proj).mode==='historical1300'&&!geo.historical)return [];
   const s = atlasLabelSettings(proj.atlasLabels), out = [], occupied = [];
-  if (!s.countries && !s.oceans) return out;
+  if (!s.visible || (!s.countries && !s.oceans)) return out;
   const style = { font: s.font, weight: 700, shape: 'none', halo: true, haloWidth: s.haloWidth, useTheme: false, text: s.text, bg: s.outline, spacing: s.spacing, placement: s.placement, scaleMode: s.scaleMode, referenceZoom: s.referenceZoom, textPath:s.textPath, curveAngle:s.curveAngle, caps: s.caps, italic: false };
   const add = (text, X, Y, size, ocean = false, angle = 0) => {
     if(s.caps)text=text.toUpperCase();
@@ -1216,7 +1277,7 @@ function drawAreaDetail(ctx, v, geo, th, proj, labels, routeNames, worldOverlay=
   // Keep town and administrative labels readable when detailed countries share a world view.
   const detailAlpha = worldOverlay ? detailVisibility(v, f, off, 160, 240) : 1;
   if (!detailAlpha) return;
-  const cities = ar.cities ? citiesOf(geo, f.name) : [];
+  const cities = ar.cities && (!th.topographic || atlasLabelSettings(proj.atlasLabels).topographicCities) ? citiesOf(geo, f.name) : [];
   const NAME_STYLE = { shape: 'none', halo: true, weight: 800, caps: true, spacing: 14 };
   const box = (x, y, text, scale, over) => { // approximate label rectangle on screen
     const o = { ...st, ...over }, fs = Math.max(4, o.size * v.unit * scale), w = text.length * fs * (o.caps ? .8 : .6) * (1 + o.spacing / 100) + (o.shape === 'none' ? fs * .6 : fs * 1.5);
@@ -1243,7 +1304,7 @@ function drawAreaDetail(ctx, v, geo, th, proj, labels, routeNames, worldOverlay=
     placed.push(box(q.x + pick[0], q.y + pick[1], c[0], .82));
     labels.push({ x: q.x + pick[0], y: q.y + pick[1], ground, groundOffset: { x: pick[0], y: pick[1] }, text: c[0], alpha: detailAlpha, scale: .82 });
   }
-  if (ar.cities) for (const region of detailRegions(proj,geo)) {
+  if (regionLabelsEnabled(proj)) for (const region of detailRegions(proj,geo)) {
     const alpha = detailAlpha * detailVisibility(v, region, off, 18, 40);
     if (!alpha) continue;
     const q = project(v,region.cx + off,region.cy), text = region.name.split(' · ')[0];
@@ -1730,6 +1791,7 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   proj = { ...proj, actions: proj.actions.filter(a => a.visible !== false && (a.sourceStart === undefined || (frame >= a.start && frame < a.start + a.dur))).map(mapSourceItem) };
   const th = THEMES[proj.theme] || THEMES.earth, v = makeView(camera, W, H), labels = [];
   const baseMap=mapBackgroundOf(proj);v.mapBackground=baseMap.mode;
+  v.mapDetails=baseMap.mode==='modern'?mapDetailsOf(proj):null;
   v.fps = proj.fps; v.objects = new Map(proj.actions.filter(a=>a.type==='object').map(a=>[a.id,a]));
   const controlledNames = new Set();
   if (baseMap.mode==='modern'&&th.imagery && geo.imagery) v.img = { im: geo.imagery, id: proj.imagery || 'gibs' };
@@ -1738,12 +1800,18 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
     if (geo.relief) { geo.relief.configure(v.terrain); v.img = { im: geo.relief, id: 'relief' }; }
     v.tileFade = cacheBase;
   }
+  if(baseMap.mode==='modern' && v.mapDetails.terrain && !th.relief && geo.relief){
+    v.terrain=terrainSettingsOf(proj);geo.relief.configure(v.terrain);v.tileFade=cacheBase;
+  }
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (cacheBase) drawPreviewBase(ctx, v, geo, th, proj); else drawBase(ctx, v, geo, th, proj);
   // Atlas and administrative labels share the map's regular label system.
-  if(baseMap.mode==='modern'||baseMap.mode==='historical1300'){
+  const baseLabels=atlasLabelSettings(proj.atlasLabels);
+  if(baseLabels.visible && baseLabels.baseOpacity>0 && (baseMap.mode==='modern'||baseMap.mode==='historical1300')){
     labels.push(...atlasMapLabels(proj, geo, v));
     if(baseMap.mode==='modern')drawAreaDetail(ctx, v, geo, th, proj, labels, controlledNames);
+    if(baseMap.mode==='modern')labels.push(...topographicMapLabels(proj,geo,v,labels));
+    for(const label of labels)label.alpha*=baseLabels.baseOpacity;
   }
   const tag = (a, fn) => { const n = labels.length; fn(); for (let i = n; i < labels.length; i++) labels[i].item = a; }; // remember which item each label belongs to (for its style)
   // Reveal new fills over existing paint. Restore the base only within the
@@ -1778,8 +1846,10 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
       if(item.mode==='wallPath'){drawWallPath(ctx,v,geo,item,frame,labels);return;}
       const troops = item.glyph==='army' ? armyCopies(item) : null;
       const offsets = objectOffsets(troops?{...item,count:troops.length}:item), scale = (item.size || 1) * v.unit;
-      for (let i = 0; i < offsets.length; i++) {
-        const dx = offsets[i].x * scale, dy = offsets[i].y * scale;
+      const copies=offsets.map((offset,index)=>({...offset,index}));
+      if(isIsometricView(item))copies.sort((left,right)=>left.y-right.y || left.x-right.x);
+      for (const {x,y,index:i} of copies) {
+        const dx = x * scale, dy = y * scale;
         ctx.save(); ctx.translate(dx, dy);
         const copy={...item,...(troops?.[i]||{})};
         const itemLabels = []; drawObject(OBJ_H, ctx, v, geo, { ...copy, trail:item.trail!==false&&(i===0||movementTrailKind(copy)!=='route'), showLabel: item.showLabel && i === 0 }, frame, itemLabels);
@@ -1795,7 +1865,9 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   if(foreground)ctx.drawImage(foreground.surface,0,0);
   if(!['blank','image'].includes(baseMap.mode))vignette(ctx, v, th);
   for (const a of proj.actions) if (a.type === 'scene') drawScenePanel(ctx,W,H,a,frame,proj.fps);
-  if (v.img) drawAttribution(ctx, v, v.img.im.attribution(v.img.id));
+  if((v.mapDetails?.enabled||v.mapDetails?.names) && geo.topographic)drawAttribution(ctx,v,geo.topographic.attribution()+(v.img&&v.img.id!=='relief'?' · '+v.img.im.attribution(v.img.id):''));
+  else if(v.img)drawAttribution(ctx,v,v.img.im.attribution(v.img.id));
+  else if(v.mapDetails?.terrain && geo.relief)drawAttribution(ctx,v,geo.relief.attribution('terrainTexture'));
   applySceneLighting(ctx,W,H,proj.lighting);
   ctx.restore();
   return v;
@@ -1926,6 +1998,7 @@ export function validateMapProject(p) {
   validateRelief(p.terrain);
   validateLighting(p.lighting);
   validateAtlasLabels(p.atlasLabels);
+  validateMapDetails(p.mapDetails);
   if (p.texture !== undefined && (!p.texture || !Object.hasOwn(TEXTURES, p.texture.type) || !num(p.texture.strength, 0, 1) || !num(p.texture.scale, .5, 3))) throw Error('Invalid map texture.');
   const i = p.camera?.init;
   if (!i || !num(i.lon, -540, 540) || !num(i.lat, -90, 90) || !num(i.zoom, 0, 14) || !num(i.bearing ?? 0, -3600, 3600) || !num(i.pitch ?? 0, 0, 75)) throw Error('Invalid start view.');

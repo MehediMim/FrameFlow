@@ -75,7 +75,7 @@ function arrangeSettings(panel, prefix) {
     const pages=[section('Canvas & playback', [size, timing])];
     if(prefix === 'm') {
       pages.push(section('Base map',[document.getElementById('mBaseMapSettings')]));
-      pages.push(section('Map appearance', [control('mTheme'), control('mImagery'), control('mGrat'), document.getElementById('mTextureSlot'), document.getElementById('mTerrainBox')]));
+      pages.push(section('Map appearance', [control('mTheme'), control('mImagery'), document.getElementById('mMapDetailsBox'), control('mGrat'), document.getElementById('mTextureSlot'), document.getElementById('mTerrainBox')]));
       pages.push(section('Labels', [document.getElementById('mAtlasLabels'), document.getElementById('mLabelStyle')]));
       pages.push(section('Country details', [document.getElementById('mAreaBox')]));
       pages.push(section('Sunlight', [document.getElementById('mLightingBox')]));

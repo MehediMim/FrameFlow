@@ -28,11 +28,14 @@ import { loadFont, loadFonts, fontPickerHtml, bindFontPicker } from './fonts.mjs
 import { exportMapVideo } from './map-video-export.mjs?v=invert-1';
 import { createImagery, IMAGERY_SOURCES, DEFAULT_IMAGERY } from './map-imagery.mjs';
 import { createRelief, RELIEF_DEFAULTS } from './map-relief.mjs';
-import { atlasLabelSettings } from './map-atlas-labels.mjs';
+import { createTopographic } from './map-topographic.mjs';
+import { mapDetailsOf } from './map-details.mjs';
+import { mapTileProvider } from './map-engine.mjs?v=shape-sizing-1';
+import { atlasLabelSettings, regionLabelsEnabled, cityLabelsEnabled } from './map-atlas-labels.mjs';
 import { applyDocumentaryLook, DOCUMENTARY_LABEL } from './map-documentary.mjs';
 import { terrainSettingsOf } from './map-engine.mjs?v=shape-sizing-1';
 import { plaqueStyle } from './map-plaque-text.mjs';
-import { FORMATIONS, defaultObjectGap } from './map-formations.mjs';
+import { FORMATIONS, defaultObjectGap, isIsometricFormation } from './map-formations.mjs';
 import { objectPoseAt, putObjectKey, removeObjectKey, moveObjectKey, DAMAGE_STATES } from './map-object-keys.mjs';
 import { ARMY_PRESETS } from './map-armies.mjs';
 import { resolveLoc } from './map-engine.mjs?v=shape-sizing-1';
@@ -153,8 +156,9 @@ async function ensureGeo() {
     const modern = geo.land || geo;
     modern.cities ||= CITIES;
     modern.imagery ||= createImagery(); modern.relief ||= createRelief();
-    geo.imagery = modern.imagery; geo.relief = modern.relief;
-    let tileDraw = 0; geo.relief.onTile = geo.imagery.onTile = () => { if (!tileDraw) tileDraw = requestAnimationFrame(() => { tileDraw = 0; if (!exporting) { draw(); updateTerrainStatus(); } }); };
+    modern.topographic ||= createTopographic({relief:modern.relief,imagery:modern.imagery});
+    geo.imagery = modern.imagery; geo.relief = modern.relief; geo.topographic=modern.topographic;
+    let tileDraw = 0; geo.topographic.onTile = geo.relief.onTile = geo.imagery.onTile = () => { if (!tileDraw) tileDraw = requestAnimationFrame(() => { tileDraw = 0; if (!exporting) { draw(); updateTerrainStatus(); } }); };
     geoState = 'ready'; geoError = ''; buildLists();
   } catch (e) { if (requestedMapSource !== source) return; geoState = 'error'; geoError = e.message || String(e); }
   renderAll();
@@ -708,7 +712,7 @@ function objectFields(a) {
     +(a.sizeMode==='map'?F.num('sizeZoom','Anchor zoom',a.sizeZoom??3,0,14,.1):'')
     +F.range('size','Size',pose.size,.2,8,.05,x=>x.toFixed(2)+'x')
     +F.num('objectAngle','Rotation (degrees)',pose.objectAngle,-3600,3600,1)
-    +(wall?'':F.num('count',a.glyph==='army'?'Army copies':'Count',a.count??1,1,a.glyph==='army'?Math.max(1,Math.floor(100/total)):100,1)+formationFields(a)+`<div class="two">${F.num('gapX','Horizontal gap',a.gapX??defaultObjectGap(a),0,1000)}${F.num('gapY','Vertical gap',a.gapY??defaultObjectGap(a),0,1000)}</div>`)
+    +(wall?'':F.num('count',a.glyph==='army'?'Army copies':'Count',a.count??1,1,a.glyph==='army'?Math.max(1,Math.floor(100/total)):100,1)+formationFields(a)+`<div class="two">${F.num('gapX',isIsometricFormation(a.formation)?'First diagonal gap':'Horizontal gap',a.gapX??defaultObjectGap(a),0,1000)}${F.num('gapY',isIsometricFormation(a.formation)?'Second diagonal gap':'Vertical gap',a.gapY??defaultObjectGap(a),0,1000)}</div>`)
     +(wall?F.range('wallSpacing','Segment spacing',a.wallSpacing??52,12,120,1,x=>x+' px')+F.num('wallTowerEvery','Tower every N segments',a.wallTowerEvery??8,0,50)+F.chk('wallGate','Gate in the middle',!!a.wallGate):'')
     +(a.glyph==='army'?armyFields(a):'')
     +(imageObject?'':'<div class="section-title">COLOR</div>'+F.color('color',a.glyph==='army'?'Trail color':'Color',a.color))
@@ -773,9 +777,9 @@ function bindArmyFields(a){
 }
 function formationFields(a) {
   return '<div class="section-title m-sep">FORMATION</div>' + F.sel('formation', 'Arrange copies', a.formation || 'grid', Object.entries(FORMATIONS))
-    + (['grid','staggered'].includes(a.formation || 'grid') ? F.num('formationCols', 'Columns (0 = automatic)', a.formationCols ?? 0, 0, 100) + F.sel('formationAlign', 'Last row alignment', a.formationAlign || 'center', [['left','Left'],['center','Center'],['right','Right']]) : '')
-    + F.range('formationAngle', 'Formation angle', a.formationAngle ?? 0, -180, 180, 5, x => x + ' degrees')
-    + '<p class="mini-label">Count creates copies within this item. Formation rotates their positions; facing rotates each illustration. Joined wall segments also follow the formation angle.</p>';
+    + (['grid','staggered','isometricGrid','isometricStaggered'].includes(a.formation || 'grid') ? F.num('formationCols', 'Columns (0 = automatic)', a.formationCols ?? 0, 0, 100) + F.sel('formationAlign', 'Last row alignment', a.formationAlign || 'center', [['left','Left'],['center','Center'],['right','Right']]) : '')
+    + F.range('formationAngle', 'Layout angle', a.formationAngle ?? 0, -180, 180, 1, x => x + ' degrees')
+    + '<p class="mini-label">Count creates copies within this item. Isometric layouts follow the models’ ground diagonals. Adjust the layout angle for any direction. Joined wall segments also turn with the layout.</p>';
 }
 function effectPicker(fx) {
   const options = battle => Object.entries(EFFECTS).filter(([,e])=>!!e.battle===battle).map(([key,e])=>`<option value="${key}" ${key===fx?'selected':''}>${esc(e.label)}</option>`).join('');
@@ -1358,12 +1362,27 @@ function renderAtlasLabelPanel() {
   let box = $('#mAtlasLabels');
   if (!box) { box = document.createElement('div'); box.id = 'mAtlasLabels'; $('#mImageryBox').after(box); }
   const s = atlasLabelSettings(proj.atlasLabels);
-  const chk = (key, title) => `<label class="m-chk"><input type="checkbox" data-atlas="${key}" ${s[key] ? 'checked' : ''}> ${title}</label>`;
+  const ar=areaOf(proj),modern=mapBackgroundOf(proj).mode==='modern';
+  const countryNames=s.countries || (modern && ar.name && (ar.mode==='country'||detailCountriesOf(ar).length>0));
+  const cityNames=cityLabelsEnabled(proj);
+  const appearanceOpen=box.querySelector('[data-base-label-appearance]')?.open || false;
+  const chk = (key, title, checked=s[key]) => `<label class="m-chk"><input type="checkbox" data-atlas="${key}" ${checked ? 'checked' : ''}> ${title}</label>`;
   const num = (key, title, min, max, step = 1) => `<label>${title}<input type="number" data-atlas="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"></label>`;
   const color = (key, title) => `<label>${title}<input type="color" data-atlas="${key}" value="${s[key]}"></label>`;
-  box.innerHTML = `<section class="m-settings-group"><h4>Country &amp; ocean labels</h4>
+  box.innerHTML = `<section class="m-settings-group"><h4>Base map labels</h4>
+    ${chk('visible','Show base labels')}
+    ${modern?`<label class="m-chk"><input type="checkbox" id="mLoadPlaceNames" ${mapDetailsOf(proj).names?'checked':''}> Load detailed map names</label>`:''}
+    <h5>Show on the map</h5>
+    <div class="two">${chk('countries','Country names',countryNames)}${modern ? chk('topographicCities','City &amp; town names',cityNames) : ''}</div>
+    <div class="two">${chk('regions','State &amp; province names',regionLabelsEnabled(proj))}${chk('oceans','Oceans &amp; major seas')}</div>
+    ${modern?`<div class="two">${chk('roadNames','Road &amp; railway names')}${chk('naturalNames','Natural feature names')}</div>`:''}
+    <label>Base label opacity <output id="mBaseLabelOpacityValue">${Math.round(s.baseOpacity*100)}%</output><input id="mBaseLabelOpacity" type="range" data-atlas="baseOpacity" min="0" max="1" step=".01" value="${s.baseOpacity}"></label>
+    <button type="button" id="mShowAllLabels">Show all labels</button>
+    ${chk('declutter','Reduce overlapping names')}
+    <p class="mini-label">Detailed names load only when enabled here. Natural features includes peaks, rivers, lakes, and islands. State &amp; province names also controls regions and districts.</p>
+    <details class="m-advanced-controls" data-base-label-appearance${appearanceOpen?' open':''}><summary>Country &amp; ocean appearance</summary>
     <p class="mini-label">Names fit each country’s mainland shape and follow its natural direction. Use the country size multiplier to adjust all names together. Fixed zoom sizing preserves these proportions as you zoom.</p>
-    ${chk('countries', 'Label all countries')}${chk('oceans', 'Label oceans and major seas')}${chk('caps', 'Uppercase lettering')}${chk('declutter', 'Reduce overlapping names')}${chk('fitCountries', 'Fit label size to each country')}${chk('countryAngles', 'Follow country and ocean angles')}
+    ${chk('caps', 'Uppercase lettering')}${chk('fitCountries', 'Fit label size to each country')}${chk('countryAngles', 'Follow country and ocean angles')}
     ${fontPickerHtml('mAtlasFont', 'Font', s.font)}
     <div class="two">${num('size', 'Country size multiplier (30 = normal)', 6, 240)}${num('oceanSize', 'Ocean text size', 6, 240)}</div>
     <label>Text path<select data-atlas="textPath"><option value="straight" ${s.textPath==='straight'?'selected':''}>Straight</option><option value="arc" ${s.textPath==='arc'?'selected':''}>Circular arc</option></select></label>
@@ -1372,14 +1391,25 @@ function renderAtlasLabelPanel() {
     <label>Zoom sizing<select data-atlas="scaleMode"><option value="fixed" ${s.scaleMode === 'fixed' ? 'selected' : ''}>Keep text size fixed</option><option value="world" ${s.scaleMode === 'world' ? 'selected' : ''}>Scale with the map</option></select></label>
     ${s.scaleMode === 'world' ? num('referenceZoom', 'Size measured at zoom', 0, 14, .1) : ''}
     <div class="two">${color('text', 'Text color')}${color('outline', 'Outline color')}</div>
-    ${num('haloWidth', 'Outline thickness (relative to text)', 0, 1, .01)}${num('opacity', 'Opacity', 0, 1, .05)}${num('spacing', 'Letter spacing (%)', 0, 40)}
-    <p class="mini-label">Disable overlap reduction to show every visible country name. Add a Map label for custom historical names.</p></section>`;
-  const set = (key, value) => { checkpoint(); proj.atlasLabels = { ...proj.atlasLabels, [key]: value }; changed(); renderAtlasLabelPanel(); };
+    ${num('haloWidth', 'Outline thickness (relative to text)', 0, 1, .01)}${num('opacity', 'Country & ocean opacity', 0, 1, .05)}${num('spacing', 'Letter spacing (%)', 0, 40)}
+    <p class="mini-label">Disable overlap reduction to show every visible country name. Add a Map label for custom historical names.</p></details></section>`;
+  const set = (key, value) => {
+    pause();checkpoint();proj.atlasLabels={...proj.atlasLabels,[key]:value};
+    if(key==='countries')proj.area={...areaOf(proj),name:value};
+    if(key==='topographicCities')proj.area={...areaOf(proj),cities:value};
+    if(value===true&&['topographicCities','regions','roadNames','naturalNames'].includes(key))proj.mapDetails={...mapDetailsOf(proj),names:true};
+    changed();renderAtlasLabelPanel();
+  };
   bindFontPicker('mAtlasFont', font => set('font', font));
+  if($('#mLoadPlaceNames'))$('#mLoadPlaceNames').onchange=e=>{pause();checkpoint();proj.mapDetails={...mapDetailsOf(proj),names:e.target.checked};changed();renderAtlasLabelPanel();};
+  $('#mShowAllLabels').onclick=()=>{pause();checkpoint();proj.mapDetails={...mapDetailsOf(proj),names:true};proj.atlasLabels={...proj.atlasLabels,visible:true,topographicCities:true,regions:true,roadNames:true,naturalNames:true,baseOpacity:atlasLabelSettings(proj.atlasLabels).baseOpacity||1,countries:true,oceans:true,declutter:false};proj.area={...areaOf(proj),name:true,cities:true};changed();renderAtlasLabelPanel();};
+  let opacityGesture=false;
   box.querySelectorAll('[data-atlas]').forEach(el => el.onchange = () => {
-    const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? clamp(Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : Number(el.min), Number(el.min), Number(el.max)) : el.value;
+    const value = el.type === 'checkbox' ? el.checked : ['number','range'].includes(el.type) ? clamp(Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : Number(el.min), Number(el.min), Number(el.max)) : el.value;
+    if(el.type==='range' && opacityGesture){opacityGesture=false;changed();return;}
     set(el.dataset.atlas, value);
   });
+  $('#mBaseLabelOpacity').oninput=e=>{if(!opacityGesture){pause();checkpoint();opacityGesture=true;}const value=clamp(+e.target.value,0,1);proj.atlasLabels={...proj.atlasLabels,baseOpacity:value};$('#mBaseLabelOpacityValue').textContent=Math.round(value*100)+'%';draw();};
 }
 function labelFields(a) {
     if (!['highlight', 'pin', 'label', 'object', 'shape'].includes(a.type)) return '';
@@ -1557,7 +1587,7 @@ function renderLightingSettings(){
 function renderSettings() {
   $('#mProjectName').value = proj.name; $('#mFps').value = proj.fps; $('#mFpsLabel').textContent = proj.fps + ' FPS';
   syncMapDuration(); $('#mSize').value = proj.width + ',' + proj.height; $('#mCompLabel').textContent = `${proj.width} × ${proj.height}`;
-  renderLightingSettings();renderTerrainSettings();
+  renderLightingSettings();renderMapDetailsSettings();renderTerrainSettings();
   $('#mTheme').value = proj.theme; $('#mGrat').checked = !!proj.graticule;
   { const on = !!THEMES[proj.theme]?.imagery; $('#mImageryBox').hidden = !on; $('#mImagery').value = proj.imagery || DEFAULT_IMAGERY; $('#mImageryNote').textContent = on ? (proj.imagery === 'esri' ? 'Sharp to street level. Esri licence terms apply to published videos.' : 'Public-domain NASA imagery. Gets soft past about zoom 6.') : ''; }
   renderAreaSettings();
@@ -1596,7 +1626,7 @@ function renderAreaSettings() {
   $('#mAreaMode').value = 'world'; $('#mAreaBox').hidden = false;
   if (![...sel.options].some(o => o.value === ar.country)) sel.insertAdjacentHTML('afterbegin', `<option value="${esc(ar.country)}">${esc(ar.country)}</option>`);
   sel.value = ar.country; $('#mAreaNeighbors').value = ar.neighbors;
-  $('#mAreaFit').checked = ar.fit; $('#mAreaName').checked = ar.name; $('#mAreaCities').checked = ar.cities;
+  $('#mAreaFit').checked = ar.fit;
   $('#mAddDetailCountry').disabled = countries.includes(ar.country);
   $('#mDetailCountries').innerHTML = countries.map(c => {
     const loaded = !!geo?.details?.has(c), info = loaded ? detailInfo(geo, c) : null, levels = info ? info.levels : [];
@@ -1611,8 +1641,21 @@ function renderAreaSettings() {
   $('#mAreaPad').value = Math.round(ar.pad * 100); $('#mAreaPadValue').textContent = Math.round(ar.pad * 100) + '%'; $('#mAreaPad').disabled = !ar.fit;
   $('#mAreaNote').textContent = countries.length ? 'The world map stays as it is. Only the countries listed above get detailed boundaries, and each loads only when added.' : 'Pick a country and press Add country details. Nothing extra loads until you do.';
 }
+function renderMapDetailsSettings(){
+  const details=mapDetailsOf(proj),relief=!!THEMES[proj.theme]?.relief;
+  $('#mMapDetailsBox').hidden=mapBackgroundOf(proj).mode!=='modern';
+  $('#mMapDetailsEnabled').checked=details.enabled;
+  $('#mMapDetailsTerrain').checked=relief||details.terrain;$('#mMapDetailsTerrain').disabled=relief;
+  $('#mMapDetailsOpacity').value=details.opacity;$('#mMapDetailsOpacityValue').textContent=Math.round(details.opacity*100)+'%';
+  $('#mTerrainTextureOpacity').value=details.terrainOpacity;$('#mTerrainTextureOpacityValue').textContent=Math.round(details.terrainOpacity*100)+'%';
+  $('#mMapDetailsOpacityBox').hidden=!details.enabled;$('#mTerrainTextureOpacityBox').hidden=relief||!details.terrain;
+  $('#mMapDetailsNote').textContent=(relief?'This appearance already includes terrain. ':'')+'Loads present-day roads, waterways, land cover, and buildings as you zoom. Requires internet. Enable detailed names separately in Labels.';
+}
 function renderTerrainSettings() {
-  $('#mTerrainBox').hidden = !THEMES[proj.theme]?.relief;
+  const relief=!!THEMES[proj.theme]?.relief;
+  $('#mTerrainBox').hidden = mapBackgroundOf(proj).mode!=='modern'||!(relief||mapDetailsOf(proj).terrain);
+  $('#mTerrainNote').textContent=relief?'Elevation tiles load for the visible map. Detail varies by location. Colors and shading apply to previews and exports.':'Elevation shading adds terrain texture while keeping this map style’s colors.';
+  for(const key of ['Low','Middle','High','Shallow','Deep','HighlightColor','HighlightOpacity','Bathymetry'])$('#mTerrain'+key).closest('label').hidden=!relief;
   const settings = terrainSettingsOf(proj);
   for (const [key, value] of Object.entries(settings)) {
     if (!(key in RELIEF_DEFAULTS)) continue;
@@ -1626,7 +1669,8 @@ function renderTerrainSettings() {
 }
 function updateTerrainStatus() {
   const el = $('#mTerrainStatus');
-  if (el) el.textContent = geo?.relief?.failedCount() ? 'Some elevation tiles could not load. Available coarser terrain stays visible; check your connection and reload to retry.' : 'DEM relief \u00b7 visible tiles only \u00b7 up to zoom 14';
+  const topo=mapDetailsOf(proj).enabled,provider=topo?geo?.topographic:geo?.relief;
+  if (el) el.textContent = provider?.failedCount() ? 'Some map tiles could not load. Available terrain stays visible; check your connection and reload to retry.' : topo ? 'Elevation contours, shaded relief, OpenStreetMap roads, rivers, towns, and close-up buildings. Detail increases as you zoom. Requires internet. Base label opacity is in Labels.' : 'DEM relief \u00b7 visible tiles only \u00b7 up to zoom 14';
 }
 function bindSettings() {
   const edit = fn => e => { pause(); checkpoint(); fn(e.target); saveLocal(); renderAll(); };
@@ -1666,14 +1710,25 @@ function bindSettings() {
     try{validateMapBackground({mapBackground:b});pause();checkpoint();proj.mapBackground=b;saveLocal();renderAll();}catch(error){notify(error.message);renderMapBackgroundSettings();}
   };
   $('#mTheme').onchange = edit(el => {
+    const visibility=Object.fromEntries(['visible','countries','topographicCities','regions','roadNames','naturalNames','oceans','baseOpacity','declutter'].filter(key=>Object.hasOwn(proj.atlasLabels||{},key)).map(key=>[key,proj.atlasLabels[key]]));
+    if(THEMES[proj.theme]?.topographic&&!proj.mapDetails)proj.mapDetails={...mapDetailsOf(proj)};
     if(el.value==='antique')applyAntiqueLook(proj);
     else if(el.value==='documentary')applyDocumentaryLook(proj);
     else proj.theme=el.value;
+    if(Object.keys(visibility).length)proj.atlasLabels={...proj.atlasLabels,...visibility};
+    if(el.value==='topographic')proj.terrain={...terrainSettingsOf(proj),...THEMES.topographic.terrain};
   });
   $('#mImagery').onchange = edit(el => proj.imagery = el.value);
+  $('#mMapDetailsEnabled').onchange=edit(el=>{proj.mapDetails={...mapDetailsOf(proj),enabled:el.checked};});
+  $('#mMapDetailsTerrain').onchange=edit(el=>{proj.mapDetails={...mapDetailsOf(proj),terrain:el.checked};});
+  for(const [id,key] of [['mMapDetailsOpacity','opacity'],['mTerrainTextureOpacity','terrainOpacity']]){
+    let gesture=false;
+    $('#'+id).oninput=e=>{pause();if(!gesture){checkpoint();gesture=true;}const value=clamp(+e.target.value,0,1);proj.mapDetails={...mapDetailsOf(proj),[key]:value};$('#'+id+'Value').textContent=Math.round(value*100)+'%';draw();};
+    $('#'+id).onchange=()=>{gesture=false;changed();renderMapDetailsSettings();};
+  }
   for (const key of Object.keys(RELIEF_DEFAULTS)) {
     const el = $('#mTerrain' + key[0].toUpperCase() + key.slice(1));
-    el.onchange = edit(input => { proj.terrain = { ...proj.terrain, [key]: input.type === 'checkbox' ? input.checked : input.type === 'range' ? +input.value : input.value }; });
+    el.onchange = edit(input => { proj.terrain = { ...proj.terrain, [key]: input.type === 'checkbox' ? input.checked : input.type==='number' ? clamp(Number.isFinite(input.valueAsNumber)?input.valueAsNumber:RELIEF_DEFAULTS[key],+input.min,+input.max) : input.type==='range' ? +input.value : input.value }; });
   }
   $('#mTerrainReset').onclick = edit(() => { delete proj.terrain; });
   const area = patch => { proj.area = { ...DEFAULT_AREA, ...(proj.area || {}), ...patch }; };
@@ -1682,8 +1737,6 @@ function bindSettings() {
   $('#mAddDetailCountry').onclick=()=>{pause();checkpoint();const ar=areaOf(proj),country=$('#mAreaCountry').value;area({mode:'world',detailCountries:[...new Set([...detailCountriesOf(ar),country])]});saveLocal();renderAll()};
   $('#mAreaNeighbors').onchange = edit(el => area({ neighbors: el.value }));
   $('#mAreaFit').onchange = edit(el => area({ fit: el.checked }));
-  $('#mAreaName').onchange = edit(el => area({ name: el.checked }));
-  $('#mAreaCities').onchange = edit(el => area({ cities: el.checked }));
   { let editing = false;
     $('#mAreaPad').oninput = e => { pause(); if (!editing) { checkpoint(); editing = true; } area({ pad: clamp(+e.target.value / 100, .02, .45) }); $('#mAreaPadValue').textContent = Math.round(areaOf(proj).pad * 100) + '%'; draw(); };
     $('#mAreaPad').onchange = () => { editing = false; saveLocal(); renderSettings(); }; }
@@ -1871,8 +1924,8 @@ async function exportVideo() {
     await loadFonts(mapFontsUsed(snapshot)); await document.fonts.ready;
     const video = await exportMapVideo({ audio: getAudioSnapshot('map'), canvas: c, fps: snapshot.fps, frames: snapshot.frames,
       draw: async f => {
-        if (mapBackgroundOf(snapshot).mode==='modern' && (THEMES[snapshot.theme]?.imagery || THEMES[snapshot.theme]?.relief)) {
-          const provider = THEMES[snapshot.theme]?.relief ? exportGeo.relief : exportGeo.imagery;
+        if (mapBackgroundOf(snapshot).mode==='modern' && (THEMES[snapshot.theme]?.imagery || THEMES[snapshot.theme]?.relief || mapDetailsOf(snapshot).enabled || mapDetailsOf(snapshot).names || mapDetailsOf(snapshot).terrain)) {
+          const provider = mapTileProvider(snapshot,exportGeo);
           await provider.ready(imageryNeeds(snapshot, exportGeo, c.width, c.height, f), () => !exporting);
           provider.prefetch(imageryNeeds(snapshot, exportGeo, c.width, c.height, Math.min(f + 8, snapshot.frames - 1)));
         }
@@ -1922,7 +1975,7 @@ function bindToolbar() {
     const snapshot=clone(proj),snapshotGeo=geo,snapshotFrame=frame,name=fileBase();
     await preloadBadges(snapshot); await loadFonts(mapFontsUsed(snapshot)); await document.fonts.ready;
     const c=document.createElement('canvas'); c.width=snapshot.width;c.height=snapshot.height;
-    if (mapBackgroundOf(snapshot).mode==='modern'&&THEMES[snapshot.theme]?.relief) await snapshotGeo.relief.ready(imageryNeeds(snapshot,snapshotGeo,c.width,c.height,snapshotFrame));
+    if (mapBackgroundOf(snapshot).mode==='modern'&&(THEMES[snapshot.theme]?.relief||THEMES[snapshot.theme]?.imagery||mapDetailsOf(snapshot).enabled||mapDetailsOf(snapshot).names||mapDetailsOf(snapshot).terrain)) await mapTileProvider(snapshot,snapshotGeo).ready(imageryNeeds(snapshot,snapshotGeo,c.width,c.height,snapshotFrame));
     drawMap(c.getContext('2d'),c.width,c.height,snapshot,snapshotFrame,snapshotGeo);
     c.toBlob(b=>download(b,name+`-frame-${snapshotFrame}.png`),'image/png');
   };
@@ -2037,7 +2090,7 @@ installStoryboardUI({
   prepareAudio:(manifest,files)=>audioUI.prepareScriptLayers(manifest,files),
   async prepareGeo(raw){
     const effective=storyboardProjectBase(raw,proj),loaded=await mapSources.load(mapSourceOf(effective));
-    const modern=loaded.land||loaded;modern.cities||=CITIES;modern.imagery||=createImagery();modern.relief||=createRelief();loaded.imagery=modern.imagery;loaded.relief=modern.relief;
+    const modern=loaded.land||loaded;modern.cities||=CITIES;modern.imagery||=createImagery();modern.relief||=createRelief();modern.topographic||=createTopographic({relief:modern.relief,imagery:modern.imagery});loaded.imagery=modern.imagery;loaded.relief=modern.relief;loaded.topographic=modern.topographic;
     // Explicit region objects can use any installed country detail pack.
     const countries=new Set(effective.area?.detailCountries||[]);
     const scan=value=>{if(!value||typeof value!=='object')return;if(value.kind==='region'&&typeof value.country==='string')countries.add(value.country);for(const child of Object.values(value))scan(child);};

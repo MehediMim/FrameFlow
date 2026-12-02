@@ -2,11 +2,23 @@
 
 A browser based map animation editor with terrain relief, map styles, regions, animated routes, objects, camera keyframes, audio, and video export. Plain HTML, CSS, and JavaScript; no build step or backend required.
 
+Choose **Settings → Map appearance → Topographic · contours, roads & towns** for elevation contours and shaded relief with OpenStreetMap roads, rivers, buildings, and place names. Detail increases as you zoom; map tiles require internet. Terrain controls include contour interval, color, and opacity. **Settings → Labels** includes **Show all labels**, a base-label visibility switch, and a live opacity slider for base names. Added labels and object captions keep their own opacity. Settings persist in saved projects and apply to PNG and video exports. Source credits are in [terrain-credits.html](terrain-credits.html).
+
+All base-name controls live in **Settings → Labels**: country names, city and town names (including villages and neighbourhoods), oceans and seas, visibility, opacity, and overlap reduction. Country and ocean typography sits in the expandable **Country & ocean appearance** section. The country and city switches also control names in detailed-country maps; choices are saved with the project.
+
+**State & province names** in **Labels** controls administrative names, including regions and districts, separately from cities. Saved maps with city names already off also hide administrative names until the region setting is explicitly chosen.
+
+**Settings → Map appearance → Map details** can load the same roads, waterways, land cover, buildings, and place data over any modern map appearance. **Add terrain texture** adds elevation shading while preserving that style's colors; both layers have separate opacity controls. Detailed terrain appearances already include terrain. Names remain in **Labels**. These layers need internet and are optional; modern road/place data is not applied to historical, coast-only, blank, or uploaded-image map sources.
+
+Loading map details does not enable labels. Use **Settings → Labels → Load detailed map names** to opt in. Cities, states/provinces, roads/railways, and natural features have separate name switches; road and natural-feature names are off by default. You can load detailed names without displaying road geometry.
+
 ## Run locally
 
 Serve this directory with a static web server, for example `python -m http.server 8000`, then open http://localhost:8000. Select **Open Map Studio** to enter the editor.
 
 ## Make an animated map
+
+Objects with **Count** greater than one offer diagonal rows (↘ / ↗ at 30°), an isometric grid, and isometric staggered ranks under **Properties → Formation → Arrange copies**. **Layout angle** rotates any arrangement in one-degree steps. Diagonal spacing follows the same ground axes as the miniatures, and isometric copies render from back to front. Each illustration retains its own facing and rotation.
 
 Open [the animated feature guide](guide.html) from the home navigation or the editor sidebar for 31 searchable lessons. Each has a playable, scrubbable demonstration, three practical steps, a toolkit overview, and a direct lesson URL. The guide respects reduced-motion preferences and leaves editor projects untouched. Run `npm run test:guide:browser` to check all lessons and player interactions.
 

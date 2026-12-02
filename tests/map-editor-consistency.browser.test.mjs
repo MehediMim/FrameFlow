@@ -73,7 +73,7 @@ try {
     E.makeAction('effect',0,{id:'effect',place:at(3,47),dur:240,animDur:60}),
     E.makeAction('label',0,{id:'label',text:'Map note',place:at(11,47),labelPlacement:'map',offsetX:0,offsetY:0,dur:240,animDur:60}),
     E.makeAction('shape',0,{id:'shape',shape:'distance',curve:'straight',path:[at(-12,39),at(-5,39)],dur:240,animDur:60}),
-    E.makeAction('plane',0,{id:'travel',from:at(2,39),to:at(10,39),dur:240,animDur:60}),
+    E.makeAction('object',0,{id:'travel',glyph:'car',mode:'move',place:at(2,39),to:at(10,39),size:.75,dur:240,animDur:60}),
     E.makeAction('label',0,{id:'screen',text:'Screen note',x:25,y:22,dur:240,animDur:60})];localStorage.setItem('frameflow-map-v1',JSON.stringify(p));location.reload();})()`);
   await waitFor(`document.querySelectorAll('#mItems [data-mid]').length===8&&document.querySelectorAll('#mDlCountry option').length>100`);
   assert.ok(await evaluate(`Number(document.querySelector('#mZoomT').value)>5`),'long sparse timelines fit the actual content');
@@ -125,7 +125,7 @@ try {
   await openEdit();await change('#mMapContext [data-direct-field="__textSize"]',32);
   assert.equal((await stored()).actions.find(a=>a.id==='label').labelStyle.size,32);
   await evaluate(`document.querySelector('#mUndo').click();document.querySelector('#mUndo').click()`);
-  for(const [id,field,value] of [['object','size',1.5],['object','objectAngle',45],['pin','size',1.5],['effect','size',2],['travel','size',32]]){
+  for(const [id,field,value] of [['object','size',1.5],['object','objectAngle',45],['pin','size',1.5],['effect','size',2],['travel','size',1.25]]){
     await evaluate(`document.querySelector('[data-mid="${id}"]').click()`);await openEdit();
     const before=(await stored()).actions.find(a=>a.id===id);
     assert.ok(await evaluate(`!!document.querySelector('#mMapContext [data-direct-field="${field}"]')`),id+' has '+field+' controls');
@@ -185,12 +185,12 @@ try {
     assert.equal((await stored()).actions.length,8);
     await evaluate(`document.querySelector('#mUndo').click()`);
   }
-  const traveler=await evaluate(`(async()=>{const E=await import('./map-engine.mjs'),p=JSON.parse(localStorage.getItem('frameflow-map-v1')),i=p.camera.init,v=E.makeView({cx:E.lonToX(i.lon),cy:E.latToY(i.lat),zoom:i.zoom,bearing:0,pitch:0},p.width,p.height),a=p.actions.find(a=>a.id==='travel'),spot=E.objectLocationAt(v,{}, {...a,place:a.from,mode:'move'},30),q=E.project(v,spot.X,spot.Y,a.lift*v.unit*Math.sin(Math.PI*spot.p)),r=document.querySelector('#mCanvas').getBoundingClientRect();return{x:r.x+q.x/p.width*r.width,y:r.y+q.y/p.height*r.height};})()`);
-  await click(traveler);assert.equal(await primary(),'travel','saved travelers select at their elevated rendered position');
+  const traveler=await evaluate(`(async()=>{const E=await import('./map-engine.mjs'),p=JSON.parse(localStorage.getItem('frameflow-map-v1')),i=p.camera.init,v=E.makeView({cx:E.lonToX(i.lon),cy:E.latToY(i.lat),zoom:i.zoom,bearing:0,pitch:0},p.width,p.height),a=p.actions.find(a=>a.id==='travel'),spot=E.objectLocationAt(v,{},a,30),q=E.project(v,spot.X,spot.Y),r=document.querySelector('#mCanvas').getBoundingClientRect();return{x:r.x+q.x/p.width*r.width,y:r.y+q.y/p.height*r.height};})()`);
+  await click(traveler);assert.equal(await primary(),'travel','moving objects select at their map position');
   const routeBefore=(await stored()).actions.find(a=>a.id==='travel');
   await drag(traveler,{x:traveler.x+20,y:traveler.y+10});
   const routeAfter=(await stored()).actions.find(a=>a.id==='travel');
-  assert.notDeepEqual(routeAfter.from,routeBefore.from);assert.deepEqual(routeAfter.to,routeBefore.to,'dragging a saved traveler preserves its destination');
+  assert.notDeepEqual(routeAfter.place,routeBefore.place);assert.deepEqual(routeAfter.to,routeBefore.to,'dragging a moving object preserves its destination');
   await evaluate(`document.querySelector('#mUndo').click()`);
   await click(await screen());assert.equal(await primary(),'screen','screen text selects from its rendered label');
   const screenBefore=(await stored()).actions.find(a=>a.id==='screen'),p=await screen();
@@ -319,10 +319,10 @@ try {
   await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));`);
   assert.ok(await evaluate(`!!document.activeElement.closest('[data-direct-arrange-menu]')`),'Right enters the Arrange submenu');
   await evaluate(`document.querySelector('[data-direct-arrange-front]').click()`);
-  assert.equal(await evaluate(`(async()=>{const {mapStackOrder}=await import('./map-layer-actions.mjs');return mapStackOrder(JSON.parse(localStorage.getItem('frameflow-map-v1')).actions).filter(a=>['object','pin','shape','effect','plane'].includes(a.type)).at(-1).id;})()`),'object','Bring to front updates map stacking');
+  assert.equal(await evaluate(`(async()=>{const {mapStackOrder}=await import('./map-layer-actions.mjs');return mapStackOrder(JSON.parse(localStorage.getItem('frameflow-map-v1')).actions).filter(a=>['object','pin','shape','effect'].includes(a.type)).at(-1).id;})()`),'object','Bring to front updates map stacking');
   assert.deepEqual((await stored()).actions.map(a=>[a.id,a.start,a.dur,a.createdOrder]),timelineBeforeArrange,'arrangement leaves timeline ordering and timing intact');
   await rightClick(await point(-12,47));await evaluate(`document.querySelector('[data-direct-arrange]').click();document.querySelector('[data-direct-arrange-back]').click()`);
-  assert.equal(await evaluate(`(async()=>{const {mapStackOrder}=await import('./map-layer-actions.mjs');return mapStackOrder(JSON.parse(localStorage.getItem('frameflow-map-v1')).actions).filter(a=>['object','pin','shape','effect','plane'].includes(a.type))[0].id;})()`),'object','Send to back updates map stacking');
+  assert.equal(await evaluate(`(async()=>{const {mapStackOrder}=await import('./map-layer-actions.mjs');return mapStackOrder(JSON.parse(localStorage.getItem('frameflow-map-v1')).actions).filter(a=>['object','pin','shape','effect'].includes(a.type))[0].id;})()`),'object','Send to back updates map stacking');
   await evaluate(`document.querySelector('#mUndo').click();document.querySelector('#mUndo').click()`);
   await rightClick(await point(-12,47));
   assert.ok(await evaluate(`document.querySelector('[data-direct-add-menu]').hidden&&!document.querySelector('#mMapAddContext > [data-direct-add-object]')`),'creation commands are nested inside Add');

@@ -45,7 +45,7 @@ export function arrangeLayers(project,ids,mode){
   if(!['forward','backward','front','back'].includes(mode))throw Error('Unknown arrangement');
   const members=new Set(project.actions.filter(a=>a.type==='group').flatMap(a=>a.memberIds));
   const selected=new Set(ids.map(id=>project.actions.find(a=>a.type==='group'&&a.memberIds.includes(id))?.id||id));
-  const roots=mapStackOrder(project.actions).filter(a=>!members.has(a.id)&&['object','group','pin','plane','shape','effect'].includes(a.type));
+  const roots=mapStackOrder(project.actions).filter(a=>!members.has(a.id)&&['object','group','pin','shape','effect'].includes(a.type));
   const chosen=roots.filter(a=>selected.has(a.id));if(!chosen.length)return;
   let ordered=roots;
   if(mode==='front')ordered=[...roots.filter(a=>!selected.has(a.id)),...chosen];

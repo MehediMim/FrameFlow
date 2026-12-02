@@ -63,9 +63,9 @@ export const LESSONS = [
   ],['Country names','Ocean names','Historical labels','Curved lettering','Text outlines','Spacing','Geographic anchors','Reusable styles']),
   lesson('routes','Movement','Animate a journey','Connect places and let a traveler carry the audience from one stop to the next.',[
     ['Define the journey','Select an object and choose Move to another place or Move along my path. Pick the destination or draw waypoints.'],
-    ['Shape the route','Adjust the waypoints, choose smooth curves or straight segments, and set the traveler and trail.'],
-    ['Time the trip','Set movement timing on the timeline. Add place labels and use a route-framing or traveler-following camera.']
-  ],['Great-circle travel','Drawn paths','Waypoints','Traveler icons','Trails','Start / end labels','Visited region names','Follow traveler']),
+    ['Shape the route','Adjust the waypoints, choose smooth curves or straight segments, and set the object and its trail.'],
+    ['Time the trip','Set movement timing on the timeline. Add place labels and use a route-framing or object-following camera.']
+  ],['Moving objects','Drawn paths','Waypoints','Object picker','Trails','Map labels','Frame route','Follow object']),
   lesson('networks','Movement','Draw roads, railways & rivers','Build a transport network or show how a current moves through a landscape.',[
     ['Draw the network','Add an Arrow / zone layer and choose a road, railway or river. Click to draw its geographic path.'],
     ['Refine its appearance','Edit the points and adjust width, road edges, railway sleepers or river banks.'],

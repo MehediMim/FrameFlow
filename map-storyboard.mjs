@@ -11,6 +11,7 @@ import { STORYBOARD_MAX_BYTES, PROJECT_SETTING_FIELDS, storyboardProjectBase, st
 import { putPathKey } from './map-path-animation.mjs?v=shape-sizing-1';
 import { putGroupKey } from './map-object-groups.mjs';
 import { putLightingKey } from './map-lighting-keys.mjs';
+import { migrateLegacyTravelAction, LEGACY_TRAVEL_FIELDS } from './map-legacy-travel.mjs';
 
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const fail = message => { throw Error(message); };
@@ -144,9 +145,9 @@ export function compileStoryboard(input, base = newMapProject(), geo) {
   };
   const compileAction = (a,parent,where) => {
     fields(a,ACTION,where);
-    const timing=timed(a,parent,fps,where), type=({route:'shape',travel:'object',army:'object'})[a.type]||a.type;
-    if (!['scene','border','highlight','pin','label','object','effect','shape','plane','group'].includes(type)) fail(`${where}: unsupported action type "${a.type}".`);
-    const options=a.options||{};fields(options,OPTIONS,where+' options');
+    const timing=timed(a,parent,fps,where), type=({route:'shape',travel:'object',army:'object',plane:'object'})[a.type]||a.type;
+    if (!['scene','border','highlight','pin','label','object','effect','shape','group'].includes(type)) fail(`${where}: unsupported action type "${a.type}".`);
+    const options=a.options||{};fields(options,a.type==='plane'?[...OPTIONS,...LEGACY_TRAVEL_FIELDS]:OPTIONS,where+' options');
     const extra={...structuredClone(options),dur:timing.dur,animDur:options.animDur??timing.dur};
     if(a.id!==undefined){if(typeof a.id!=='string'||!a.id||a.id.length>100)fail(`${where}: id must be a nonempty string of up to 100 characters.`);extra.id=a.id;}
     const motion=storyboardMotion(a.motion,parent.motion??defaultMotion,where+' motion');
@@ -162,6 +163,11 @@ export function compileStoryboard(input, base = newMapProject(), geo) {
       const path=typeof a.path==='string'?a.path.split('>').map(s=>s.trim()):a.path;
       if(!Array.isArray(path)||path.length<2||path.length>120)fail(`${where}: path needs 2–120 locations.`);
       extra.path=path.map((p,i)=>point(p,geo,`${where} path ${i+1}`));
+    }
+    if(a.type==='plane'){
+      const converted=migrateLegacyTravelAction({...extra,type:'plane',mode:extra.path?.length?'path':'direct'});
+      for(const key of LEGACY_TRAVEL_FIELDS)delete extra[key];delete extra.from;
+      Object.assign(extra,converted);
     }
     if(type==='object'){
       extra.glyph=a.type==='army'||a.units?'army':a.unit||extra.glyph||'soldier';
@@ -193,10 +199,6 @@ export function compileStoryboard(input, base = newMapProject(), geo) {
       extra.place??=extra.from??extra.path?.[0];
       if(extra.path?.length)extra.mode='path';else if(extra.to)extra.mode='move';
       if(!extra.place&&extra.labelPlacement!=='screen')fail(`${where}: pin needs place.`);
-    }
-    if(type==='plane'){
-      if(extra.path?.length)extra.mode='path';
-      else if(!extra.from||!extra.to)fail(`${where}: plane travel needs from/to or path.`);
     }
     if(type==='label'){
       extra.text=shortText(a.text??extra.text??'',160,where+' text');

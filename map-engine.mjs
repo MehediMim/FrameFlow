@@ -1,6 +1,7 @@
 import { curvedGlyphs, flagImageCrop, flagFeatureParts } from './map-label-curve.mjs';
 import { PIN_STYLES, pinScaleAt, pinSizeAt, drawPinSymbol } from './map-pin-styles.mjs';
 import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
+import { migrateLegacyTravelAction } from './map-legacy-travel.mjs';
 import { mapStackOrder } from './map-layer-actions.mjs?v=map-order-1';
 import { mapBackgroundOf, validateMapBackground } from './map-background.mjs';
 import { SCENE_PANEL_DEFAULTS, drawScenePanel, validateScenePanel } from './map-scene-panel.mjs';
@@ -8,7 +9,6 @@ import { SCENE_PANEL_DEFAULTS, drawScenePanel, validateScenePanel } from './map-
 // Pure JavaScript with no DOM access, so it can be unit tested and rendered headlessly.
 import { easings } from './easings.mjs';
 import { fontStack, cleanFont } from './fonts.mjs';
-import { routePlaceLabels } from './map-route-labels.mjs';
 import { animationKeysOf, mapSourceItem } from './map-timing.mjs?v=paired-camera-1';
 import { objectOffsets, FORMATIONS } from './map-formations.mjs';
 import { objectPoseAt, objectSizeAt, validateObjectKeys } from './map-object-keys.mjs';
@@ -641,12 +641,12 @@ function shotState(s, from, tr, frame, c) {
       return { ...from, cx: lerp(from.cx, r.X, t), cy: lerp(from.cy, r.Y, t) };
     }
     case 'framePlane': {
-      const a = pr.actions.find(x => x.id === s.planeId && (x.type === 'plane' || x.type === 'object')), r = a && planeRoute(geo, a); if (!r) return from;
+      const a = pr.actions.find(x => x.id === s.planeId && x.type === 'object'), r = a && planeRoute(geo, a); if (!r) return from;
       const b = routeBox(r), off = Math.round(from.cx - (b[0] + b[2]) / 2); b[0] += off; b[2] += off;
       return fly(from, { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, zoom: fitZoom(b, W, H, .38), pitch: s.pitch, bearing: s.bearing }, t, W, H);
     }
     case 'followPlane': {
-      let a = pr.actions.find(x => x.id === s.planeId && ['plane','object','pin'].includes(x.type)); if (!a) return from;
+      let a = pr.actions.find(x => x.id === s.planeId && ['object','pin'].includes(x.type)); if (!a) return from;
       const group = pr.actions.find(g => g.type === 'group' && g.memberIds.includes(a.id));
       if (group) {
         a={...a};
@@ -655,7 +655,7 @@ function shotState(s, from, tr, frame, c) {
         }
         a = transformGroupObject(a, group, frame);
       }
-      const r = a.type === 'plane' ? planeRoute(geo, a) : pinRoute(geo, a);
+      const r = pinRoute(geo, a);
       const q = ease(a.easing, a.type === 'object' ? objectMoveProgress(a, frame) : actionProgress(a, frame));
       const p = r ? routeAt(r, q) : objectLocationAt({cx:from.cx},geo,a,frame); if (!p) return from;
       const X = p.X + Math.round(from.cx - p.X), blend = ease('easeOut', tr * 3.2), settle = ease('easeInOut', tr * 2);
@@ -1488,208 +1488,6 @@ function drawHighlight(ctx, v, geo, th, a, frame, labels) {
   if (a.showLabel && pop > 0) labels.push({ x: c.x, y: c.y - 24 * v.unit, ground: { X: r.X, Y: r.Y }, groundOffset: { y: -24 * v.unit }, text: a.label || a.target.name, alpha: alpha * clamp01(pop * 1.5), scale: 1.1 * (.9 + .2 * pop) });
 }
 
-// ---------------------------------------------------------------- Animation: plane
-const PLANE_HALF = [[1, 0], [.86, -.07], [.4, -.1], [.3, -.12], [-.05, -.85], [-.28, -.85], [-.18, -.14], [-.7, -.1], [-.88, -.36], [-1, -.36], [-.98, -.05], [-1, 0]];
-function drawPlaneGlyph(ctx, x, y, ang, size, fill, stroke, alpha) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(size, size); ctx.globalAlpha = alpha;
-  ctx.beginPath(); ctx.moveTo(1, 0);
-  for (let i = 1; i < PLANE_HALF.length; i++) ctx.lineTo(PLANE_HALF[i][0], PLANE_HALF[i][1]);
-  for (let i = PLANE_HALF.length - 2; i >= 0; i--) ctx.lineTo(PLANE_HALF[i][0], -PLANE_HALF[i][1]);
-  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
-  if (stroke) { ctx.lineJoin = 'round'; ctx.strokeStyle = stroke; ctx.lineWidth = .09; ctx.stroke(); }
-  ctx.restore();
-}
-// ---------------------------------------------------------------- Travel icons (all vector, drawn in a -1..1 box and scaled by the icon size)
-export const TRAVEL_ICONS = {
-  plane: { label: 'Plane', color: '#ffffff', lift: 50 },
-  helicopter: { label: 'Helicopter', color: '#ffffff', lift: 40 },
-  rocket: { label: 'Rocket', color: '#ffffff', lift: 80 },
-  car: { label: 'Car', color: '#ff4d4d', lift: 0 },
-  bus: { label: 'Bus', color: '#ffc300', lift: 0 },
-  train: { label: 'Train', color: '#3a86ff', lift: 0 },
-  ship: { label: 'Ship', color: '#ffffff', lift: 0 },
-  person: { label: 'Person walking', color: '#ffffff', lift: 0 },
-  bicycle: { label: 'Bicycle', color: '#ffffff', lift: 0 },
-  money: { label: 'Money (coin)', color: '#ffc300', lift: 30 },
-};
-// how each icon behaves: rot = turns fully to the heading, flip = mirrors when heading west, tilt = max lean (radians), k = size factor
-const ICON_RULES = { rocket: { rot: 1, k: 1 }, car: { flip: 1, tilt: .3, k: 1 }, bus: { flip: 1, tilt: .3, k: 1.05 }, train: { flip: 1, tilt: .3, k: 1.1 }, ship: { flip: 1, tilt: .12, k: 1.05 }, helicopter: { flip: 1, tilt: 0, k: 1 }, person: { flip: 1, tilt: 0, k: 1.15 }, bicycle: { flip: 1, tilt: .3, k: 1 }, money: { flip: 0, tilt: 0, k: .8 } };
-const rrectP = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
-function outline(c, P, col) { c.fillStyle = col; c.fill(); if (!P.shadow) { c.lineJoin = 'round'; c.strokeStyle = P.dark; c.lineWidth = .06; c.stroke(); } }
-const box = (c, P, x, y, w, h, r, col) => { rrectP(c, x, y, w, h, r); outline(c, P, col); };
-const disc = (c, P, x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); outline(c, P, col); };
-const patch = (c, P, x, y, w, h, r, col) => { rrectP(c, x, y, w, h, r); c.fillStyle = col; c.fill(); };
-function wheel(c, P, x, y, r, t) {
-  disc(c, P, x, y, r, P.dark); if (P.shadow) return;
-  c.beginPath(); c.arc(x, y, r * .5, 0, Math.PI * 2); c.fillStyle = P.light; c.fill();
-  c.save(); c.translate(x, y); c.rotate(t); c.strokeStyle = P.dark; c.lineWidth = r * .16; c.lineCap = 'round';
-  for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(-r * .46, 0); c.lineTo(r * .46, 0); c.stroke(); }
-  c.restore();
-}
-function limbs(c, P, list) { // thick round-capped strokes with a dark outline underneath
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const pass of [1, 0]) for (const [x1, y1, x2, y2, w, col] of list) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineWidth = w + (pass && !P.shadow ? .1 : 0); c.strokeStyle = pass ? P.dark : (col || P.fill); c.stroke(); }
-}
-const ICON_DRAW = {
-  car(c, P, t) {
-    box(c, P, -1, -.02, 2, .46, .12, P.fill);
-    c.beginPath(); c.moveTo(-.58, -.02); c.lineTo(-.42, -.4); c.quadraticCurveTo(-.38, -.48, -.28, -.48); c.lineTo(.3, -.48); c.quadraticCurveTo(.4, -.48, .47, -.38); c.lineTo(.66, -.02); c.closePath(); outline(c, P, P.fill);
-    c.fillStyle = P.glass; c.beginPath(); c.moveTo(-.4, -.08); c.lineTo(-.3, -.36); c.lineTo(.02, -.36); c.lineTo(.02, -.08); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(.1, -.08); c.lineTo(.1, -.36); c.lineTo(.3, -.36); c.lineTo(.5, -.08); c.closePath(); c.fill();
-    patch(c, P, .9, .04, .1, .13, .03, P.lamp);
-    wheel(c, P, -.55, .44, .25, t); wheel(c, P, .55, .44, .25, t);
-  },
-  bus(c, P, t) {
-    box(c, P, -1, -.52, 2, .92, .14, P.fill);
-    for (let i = 0; i < 5; i++) patch(c, P, -.88 + i * .33, -.4, .27, .3, .05, P.glass);
-    patch(c, P, .77, -.4, .17, .55, .05, P.glass);
-    c.save(); c.globalAlpha *= .35; c.fillStyle = P.dark; c.fillRect(-1, .17, 2, .09); c.restore();
-    patch(c, P, .93, .24, .07, .1, .02, P.lamp);
-    wheel(c, P, -.6, .4, .22, t); wheel(c, P, .55, .4, .22, t);
-  },
-  train(c, P, t) {
-    box(c, P, -1, -.4, 2, .86, .16, P.fill);
-    box(c, P, -.1, -.54, .34, .14, .04, P.dark);
-    patch(c, P, -.78, -.26, .28, .34, .05, P.glass); patch(c, P, -.4, -.26, .28, .34, .05, P.glass); patch(c, P, .3, -.26, .5, .34, .05, P.glass);
-    c.save(); c.globalAlpha *= .35; c.fillStyle = P.dark; c.fillRect(-1, .22, 2, .09); c.restore();
-    c.beginPath(); c.arc(.93, .12, .06, 0, Math.PI * 2); c.fillStyle = P.lamp; c.fill();
-    for (const x of [-.7, -.3, .3, .7]) wheel(c, P, x, .48, .17, t);
-  },
-  ship(c, P, t) {
-    c.translate(0, Math.sin(t) * .04); c.rotate(Math.sin(t * .7) * .05);
-    c.beginPath(); c.moveTo(-.96, .05); c.lineTo(1, .05); c.quadraticCurveTo(.92, .38, .62, .5); c.lineTo(-.72, .5); c.closePath(); outline(c, P, P.fill);
-    c.save(); c.globalAlpha *= .35; c.fillStyle = P.dark; c.fillRect(-.9, .22, 1.8, .08); c.restore();
-    box(c, P, -.5, -.3, .8, .36, .06, P.fill); box(c, P, -.15, -.62, .26, .34, .04, P.dark);
-    for (const x of [-.36, -.16, .04, .24]) { c.beginPath(); c.arc(x, -.1, .07, 0, Math.PI * 2); c.fillStyle = P.glass; c.fill(); }
-  },
-  helicopter(c, P, t) {
-    c.translate(0, Math.sin(t * .8) * .03);
-    c.beginPath(); c.moveTo(-.35, -.1); c.lineTo(-1, -.2); c.lineTo(-1, -.06); c.lineTo(-.35, .14); c.closePath(); outline(c, P, P.fill);
-    c.beginPath(); c.ellipse(.05, 0, .55, .34, 0, 0, Math.PI * 2); outline(c, P, P.fill);
-    c.beginPath(); c.ellipse(.28, -.05, .24, .17, 0, 0, Math.PI * 2); c.fillStyle = P.glass; c.fill();
-    c.strokeStyle = P.dark; c.lineWidth = .07; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(.05, -.34); c.lineTo(.05, -.52); c.moveTo(-.45, .55); c.lineTo(.55, .55); c.moveTo(-.2, .3); c.lineTo(-.25, .55); c.moveTo(.3, .3); c.lineTo(.35, .55); c.stroke();
-    const L = .95 * (.25 + .75 * Math.abs(Math.cos(t * 3))); c.lineWidth = .09; c.beginPath(); c.moveTo(.05 - L, -.54); c.lineTo(.05 + L, -.54); c.stroke();
-    const R = .22 * Math.abs(Math.cos(t * 4)) + .04; c.lineWidth = .06; c.beginPath(); c.moveTo(-1, -.13 - R); c.lineTo(-1, -.13 + R); c.stroke();
-  },
-  rocket(c, P, t) {
-    const f = .5 + .5 * Math.sin(t * 9);
-    if (!P.shadow) { c.beginPath(); c.moveTo(-.7, -.17); c.lineTo(-1.05 - .25 * f, 0); c.lineTo(-.7, .17); c.closePath(); c.fillStyle = '#ffb703'; c.fill(); c.beginPath(); c.moveTo(-.7, -.09); c.lineTo(-.9 - .12 * f, 0); c.lineTo(-.7, .09); c.closePath(); c.fillStyle = '#fff3b0'; c.fill(); }
-    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(-.35, s * .27); c.lineTo(-.85, s * .66); c.lineTo(-.72, s * .27); c.closePath(); outline(c, P, P.dark); }
-    c.beginPath(); c.moveTo(1, 0); c.quadraticCurveTo(.55, -.3, -.5, -.28); c.lineTo(-.72, -.28); c.lineTo(-.72, .28); c.lineTo(-.5, .28); c.quadraticCurveTo(.55, .3, 1, 0); c.closePath(); outline(c, P, P.fill);
-    c.beginPath(); c.arc(.2, 0, .13, 0, Math.PI * 2); c.fillStyle = P.glass; c.fill(); if (!P.shadow) { c.strokeStyle = P.dark; c.lineWidth = .05; c.stroke(); }
-  },
-  person(c, P, t) {
-    c.translate(0, -Math.abs(Math.sin(t)) * .05);
-    const a = Math.sin(t) * .7, leg = (k) => [0, .04, Math.sin(k) * .52, .04 + Math.cos(k) * .52, .17], arm = (k) => [0, -.4, -Math.sin(k) * .4, -.4 + Math.cos(k) * .38, .12];
-    limbs(c, P, [leg(-a), arm(a), [0, -.5, 0, .04, .3], leg(a), arm(-a)]);
-    disc(c, P, 0, -.74, .19, P.fill);
-  },
-  bicycle(c, P, t) {
-    const ring = (x) => { c.lineWidth = .12; if (!P.shadow) { c.strokeStyle = P.dark; c.beginPath(); c.arc(x, .3, .36, 0, Math.PI * 2); c.stroke(); } c.lineWidth = .05; c.strokeStyle = P.fill; c.beginPath(); c.arc(x, .3, .36, 0, Math.PI * 2); c.stroke();
-      if (!P.shadow) { c.save(); c.translate(x, .3); c.rotate(t); c.strokeStyle = P.dark; c.lineWidth = .025; for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(-.34, 0); c.lineTo(.34, 0); c.stroke(); } c.restore(); } };
-    ring(-.62); ring(.62);
-    const px = -.05 + Math.cos(t) * .14, py = .3 + Math.sin(t) * .14, hip = [-.28, -.24], knee = [(hip[0] + px) / 2 + .12, (hip[1] + py) / 2];
-    limbs(c, P, [[-.62, .3, -.05, .3, .07], [-.62, .3, -.28, -.2, .07], [-.05, .3, -.28, -.2, .07], [-.28, -.2, .3, -.2, .07], [-.05, .3, .3, -.2, .07], [.3, -.2, .62, .3, .07], [.3, -.2, .26, -.38, .07], [.26, -.38, .46, -.38, .07],
-      [hip[0], hip[1], knee[0], knee[1], .11], [knee[0], knee[1], px, py, .11], [-.28, -.26, -.05, -.66, .2], [-.05, -.66, .3, -.4, .09]]);
-    disc(c, P, .02, -.86, .15, P.fill);
-  },
-  money(c, P, t, sym) {
-    c.translate(0, -Math.abs(Math.sin(t * .8)) * .3); c.scale(Math.max(.14, Math.abs(Math.cos(t * .6))), 1);
-    disc(c, P, 0, 0, .78, P.fill);
-    if (P.shadow) return;
-    c.beginPath(); c.arc(0, 0, .58, 0, Math.PI * 2); c.save(); c.globalAlpha *= .45; c.strokeStyle = P.dark; c.lineWidth = .06; c.stroke(); c.restore();
-    const s = String(sym || '$').slice(0, 4); c.fillStyle = P.dark; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = `800 ${s.length > 2 ? .42 : s.length > 1 ? .6 : .95}px "Noto Sans Bengali", "Hind Siliguri", Arial, sans-serif`; c.fillText(s, 0, .05);
-  },
-};
-/** Draws one travel icon centred on (x, y) heading `ang` (screen radians). `t` is an animation phase; shadow = flat black silhouette. */
-function drawTravelIcon(ctx, kind, x, y, ang, size, color, alpha, t, symbol, shadow) {
-  if (kind === 'plane') return drawPlaneGlyph(ctx, x, y, ang, size, shadow ? '#000' : color, shadow ? null : '#0b1620', alpha);
-  const R = ICON_RULES[kind], dx = Math.cos(ang), dy = Math.sin(ang);
-  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;
-  if (R.rot) ctx.rotate(ang);
-  else {
-    const left = R.flip && dx < 0;
-    if (R.tilt) ctx.rotate(Math.max(-R.tilt, Math.min(R.tilt, Math.atan2(left ? -dy : dy, Math.abs(dx)))));
-    if (left) ctx.scale(-1, 1);
-  }
-  ctx.scale(size * R.k, size * R.k);
-  const P = shadow ? { shadow: true, fill: '#000', dark: '#000', light: '#000', glass: '#000', lamp: '#000' } : { fill: color, dark: '#0b1620', light: '#f4f8ff', glass: '#9fd3ee', lamp: '#ffe27a' };
-  ICON_DRAW[kind](ctx, P, t, symbol);
-  ctx.restore();
-}
-function loadRoute(v, r, s, off, lift) { // view-space points from the start of the route up to arc position s
-  const p = routeAt(r, s), n = p.i + 2;
-  ensure(n + 1);
-  for (let i = 0; i <= p.i; i++) loadPt(v, i, r.X[i] + off, r.Y[i], lift * Math.sin(Math.PI * (r.cum[i] / (r.total || 1))));
-  loadPt(v, p.i + 1, p.X + off, p.Y, lift * Math.sin(Math.PI * s));
-  return n;
-}
-function drawPlane(ctx, v, geo, th, a, frame, labels, routeNames) {
-  const r = planeRoute(geo, a), alpha = actAlpha(a, frame); if (!r || alpha <= 0) return;
-  const t = actionProgress(a, frame), s = ease(a.easing, t), lift = a.lift * v.unit, off = Math.round(v.cx - r.mid);
-  const E = u => lift * Math.sin(Math.PI * u), w = a.width * v.unit;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (a.showPath) { // faint full route
-    ctx.beginPath(); const n = loadRoute(v, r, 1, off, lift); emit(ctx, v, n, false);
-    ctx.setLineDash([4 * v.unit, 7 * v.unit]); ctx.strokeStyle = a.color; ctx.globalAlpha = alpha * .35; ctx.lineWidth = Math.max(1, w * .6); ctx.stroke(); ctx.setLineDash([]);
-  }
-  // trail
-  if (s > 0) {
-    ctx.beginPath(); const n = loadRoute(v, r, s, off, lift); emit(ctx, v, n, false);
-    if (a.dashed) ctx.setLineDash([10 * v.unit, 8 * v.unit]);
-    glowStroke(ctx, a.color, w, alpha, a.glow); ctx.setLineDash([]);
-  }
-  // points of a drawn path: hollow until the traveler has passed them
-  if (r.wpIdx && a.showWaypoints !== false) {
-    for (let w = 1; w < r.wpIdx.length - 1; w++) {
-      const i = r.wpIdx[w], u = r.cum[i] / (r.total || 1), q = project(v, r.X[i] + off, r.Y[i], lift * Math.sin(Math.PI * u)), passed = s >= u - 1e-6;
-      ctx.globalAlpha = alpha; ctx.lineWidth = 2.2 * v.unit; ctx.strokeStyle = a.color; ctx.fillStyle = passed ? a.color : '#fff';
-      ctx.beginPath(); ctx.arc(q.x, q.y, 3.8 * v.unit, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-  }
-  // ends
-  const A = project(v, r.X[0] + off, r.Y[0]), B = project(v, r.X[r.n - 1] + off, r.Y[r.n - 1]);
-  for (const [pt, hit] of [[A, true], [B, s >= 1]]) {
-    ctx.globalAlpha = alpha; ctx.fillStyle = '#fff'; ctx.strokeStyle = a.color; ctx.lineWidth = 3 * v.unit;
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, 5 * v.unit, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (hit && pt === B) { const q = ((frame - a.start - animationDuration(a)) / 40) % 1; if (frame >= a.start + animationDuration(a)) { ctx.globalAlpha = alpha * (1 - q) * .7; ctx.beginPath(); ctx.arc(pt.x, pt.y, (6 + q * 22) * v.unit, 0, Math.PI * 2); ctx.stroke(); } }
-  }
-  if (a.showLabels) {
-    // A drawn path only names its ends when they sit on a known city or the user typed a label (never raw coordinates).
-    const nameOf = (custom, loc) => custom || (a.mode === 'path' && (!loc || loc.kind === 'point') ? '' : loc?.name || '');
-    const t1 = nameOf(a.fromLabel, a.from), t2 = nameOf(a.toLabel, a.to);
-    const entered = text => {
-      const key = routeLabelKey(text);
-      const first = routeNames.reduce((entry, name) => routeLabelKey(name.text) === key ? Math.min(entry, name.enterS) : entry, Infinity);
-      return first === Infinity || passedRouteEntry(s, first);
-    };
-    if (t1 && entered(t1)) labels.push({ x: A.x, y: A.y - 24 * v.unit, ground: { X: r.X[0] + off, Y: r.Y[0] }, groundOffset: { y: -24 * v.unit }, text: t1, alpha, scale: 1 });
-    if (t2 && entered(t2)) labels.push({ x: B.x, y: B.y - 24 * v.unit, ground: { X: r.X[r.n - 1] + off, Y: r.Y[r.n - 1] }, groundOffset: { y: -24 * v.unit }, text: t2, alpha: alpha * clamp01(s * 4), scale: 1 });
-  }
-  if (a.showRouteLabels) {
-    for (const name of routeNames) {
-      if (!passedRouteEntry(s, name.enterS)) continue;
-      const q = project(v, name.X + off, name.Y);
-      if (q.z < v.near || q.x < -160 * v.unit || q.x > v.W + 160 * v.unit || q.y < -40 * v.unit || q.y > v.H + 40 * v.unit) continue;
-      labels.push({ x: q.x, y: q.y + 22 * v.unit, ground: { X: name.X + off, Y: name.Y }, groundOffset: { y: 22 * v.unit }, text: name.text, alpha, scale: .82 });
-    }
-  }
-  // aircraft + ground shadow
-  if (t > 0 || frame >= a.start) {
-    const pos = routeAt(r, s), e = E(s), g = project(v, pos.X + off, pos.Y, 0), body = project(v, pos.X + off, pos.Y, e);
-    const p0 = routeAt(r, Math.max(0, s - .012)), p1 = routeAt(r, Math.min(1, s + .012));
-    const q0 = project(v, p0.X + off, p0.Y, E(Math.max(0, s - .012))), q1 = project(v, p1.X + off, p1.Y, E(Math.min(1, s + .012)));
-    const ang = r.total > 0 ? Math.atan2(q1.y - q0.y, q1.x - q0.x) : 0, size = a.size * v.unit * body.k;
-    const sh = 1 + e / Math.max(1, 90 * v.unit);
-    const kind = Object.hasOwn(TRAVEL_ICONS, a.icon) ? a.icon : 'plane', phase = t * animationDuration(a) * .35;
-    drawTravelIcon(ctx, kind, g.x + e * .22, g.y + e * .34, ang, size * .86, '#000', alpha * .18 / sh, phase, a.symbol, true);
-    drawTravelIcon(ctx, kind, body.x, body.y, ang, size, a.planeColor, alpha, phase, a.symbol, false);
-  }
-  ctx.restore();
-}
-
 // ---------------------------------------------------------------- Path editor (preview overlay only)
 /** Screen positions of a drawn path's points, for the overlay and for picking them with the mouse. */
 export function pathHandles(v, a) {
@@ -1916,7 +1714,7 @@ const OBJ_H = { drawBadge, objectLocationAt, objectImage: src => { const e = bad
 // ---------------------------------------------------------------- Whole frame
 /** Draws the project at `frame` onto a canvas context of size W x H. Returns the view used. */
 export function drawMap(ctx, W, H, proj, frame, geo, previewCamera = null, { cacheBase = false } = {}) {
-  proj={...proj,lighting:sceneLightingAt(proj,frame)};
+  proj={...proj,lighting:sceneLightingAt(proj,frame),actions:proj.actions.some(a=>a.type==='plane')?proj.actions.map(migrateLegacyTravelAction):proj.actions};
   return withObjectPreview(cacheBase,()=>withSceneLighting(proj.lighting,()=>drawMapScene(ctx,W,H,proj,frame,geo,previewCamera,{cacheBase})));
 }
 function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cacheBase = false } = {}) {
@@ -1933,13 +1731,7 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   const th = THEMES[proj.theme] || THEMES.earth, v = makeView(camera, W, H), labels = [];
   const baseMap=mapBackgroundOf(proj);v.mapBackground=baseMap.mode;
   v.fps = proj.fps; v.objects = new Map(proj.actions.filter(a=>a.type==='object').map(a=>[a.id,a]));
-  const area = areaOf(proj), routeNames = new Map(), controlledNames = new Set();
-  for (const a of proj.actions) if (a.type === 'plane' && a.showRouteLabels) {
-    const r = planeRoute(geo, a);
-    const names = r ? routePlaceLabels(geo, r, { mode: a.routeLabelMode || 'auto', country: area.mode === 'country' ? area.country : undefined, detailLevel: area.detailLevel }) : [];
-    routeNames.set(a, names);
-    for (const name of names) controlledNames.add(routeLabelKey(name.text));
-  }
+  const controlledNames = new Set();
   if (baseMap.mode==='modern'&&th.imagery && geo.imagery) v.img = { im: geo.imagery, id: proj.imagery || 'gibs' };
   if (baseMap.mode==='modern'&&th.relief) {
     v.terrain = terrainSettingsOf(proj);
@@ -1948,7 +1740,7 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   }
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (cacheBase) drawPreviewBase(ctx, v, geo, th, proj); else drawBase(ctx, v, geo, th, proj);
-  // Route names belong to their travel clip, including before and after it.
+  // Atlas and administrative labels share the map's regular label system.
   if(baseMap.mode==='modern'||baseMap.mode==='historical1300'){
     labels.push(...atlasMapLabels(proj, geo, v));
     if(baseMap.mode==='modern')drawAreaDetail(ctx, v, geo, th, proj, labels, controlledNames);
@@ -1969,7 +1761,7 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   drawTexture(ctx, W, H, proj.texture);
   // Collect labels while painting foreground geometry onto one reusable surface.
   // Composite that geometry after text so labels never cover objects or paths.
-  const hasForeground=proj.actions.some(a=>['shape','plane','pin','object','effect'].includes(a.type)&&!(a.type==='effect'&&a.fx==='sunlight')&&actAlpha(a,frame));
+  const hasForeground=proj.actions.some(a=>['shape','pin','object','effect'].includes(a.type)&&!(a.type==='effect'&&a.fx==='sunlight')&&actAlpha(a,frame));
   const background=ctx,foreground=hasForeground?mapForeground(ctx,W,H):null;
   if(foreground){ctx=foreground.context;ctx.save();ctx.lineJoin='round';ctx.lineCap='round';}
   for (const a of proj.actions) if (a.type === 'border') drawBorder(ctx, v, geo, th, a, frame);
@@ -1977,7 +1769,6 @@ function drawMapScene(ctx, W, H, proj, frame, geo, previewCamera = null, { cache
   // Foreground elements follow their map stacking order, independently of timeline rows.
   for (const a of proj.actions) {
     if(a.type==='shape')tag(a,()=>drawShape(OBJ_H,ctx,v,geo,a,frame,labels));
-    else if (a.type === 'plane') tag(a, () => drawPlane(ctx, v, geo, th, a, frame, labels, routeNames.get(a) || []));
     else if (a.type === 'pin') tag(a, () => drawPin(ctx, v, geo, th, a, frame, labels));
     else if (a.type === 'object') tag(a, () => {
       if (!actAlpha(a, frame)) return;
@@ -2015,7 +1806,6 @@ export const ACTION_TYPES = {
   group: { label: 'Object group', icon: '▣', dur: 90, hidden: true, hint: 'Animate multiple objects as one layer' },
   scene: { label: 'Scene panel', icon: 'T', dur: 240, hint: 'Side gradient with an automatic year, event title and description' },
   border: { label: 'Border', icon: '▱', dur: 60, hint: 'Draw a country outline, or sweep every border' },
-  plane: { hidden: true, label: 'Object travel', icon: '✈', dur: 90, hint: 'Move a plane, bus, person, coin… from one place to another' },
   highlight: { label: 'Highlight', icon: '◎', dur: 45, hint: 'Light up a country or a place' },
   pin: { label: 'Pin / label', icon: '⌖', dur: 45, hint: 'Mark a location with a pin, text or picture, and move it from place to place' },
   object: { label: 'Object', icon: '◆', dur: 90, hint: 'Place a tank, ship, jet, soldier, base, city… and move or animate it' },
@@ -2035,17 +1825,17 @@ export const PRESETS = {
   tilt: { label: 'Tilt', icon: '◢', hint: 'Change the viewing angle', def: { dur: 45, pitch: 55, amount: .2 }, fields: ['pitch', 'amount'] },
   panTo: { label: 'Pan to', icon: '⇢', hint: 'Slide across without zooming', def: { dur: 60 }, fields: ['target'] },
   framePlane: { label: 'Frame route', icon: '▭', hint: 'Fit a travel route in view', def: { dur: 45, pitch: 0, bearing: 0 }, fields: ['planeId', 'pitch', 'bearing'] },
-  followPlane: { label: 'Follow object / traveler', icon: '➤', hint: 'Follow an object or traveler as it moves', def: { dur: 90, zoom: 4, pitch: 45, lockHeading: false }, fields: ['planeId', 'zoom', 'pitch', 'lockHeading'] },
+  followPlane: { label: 'Follow object', icon: '➤', hint: 'Follow an object as it moves', def: { dur: 90, zoom: 4, pitch: 45, lockHeading: false }, fields: ['planeId', 'zoom', 'pitch', 'lockHeading'] },
 };
 const uid = () => crypto.randomUUID();
 
 export function makeAction(type, start, extra = {}) {
+  if(type==='plane')return migrateLegacyTravelAction({id:uid(),type,start,name:'Object',dur:90,easing:'easeInOut',from:city('London',51.5072,-.1276),to:city('New York',40.7128,-74.006),...extra});
   const base = { id: uid(), type, name: ACTION_TYPES[type].label, start, dur: ACTION_TYPES[type].dur, easing: 'easeInOut' };
   const own = {
     group: { color:'#a7b887', origin:{lon:0,lat:0}, transform:{lon:0,lat:0,scale:1,rotation:0,opacity:1}, memberIds:[], groupKeys:[] },
     scene: { ...SCENE_PANEL_DEFAULTS, color: '#d9b767' },
     border: { target: { kind: 'country', name: 'Brazil' }, color: '#e4572e', width: 3.5, glow: true, fillAlpha: .18, invert: false },
-    plane: { from: city('London', 51.5072, -0.1276), to: city('New York', 40.7128, -74.006), color: '#ff6b35', planeColor: '#ffffff', icon: 'plane', symbol: '$', fromLabel: '', toLabel: '', width: 3, size: 20, lift: 50, glow: true, dashed: false, showPath: true, showLabels: true, showRouteLabels: false, routeLabelMode: 'auto', routeLabelTiming: 'visited', mode: 'direct', path: [], curve: 'smooth', showWaypoints: true },
     highlight: { target: { kind: 'country', name: 'Australia' }, color: '#ffb703', dim: 0, showLabel: true, label: '', pulse: false, radius: 400, invert: false },
     pin: { place: city('Paris', 48.8566, 2.3522), label: '', showIcon: true, showLabel: true, color: '#e63946', size: 1, mode: 'stay' },
     object: { place: city('Paris', 48.8566, 2.3522), glyph: 'tank', objectView: 'side', count: 1, color: OBJECT_ICONS.tank.color, size: 1.2, enter: 'none', idle: 'none', exit: 'none', mode: 'stay', path: [], curve: 'smooth', trail: true, showLabel: false, label: '' },
@@ -2069,7 +1859,7 @@ export function newMapProject() {
 }
 export function demoMapProject() {
   const p = newMapProject(); p.name = 'Across the Atlantic'; p.frames = 330;
-  const plane = makeAction('plane', 130, { name: 'Flight to New York', dur: 100, from: city('Paris', 48.8566, 2.3522), to: city('New York', 40.7128, -74.006), color: '#ff6b35', lift: 70, showLabels: false });
+  const plane = makeAction('object', 130, { name: 'Flight to New York', dur: 100, mode:'move',glyph:'airliner',place:city('Paris',48.8566,2.3522),to:city('New York',40.7128,-74.006),color:'#ffffff',size:.75,trail:true });
   p.actions = [
     makeAction('border', 0, { name: 'All borders', dur: 70, target: { kind: 'all', name: 'All countries' }, color: '#2a9d8f', width: 1.6, glow: false, fillAlpha: 0 }),
     makeAction('pin', 60, { name: 'Pin Paris', dur: 50 }),
@@ -2126,6 +1916,7 @@ function checkLabelStyle(s) {
 /** Throws a readable Error when a file is not a usable map project. */
 export function validateMapProject(p) {
   if (!p || p.version !== 1 || p.kind !== 'map' || !Array.isArray(p.actions) || !Array.isArray(p.shots)) throw Error('This is not a FrameFlow map project.');
+  if(p.actions.some(a=>a?.type==='plane'))p.actions=p.actions.map(migrateLegacyTravelAction);
   validateMapBackground(p);
   if (p.actions.length > 200 || p.shots.length > 200) throw Error('Too many items in this map project.');
   if (![24, 30, 60].includes(p.fps) || !Number.isSafeInteger(p.frames) || p.frames < 2) throw Error('Invalid frame settings.');
@@ -2170,11 +1961,7 @@ export function validateMapProject(p) {
       if(a.borderRing!==undefined&&(!Number.isSafeInteger(a.borderRing)||a.borderRing<0))throw Error('Invalid border ring.');
       for(const k of ['borderPartial','borderReverse'])if(a[k]!==undefined&&typeof a[k]!=='boolean')throw Error('Invalid border option.');
     }
-    if (a.type === 'plane' && a.mode !== undefined && !['direct', 'path'].includes(a.mode)) throw Error('Invalid travel mode.');
-    if (a.type === 'plane' && a.mode === 'path') checkPath(a);
-    else if (a.type === 'plane' && !(isLoc(a.from) && isLoc(a.to))) throw Error('Invalid plane route.');
     checkLabelStyle(a.labelStyle);
-    if (a.type === 'plane' && ((a.icon !== undefined && !Object.hasOwn(TRAVEL_ICONS, a.icon)) || (a.symbol !== undefined && (typeof a.symbol !== 'string' || a.symbol.length > 4)) || [a.fromLabel, a.toLabel].some(x => x !== undefined && (typeof x !== 'string' || x.length > 80)))) throw Error('Invalid travel icon settings.');
     if(a.type==='highlight'){
       if(a.highlightExclude!==undefined&&(!Array.isArray(a.highlightExclude)||a.highlightExclude.length>100||a.highlightExclude.some(part=>!['country','region','polygon'].includes(part?.kind)||!isLoc(part))))throw Error('Invalid highlight exclusions.');
       if(a.highlightExtent!==undefined&&!['full','percentage','radius'].includes(a.highlightExtent))throw Error('Invalid highlight extent.');
@@ -2220,7 +2007,6 @@ export function validateMapProject(p) {
       if (a.labelPlacement === 'map' && !isLoc(a.place)) throw Error('Invalid label location.');
       for (const [k, lo, hi] of [['x', 0, 100], ['y', 0, 100], ['offsetX', -1000, 1000], ['offsetY', -1000, 1000]]) if (a[k] !== undefined && !num(a[k], lo, hi)) throw Error('Invalid label ' + k + '.');
     }
-    if (a.type === 'plane' && ((a.showRouteLabels !== undefined && typeof a.showRouteLabels !== 'boolean') || (a.routeLabelMode !== undefined && !['auto', 'country', 'region'].includes(a.routeLabelMode)) || (a.routeLabelTiming !== undefined && !['all', 'visited'].includes(a.routeLabelTiming)))) throw Error('Invalid route label settings.');
     const inList = (list, x) => list.some(([k]) => k === x);
     if (a.type === 'object') {
       validatePlaqueStyle(a);
@@ -2258,7 +2044,7 @@ export function validateMapProject(p) {
     if (a.type === 'effect' && (!Object.hasOwn(EFFECTS, a.fx) || (a.fx!=='sunlight'&&!isLoc(a.place)) || (a.fx === 'strike' && !isLoc(a.from)) || (a.repeat !== undefined && !(Number.isInteger(a.repeat) && a.repeat >= 1 && a.repeat <= 10)))) throw Error('Invalid effect.');
     if (a.type === 'shape') { if (!Object.hasOwn(SHAPES, a.shape)) throw Error('Invalid shape.'); checkPath(a); validatePathAnimation(a); validateShapeMeasurement(a); validateZoneTerrain(a); }
     if (['object', 'effect', 'shape'].includes(a.type) && a.label !== undefined && (typeof a.label !== 'string' || a.label.length > 100)) throw Error('Invalid label.');
-    if (((a.type !== 'label' || a.color !== undefined) && !col(a.color)) || (a.type === 'plane' && !col(a.planeColor))) throw Error('Invalid color.');
+    if ((a.type !== 'label' || a.color !== undefined) && !col(a.color)) throw Error('Invalid color.');
     if (a.opacity !== undefined && !num(a.opacity,0,1)) throw Error('Invalid opacity.');
     if (a.reliefOpacity !== undefined && !num(a.reliefOpacity, 0, 1)) throw Error('Invalid highlight opacity.');
     if (a.reliefColor !== undefined && !col(a.reliefColor)) throw Error('Invalid highlight color.');
@@ -2304,8 +2090,6 @@ export function validateMapProject(p) {
   // Freeze the original animation speed when opening projects saved before animDur.
   for (const a of p.actions) {
     a.animDur ??= a.sourceDur ?? a.dur;
-    // Older route-name settings must also reveal names on entry.
-    if (a.type === 'plane') a.routeLabelTiming = 'visited';
   }
   return p;
 }

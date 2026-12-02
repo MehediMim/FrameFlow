@@ -32,7 +32,13 @@ for(const filename of ['map-ui.js','map-campaign-ui.mjs'])for(const m of read(fi
   assert.ok(LAYER_OPTION_FIELDS.includes(key),`${filename}: manual field ${key} is scriptable`);
 }
 const reference=JSON.parse(read('storyboard-reference.json'));assert.deepEqual(reference.layerOptions,LAYER_OPTION_FIELDS);
-const prompt=read('storyboard-ai-prompt.txt');
+const prompt=read('storyboard-ai-prompt.json');
+const instructions=JSON.parse(prompt);
+assert.deepEqual(instructions.output,{format:'json',fileName:'storyboard.json',oneObjectOnly:true,markdownFences:false,extraProse:false,requirement:'Return one executable FrameFlow storyboard JSON object. Begin with { and end with }.'});
+assert.equal(instructions.filmmaking.checklist.length,138,'JSON instructions retain the entire filmmaking checklist');
+assert.ok(instructions.authoringRules.some(rule=>rule.includes('sizeMode')&&rule.includes('sizeZoom')),'map-relative sizing remains required');
+assert.ok(instructions.authoringRules.some(rule=>rule.includes('manually add its image')),'images remain manual object placeholders');
+assert.deepEqual(instructions.reference,reference,'the instructions include the complete native JSON catalogue');
 assert.equal(prompt,buildStoryboardAIPrompt({guide:storyboardGuideText(read('storyboard-guide.html')),reference,example:JSON.parse(read('examples/storyboard-full-control.json'))}),'the copyable AI instructions include the current entire guide, catalogue and worked example');
 assert.ok(prompt.includes('MY STORY BRIEF'));assert.ok(prompt.includes('Native layers'));
 for(const field of LAYER_OPTION_FIELDS)assert.ok(prompt.includes(JSON.stringify(field)),`${field} is included in the copied AI reference`);

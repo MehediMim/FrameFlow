@@ -38,7 +38,7 @@ export function storyboardFromProject(project,audio){
 export function storyboardNativeLayers(raw){
   if(!Array.isArray(raw)||raw.length>200)throw Error('Native layers must be an array of up to 200 editor layers.');
   return raw.map((a,i)=>{
-    if(!object(a)||!Object.hasOwn(ACTION_TYPES,a.type))throw Error(`Native layer ${i+1}: unknown layer type.`);
+    if(!object(a)||!Object.hasOwn(ACTION_TYPES,a.type)&&a.type!=='plane')throw Error(`Native layer ${i+1}: unknown layer type.`);
     return makeAction(a.type,a.start??0,structuredClone(a));
   });
 }

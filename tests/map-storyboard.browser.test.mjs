@@ -95,7 +95,14 @@ try{
   await click('#mStoryboardPreviewButton');await waitFor(`!document.querySelector('#mStoryboardError').hidden`);
   assert.match(await evaluate(`document.querySelector('#mStoryboardError').textContent`),/Atlantis/);
   assert.equal(await evaluate(`document.querySelector('#mStoryboardBuild').disabled`),true);assert.deepEqual((await stored()).actions,built.actions,'invalid imports cannot change layers');
-  await upload('storyboard-4-minutes.txt');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);
+  await upload('storyboard-4-minutes.txt');await waitFor(`!document.querySelector('#mStoryboardError').hidden`);
+  assert.match(await evaluate(`document.querySelector('#mStoryboardError').textContent`),/\.json/,'text uploads request a JSON file');
+  assert.equal(await evaluate(`document.querySelector('#mStoryboardBuild').disabled`),true);
+  await paste('name: My story\nduration: 04:00\n[00:00 - 04:00] Opening');await click('#mStoryboardPreviewButton');await waitFor(`!document.querySelector('#mStoryboardError').hidden`);
+  assert.match(await evaluate(`document.querySelector('#mStoryboardError').textContent`),/JSON object/,'pasted text scripts request JSON');
+  assert.equal(await evaluate(`document.querySelector('#mStoryboardFile').accept`),'.json,application/json');
+  assert.ok(await evaluate(`!document.querySelector('#mStoryboardFileName').textContent.includes('.txt')`));
+  await upload('storyboard-4-minutes.json');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);
   await click('#mStoryboardBuild');assert.equal((await stored()).frames,7200);assert.equal((await stored()).storyboard.scenes.length,5);
   await click('#mStoryboard');await click('#mStoryboardPreviewButton');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);
   await evaluate(`document.querySelector('#mStoryboardMotion').value='subtle';document.querySelector('#mStoryboardMotion').dispatchEvent(new Event('change'))`);
@@ -162,7 +169,7 @@ try{
     await waitFor(`document.querySelector('[data-copy-storyboard-ai]')?.dataset.copyBound==='true'`);
     await evaluate(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedStoryboardInstructions=text;}}});document.querySelector('[data-copy-storyboard-ai]').click()`);
     await waitFor(`document.querySelector('[data-storyboard-ai-status]').textContent.startsWith('Copied')`);
-    const copied=await evaluate(`(async()=>{const expected=await fetch('storyboard-ai-prompt.txt').then(r=>r.text()),reference=await fetch('storyboard-reference.json').then(r=>r.json()),actual=window.copiedStoryboardInstructions;return {exact:actual===expected,brief:actual.includes('MY STORY BRIEF'),complete:reference.layerOptions.every(field=>actual.includes(JSON.stringify(field)))&&reference.enums.objects.every(item=>actual.includes(JSON.stringify(item.id))),manualHidden:document.querySelector('[data-storyboard-ai-manual]').hidden};})()`);
+    const copied=await evaluate(`(async()=>{const expected=await fetch('storyboard-ai-prompt.json').then(r=>r.text()),reference=await fetch('storyboard-reference.json').then(r=>r.json()),actual=window.copiedStoryboardInstructions,instructions=JSON.parse(actual);return {exact:actual===expected,brief:actual.includes('MY STORY BRIEF')&&instructions.output.format==='json'&&instructions.output.oneObjectOnly,complete:reference.layerOptions.every(field=>actual.includes(JSON.stringify(field)))&&reference.enums.objects.every(item=>actual.includes(JSON.stringify(item.id))),manualHidden:document.querySelector('[data-storyboard-ai-manual]').hidden};})()`);
     assert.deepEqual(copied,{exact:true,brief:true,complete:true,manualHidden:true},`${page}: copies the complete self-contained AI prompt`);
   }
   await evaluate(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Clipboard blocked');}}});document.execCommand=()=>false;document.querySelector('[data-copy-storyboard-ai]').click()`);
@@ -174,7 +181,7 @@ try{
   assert.equal(await evaluate(`window.legacyStoryboardCopy===window.copiedStoryboardInstructions&&document.querySelector('[data-storyboard-ai-manual]').hidden`),true,'legacy copy fallback uses the same full instructions');
   assert.deepEqual(await stored(),copyState,'guide copy controls leave the editor project untouched');
   assert.deepEqual(errors,[]);
-  console.log(`Storyboard browser passed: JSON/text upload, preview, generation, playback, undo/redo, reload, invalidation, errors, safe text, narrow layout, and guide links. Screenshots: ${join(tmpdir(),'frameflow-storyboard-desktop.png')} and ${join(tmpdir(),'frameflow-storyboard-mobile.png')}`);
+  console.log(`Storyboard browser passed: JSON-only upload/paste, JSON AI instructions, text rejection, preview, generation, playback, undo/redo, reload, invalidation, safe text, narrow layout, and guide links. Screenshots: ${join(tmpdir(),'frameflow-storyboard-desktop.png')} and ${join(tmpdir(),'frameflow-storyboard-mobile.png')}`);
 }finally{
   ws?.close();chrome.kill();server.closeAllConnections();server.close();
   await new Promise(r=>chrome.exitCode!==null?r():chrome.once('exit',r));

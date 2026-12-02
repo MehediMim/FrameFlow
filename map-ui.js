@@ -22,7 +22,7 @@ import { confirmStudio, exportMarkup } from './studio-ui.mjs?v=expanded-settings
 import { getAudioSnapshot, registerAudioStudio } from './audio-reference.mjs?v=add-submenu-1';
 let audioUI = null;
 // FrameFlow Map Studio: editor UI (animations, camera presets, timeline, playback, export).
-import { THEMES, TEXTURES, DEFAULT_TEXTURE, LABEL_SHAPES, LABEL_WEIGHTS, DEFAULT_LABEL_STYLE, LABEL_PRESETS, TRAVEL_ICONS, labelStyleOf, mapFontsUsed, ACTION_TYPES, PRESETS, makeAction, makeShot, newMapProject, demoMapProject, validateMapProject, buildGeo, drawMap, screenToLonLat, countryAt, project as projectPoint, lonToX, latToY, DEFAULT_AREA, AREA_MODES, NEIGHBOR_MODES, PATH_CURVES, areaOf, drawPathEditor, pathHandles, imageryNeeds, PIN_MODES } from './map-engine.mjs?v=shape-sizing-1';
+import { THEMES, TEXTURES, DEFAULT_TEXTURE, LABEL_SHAPES, LABEL_WEIGHTS, DEFAULT_LABEL_STYLE, LABEL_PRESETS, labelStyleOf, mapFontsUsed, ACTION_TYPES, PRESETS, makeAction, makeShot, newMapProject, demoMapProject, validateMapProject, buildGeo, drawMap, screenToLonLat, countryAt, project as projectPoint, lonToX, latToY, DEFAULT_AREA, AREA_MODES, NEIGHBOR_MODES, PATH_CURVES, areaOf, drawPathEditor, pathHandles, imageryNeeds, PIN_MODES } from './map-engine.mjs?v=shape-sizing-1';
 import { CITIES } from './map-places.mjs';
 import { loadFont, loadFonts, fontPickerHtml, bindFontPicker } from './fonts.mjs';
 import { exportMapVideo } from './map-video-export.mjs?v=invert-1';
@@ -96,8 +96,8 @@ const current = () => items().find(i => i.id === sel);
 const isShot = it => it.kind === 'shot';
 const iconOf = it => (isShot(it) ? PRESETS[it.preset].icon : ACTION_TYPES[it.type].icon);
 const clsOf = it => (isShot(it) ? 'shot' : it.type);
-const planes = () => proj.actions.filter(a => a.type === 'plane' || (a.type === 'object' && ['path', 'move'].includes(a.mode)));
-const followObjects = () => proj.actions.filter(a => ['plane','object','pin'].includes(a.type));
+const planes = () => proj.actions.filter(a => a.type === 'object' && ['path', 'move'].includes(a.mode));
+const followObjects = () => proj.actions.filter(a => ['object','pin'].includes(a.type));
 const cameraPoseAt = (s, at) => cameraTrackPoseAt(proj,geo,proj.width,proj.height,s,at);
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -399,12 +399,11 @@ function buildStaticUI() {
 function suggestTarget() {
   const c = current(), src = c && c.type ? c : [...proj.actions].reverse()[0];
   if (!src) return null;
-  const t = src.type === 'border' || src.type === 'highlight' ? src.target : ['pin', 'object', 'effect'].includes(src.type) ? src.place : src.type === 'plane' ? src.to : null;
+  const t = src.type === 'border' || src.type === 'highlight' ? src.target : ['pin', 'object', 'effect'].includes(src.type) ? src.place : null;
   return t && t.kind !== 'all' ? clone(t) : null;
 }
 function addAction(type,extra={}) {
   if(type==='label'){type='pin';extra={showIcon:false,showLabel:true,label:'Your label',labelPlacement:'map',offsetX:0,offsetY:0,labelStyle:{...DEFAULT_LABEL_STYLE,...LABEL_PRESETS[proj.theme==='antique'?'antique':'atlasGround'].style},...extra};}
-  if(type==='plane'){type='object';extra={mode:'move',glyph:'jet',place:{kind:'city',name:'London',lat:51.5072,lon:-.1276},to:{kind:'city',name:'New York',lat:40.7128,lon:-74.006},...extra};}
   const explicitPlace=!!extra.place;
   const dc = detailCountry();
   if (dc && !geo?.details?.has(dc)) { notify(detailErrors.has(dc) ? `${dc} detail could not load. Check map settings for Retry.` : `Loading ${dc} detail. Try again in a moment.`); return; }
@@ -416,7 +415,7 @@ function addAction(type,extra={}) {
     a.target = {kind:'country', name};
   }
   if(['object','pin','effect'].includes(type)){endPathDraw(true);cancelPick();campaign?.cancel();}
-  if (isDetail()) { if ((type === 'border' || type === 'highlight')&&!extra.target) a.target = defaultRegion(); const cities = localCities(); const loc = c => ({kind:'city',name:c[0],lat:c[1],lon:c[2]}); if (['pin', 'object', 'effect'].includes(type) && cities.length&&!extra.place) a.place = loc(cities[0]); if (type === 'plane' && cities.length > 1) { a.from=loc(cities[0]); a.to=loc(cities[1]); } }
+  if (isDetail()) { if ((type === 'border' || type === 'highlight')&&!extra.target) a.target = defaultRegion(); const cities = localCities(); const loc = c => ({kind:'city',name:c[0],lat:c[1],lon:c[2]}); if (['pin', 'object', 'effect'].includes(type) && cities.length&&!extra.place) a.place = loc(cities[0]); }
 
   a.createdOrder=nextCreationOrder();proj.actions.push(a); sel = a.id; saveLocal(); renderAll(); notify(`${ACTION_TYPES[type].label} added at frame ${frame}`);
   if (type === 'shape') startPathDraw(a.id);
@@ -426,7 +425,7 @@ function addShot(preset) {
   if (preset === 'keyframed') { pause();sel=ensureCameraTrack().id;renderAll();return; }
   const needsPlane=PRESETS[preset].fields.includes('planeId');
   const candidates=preset==='followPlane'?followObjects():planes();
-  if(needsPlane&&!candidates.length){notify('Add an object or traveler to follow first');return;}
+  if(needsPlane&&!candidates.length){notify('Add an object to follow first');return;}
   pause();const pose=captureCamera(),c=current(),extra={};
   const target=suggestTarget();if(target)extra.target=target;
   if(needsPlane)extra.planeId=(candidates.find(a=>a.id===c?.id)||candidates.find(a=>frame>=a.start&&frame<a.start+a.dur)||candidates[0]).id;
@@ -587,7 +586,7 @@ function renderInspector() {
     box.innerHTML=h;bindInspector(it);campaign?.bind(it);return;
   }
   if(!shot){
-    const title={pin:'POSITION & DISPLAY',label:'POSITION & TEXT',effect:'EFFECT & POSITION',shape:'SHAPE & PATH',plane:'MOVEMENT & ROUTE',scene:'CONTENT & LAYOUT'}[it.type]||'PROPERTIES';
+    const title={pin:'POSITION & DISPLAY',label:'POSITION & TEXT',effect:'EFFECT & POSITION',shape:'SHAPE & PATH',scene:'CONTENT & LAYOUT'}[it.type]||'PROPERTIES';
     h+='<div class="section-title">'+title+'</div>'+actionFields(it)+'<div class="section-title">ANIMATION</div>'+F.sel('easing','Motion',it.easing,EASE_OPTS)+labelFields(it);
     box.innerHTML=h;bindInspector(it);campaign?.bind(it);return;
   }
@@ -865,7 +864,6 @@ function actionFields(a) {
     case 'scene': return scenePanelFields(a);
     case 'label': return F.sel('__pinDisplay','Display','text',[['both','Pin + text'],['icon','Pin only'],['text','Text only']]) + F.text('text', 'Text', a.text, 160, 'Your label') + F.sel('labelPlacement', 'Anchor', a.labelPlacement || 'screen', [['map', 'Geographic position'], ['screen', 'Canvas position']]) + (a.labelPlacement === 'map' ? F.loc('place', 'Position on map', a.place, 'place') + F.num('offsetX', 'Horizontal offset', a.offsetX ?? 0, -1000, 1000) + F.num('offsetY', 'Vertical offset', a.offsetY ?? 0, -1000, 1000) : F.num('x', 'Horizontal position (%)', a.x ?? 50, 0, 100) + F.num('y', 'Vertical position (%)', a.y ?? 15, 0, 100));
     case 'border': return (regionTarget(a) ? regionFields(a) : F.loc('target', 'Country / region', a.target, 'border') + '<p class="mini-label">Type a country or region to choose specific ones. You can then add more.</p>') + (regionTarget(a) && !a.borderPartial ? F.num('borderFrom','Border animation start (%)',a.borderFrom ?? 0,0,100,.1) + '<button type="button" data-borderpoint="borderFrom">Pick start on border</button>' + F.chk('borderReverse','Reverse direction',a.borderReverse) : '') + F.chk('borderPartial','Animate part of the border',a.borderPartial) + (a.borderPartial ? `<div class="two">${F.num('borderFrom','From (%)',a.borderFrom ?? 0,0,100,.1)}${F.num('borderTo','To (%)',a.borderTo ?? 100,0,100,.1)}</div><div class="two"><button type="button" data-borderpoint="borderFrom">Pick start on border</button><button type="button" data-borderpoint="borderTo">Pick end on border</button></div>` + F.chk('borderReverse','Reverse direction',a.borderReverse) + '<p class="mini-label">Click near the outline to set each endpoint. Start and end follow the same outline; each island has its own outline.</p>' : '') + F.sel('borderStyle','Border style',a.borderStyle||'solid',BORDER_STYLES) + F.sel('borderAnimation','Border animation',a.borderAnimation||'draw',BORDER_ANIMATIONS) + F.color('color', 'Line color', a.color) + F.range('width', 'Line width', a.width, 1, 12, .5) + F.chk('glow', 'Glow', a.glow) + (a.borderPartial ? '' : F.range('fillAlpha', 'Fill after drawing', a.fillAlpha, 0, .6, .02, x => Math.round(x * 100) + '%')) + F.chk('invert', 'Invert (start fully drawn, then shrink away)', a.invert);
-    case 'plane': return F.sel('icon', 'Icon', a.icon || 'plane', Object.entries(TRAVEL_ICONS).map(([k, i]) => [k, i.label])) + (a.icon === 'money' ? F.text('symbol', 'Coin symbol', a.symbol ?? '$', 4, '$  €  £  ৳  ₹  ¥') : '') + F.sel('mode', 'Travel along', a.mode === 'path' ? 'path' : 'direct', [['direct', 'Start → end (flight arc)'], ['path', 'My own path (draw points)']]) + (a.mode === 'path' ? pathFields(a) : F.loc('from', 'From', a.from, 'place') + F.loc('to', 'To', a.to, 'place')) + F.color('color', 'Trail color', a.color) + F.color('planeColor', 'Icon color', a.planeColor) + `<div class="two">${F.num('size', 'Icon size', a.size, 8, 80)}${F.num('lift', 'Arc height', a.lift, 0, 300)}</div>` + F.range('width', 'Trail width', a.width, 1, 12, .5) + F.chk('glow', 'Glow', a.glow) + F.chk('dashed', 'Dashed trail', a.dashed) + F.chk('showPath', 'Show planned route', a.showPath) + (a.mode === 'path' ? F.chk('showWaypoints', 'Show path points', a.showWaypoints !== false) : '') + F.chk('showLabels', 'Show place names', a.showLabels) + (a.showLabels ? F.text('fromLabel', 'Start label text', a.fromLabel, 80, 'Uses the place name') + F.text('toLabel', 'End label text', a.toLabel, 80, 'Uses the place name') : '') + routeLabelFields(a);
     case 'highlight': {
       const country = ['country','region','regions','polygon'].includes(a.target.kind);
       return F.sel('__hmode', 'Highlight a', country ? 'country' : 'place', [['country', isDetail() ? 'Region' : 'Country'], ['place', 'Place (radius)']]) + (country ? regionFields(a) + '<div class="section-title">FILL START POINT</div>' + F.loc('highlightOrigin', 'Highlight fill starts from', a.highlightOrigin, 'place') + '<button type="button" data-highlight-reset>Reset to region center</button><p class="mini-label">Pick a point on the map or enter latitude, longitude. Circular spread grows outward from this point. Other animations use the region boundary.</p>' : F.loc('target', 'Place', a.target, 'place')) + (country?highlightExtentFields(a)+highlightAppearanceFields(a):'') + (country && THEMES[proj.theme]?.relief ? F.color('reliefColor', 'Highlight color', a.reliefColor || terrainSettingsOf(proj).highlightColor) + F.range('reliefOpacity', 'Highlight opacity', a.reliefOpacity ?? terrainSettingsOf(proj).highlightOpacity, 0, 1, .05, x => Math.round(x * 100) + '%') : F.color('color', 'Color', a.color)) + (country ? '' : F.num('radius', 'Radius (km)', a.radius, 5, 10000)) + F.range('dim', 'Dim the rest of the map', a.dim, 0, .85, .05, x => Math.round(x * 100) + '%') + F.chk('pulse', 'Pulse', a.pulse) + F.chk('invert', 'Invert (start fully shown, then shrink away)', a.invert) + (country?F.chk('showFill','Fill region',a.showFill!==false):'') + F.chk('showLabel', 'Show label', a.showLabel) + F.text('label', 'Label text', a.label, 60, 'Uses the place name');
@@ -910,11 +908,6 @@ function actionFields(a) {
     }
   }
   return '';
-}
-function routeLabelFields(a) {
-  return F.chk('showRouteLabels', 'Show route region / country names', a.showRouteLabels) + (a.showRouteLabels ?
-    F.sel('routeLabelMode', 'Route names', a.routeLabelMode || 'auto', [['auto', 'Auto regions / countries'], ['country', 'Countries'], ['region', 'Regions']]) +
-    '<p class="mini-label">Names appear when the traveler enters each region or country. Region names use the chosen map boundary level; countries are used where regional data is unavailable.</p>' : '');
 }
 // ------------------------------------------------------------------ travel along a drawn path
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
@@ -1090,7 +1083,7 @@ function shotFields(s) {
   let h = `<p class="mini-label">${esc(P.hint)}.</p>`;
   if (has('target')) h += F.loc('target', 'Target', s.target, 'any');
   if (has('autoFit') && ['country','region','regions','polygon'].includes(s.target.kind)) h += F.chk('autoFit', 'Fit the whole region in view', s.autoFit);
-  if (has('planeId')) h += F.sel('planeId', 'Travel route', s.planeId, [['', 'Choose a route…'], ...planes().map(a => [a.id, a.mode === 'path' ? `${a.name} (drawn path)` : `${a.name} (${(a.from || a.place)?.name ?? '?'} → ${a.to?.name ?? '?'})`])]);
+  if (has('planeId')) h += F.sel('planeId', 'Moving object', s.planeId, [['', 'Choose a route…'], ...planes().map(a => [a.id, a.mode === 'path' ? `${a.name} (drawn path)` : `${a.name} (${(a.from || a.place)?.name ?? '?'} → ${a.to?.name ?? '?'})`])]);
   if (has('zoom') && !(has('autoFit') && s.autoFit && ['country','region','regions','polygon'].includes(s.target.kind))) h += F.num('zoom', 'Zoom level', s.zoom, 1, 12, .1);
   if (has('amount')) h += F.num('amount', s.preset === 'pullBack' ? 'Zoom out by' : 'Zoom in by', s.amount, 0, 8, .1);
   if (has('degrees')) h += F.num('degrees', 'Rotate by (degrees)', s.degrees, -720, 720, 5);
@@ -1211,15 +1204,8 @@ function bindInspector(it) {
       if (key.includes('.')) { const [endpoint, property] = key.split('.'); if (!Number.isFinite(v)) { renderInspector(); return; } it[endpoint][property] = clamp(v, +el.min, +el.max); previewCamera = null; changed(); renderInspector(); return; }
       if (key === 'name') { it.name = String(v).slice(0, 100) || 'Untitled'; changed(); const n = $('#mInspName'); if (n) n.textContent = it.name; return; }
       if (key === 'preset') { const old = PRESETS[it.preset].label, { dur, ...rest } = PRESETS[v].def; if (v === 'keyframed' && !it.cameraFrom) { it.cameraFrom = captureCamera(); it.cameraTo = { ...it.cameraFrom }; } if (v === 'keyframed') it.cameraKeys ??= []; it.preset = v; Object.assign(it, rest); if (it.name === old) it.name = PRESETS[v].label; if (PRESETS[v].fields.includes('planeId') && !it.planeId) it.planeId = planes()[0]?.id || ''; changed(); renderInspector(); return; }
-      if (key === 'mode') {
-        const def = (TRAVEL_ICONS[it.icon] || TRAVEL_ICONS.plane).lift;
-        it.mode = v === 'path' ? 'path' : 'direct';
-        if (it.mode === 'path') { it.path ||= []; if (it.lift === def) it.lift = 0; } else { if (pathDraw?.id === it.id) { pathDraw = null; canvas.style.cursor = ''; } if (it.lift === 0) it.lift = def; }
-        changed(); renderInspector(); if (['path','wallPath'].includes(it.mode) && !it.path.length) startPathDraw(it.id); return;
-      }
       if (key === 'sizeMode') { it.sizeMode=v; if(v==='map')it.sizeZoom=lastView?.cam.zoom??proj.camera.init.zoom; changed(); renderInspector(); return; }
       if (key === 'pinStyle' || key === 'pinFlag') { it[key]=v;changed();renderInspector();return; }
-      if (key === 'icon') { const old = TRAVEL_ICONS[it.icon] || TRAVEL_ICONS.plane, nu = TRAVEL_ICONS[v]; if (!nu) return; if (it.planeColor === old.color) it.planeColor = nu.color; if (it.lift === old.lift) it.lift = nu.lift; if (['Travel', 'Plane', old.label].includes(it.name)) it.name = nu.label; it.icon = v; changed(); renderInspector(); return; }
       if (key === '__moveKeys') { if (v) { it.moveStart = it.start; it.moveEnd = it.start + Math.min(it.animDur ?? it.dur, it.dur); } else { delete it.moveStart; delete it.moveEnd; } changed(); renderInspector(); return; }
       if (key === '__move') { it.mode = v === 'path' ? 'path' : 'stay'; if (['path','wallPath'].includes(it.mode)) it.path ||= []; else if (pathDraw?.id === it.id) { pathDraw = null; canvas.style.cursor = ''; } changed(); renderInspector(); if (['path','wallPath'].includes(it.mode) && !it.path.length) startPathDraw(it.id); return; }
       for (const [k, cat, base] of [['glyph', OBJECT_ICONS, 'Object'], ['fx', EFFECTS, 'Effect'], ['shape', SHAPES, 'Arrow / zone']]) if (key === k) { // new look: follow its default color and name unless the user changed them
@@ -1272,8 +1258,7 @@ function bindInspector(it) {
       if (key === 'moveStart') v = Math.min(Math.round(v), it.moveEnd - 1);
       if (key === 'moveEnd') v = Math.max(Math.round(v), it.moveStart + 1);
       if (key === 'formationCols' && v === 0) { delete it.formationCols; changed(); return; }
-      writeObjectValue(it,key,v); changed(); if (key === 'measurementUnit' || key === 'showDistanceArrow' || key === 'showAreaBoundary' || (key === 'curve' && it.type === 'shape') || key === 'highlightExtent' || key === 'highlightFill' || key === 'autoYear' || key === 'attackTargeted' || key === 'formation' || key === 'count' || key === 'labelPlacement' || key === 'autoFit' || key === 'showLabels' || key === 'showLabel' || key === 'showRouteLabels' || key === 'borderPartial' || key === 'badgeShape' || key === 'badgeStem' || key === 'badgeExit') renderInspector();
-      if (key === 'showRouteLabels' || key === 'routeLabelMode') void ensureDetail();
+      writeObjectValue(it,key,v); changed(); if (key === 'measurementUnit' || key === 'showDistanceArrow' || key === 'showAreaBoundary' || (key === 'curve' && it.type === 'shape') || key === 'highlightExtent' || key === 'highlightFill' || key === 'autoYear' || key === 'attackTargeted' || key === 'formation' || key === 'count' || key === 'labelPlacement' || key === 'autoFit' || key === 'showLabel' || key === 'borderPartial' || key === 'badgeShape' || key === 'badgeStem' || key === 'badgeExit') renderInspector();
     };
   });
   const highlightReset = $('#mInspector [data-highlight-reset]');
@@ -1401,7 +1386,7 @@ function renderAtlasLabelPanel() {
   });
 }
 function labelFields(a) {
-    if (!['plane', 'highlight', 'pin', 'label', 'object', 'shape'].includes(a.type)) return '';
+    if (!['highlight', 'pin', 'label', 'object', 'shape'].includes(a.type)) return '';
   return '<div class="section-title m-sep">LABEL STYLE</div>' + F.chk('__lscustom', 'Custom style for this label', !!a.labelStyle) + (a.labelStyle ? labelStyleHtml(labelStyleOf(proj, a), 'mItemLbl') : '<p class="mini-label">Using the project label style (Map settings → Label style).</p>');
 }
 

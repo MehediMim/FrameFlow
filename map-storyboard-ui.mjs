@@ -12,14 +12,14 @@ export function installStoryboardUI({getProject, prepareGeo, applyProject, pause
   dialog.setAttribute('aria-labelledby','mStoryboardTitle');
   dialog.innerHTML=`<div class="storyboard-heading"><div><p class="storyboard-eyebrow">STORY AUTOMATION</p><h2 id="mStoryboardTitle">Build a map from your storyboard</h2></div><button type="button" id="mStoryboardClose" aria-label="Close storyboard">✕</button></div>
     <p>Upload a timed JSON storyboard. Preview the scenes, then generate editable map layers and camera keyframes for the full video.</p>
-    <div class="storyboard-tools"><button type="button" id="mStoryboardUpload">Upload storyboard</button><span id="mStoryboardFileName">.json or .txt · up to 5 MB</span><input id="mStoryboardFile" type="file" accept=".json,.txt,application/json,text/plain" hidden></div>
+    <div class="storyboard-tools"><button type="button" id="mStoryboardUpload">Upload storyboard JSON</button><span id="mStoryboardFileName">.json · up to 5 MB</span><input id="mStoryboardFile" type="file" accept=".json,application/json" hidden></div>
     <div class="storyboard-tools"><button type="button" id="mStoryboardExport">Download current map as script</button><button type="button" id="mStoryboardMedia">Add supporting files</button><span id="mStoryboardMediaNames">Images and audio stay on your device.</span><input id="mStoryboardMediaFiles" type="file" accept="image/*,audio/*,.svg,.wav,.mp3,.m4a,.ogg,.flac" multiple hidden></div>
     <div class="storyboard-examples"><span>Start with a 4-minute example:</span><a href="examples/storyboard-4-minutes.json" download>JSON template</a><a href="storyboard-guide.html" target="_blank" rel="noopener">Format guide</a></div>
     <div class="storyboard-examples"><a href="storyboard-reference.html" target="_blank" rel="noopener">Every editor option</a><a href="storyboard-reference.json" download>Download option reference</a><a href="examples/storyboard-full-control.json" download>Full-control template</a></div>
-    <details data-storyboard-ai><summary>Have an AI write your storyboard</summary><p>Copy the complete guide, every editor option and ID, a working example, and the map filmmaking checklist. Paste the instructions into your AI and replace <strong>MY STORY BRIEF</strong> with your story, duration, and available files. Ask it to return <strong>one valid storyboard JSON object</strong>, ready to save as a <strong>.json</strong> file.</p><div class="storyboard-ai-actions"><button type="button" data-copy-storyboard-ai>Copy full AI instructions</button><a href="storyboard-ai-prompt.txt" download>Download AI instructions</a></div><p data-storyboard-ai-status role="status" aria-live="polite"></p><textarea data-storyboard-ai-manual hidden readonly aria-label="Complete AI storyboard instructions for manual copying"></textarea></details>
+    <details data-storyboard-ai><summary>Have an AI write your storyboard</summary><p>Copy the complete guide, every editor option and ID, a working example, and the map filmmaking checklist. Paste the instructions into your AI and replace <strong>MY STORY BRIEF</strong> with your story, duration, and available files. Ask it to return <strong>one valid storyboard JSON object</strong>, ready to save as a <strong>.json</strong> file. Give these JSON instructions to your AI, then import the storyboard JSON it returns.</p><div class="storyboard-ai-actions"><button type="button" data-copy-storyboard-ai>Copy AI instructions (JSON)</button><a href="storyboard-ai-prompt.json" download>Download AI instructions (.json)</a></div><p data-storyboard-ai-status role="status" aria-live="polite"></p><textarea data-storyboard-ai-manual hidden readonly aria-label="Complete AI storyboard instructions for manual copying"></textarea></details>
     <label for="mStoryboardMotion">Motion preset</label><select id="mStoryboardMotion"><option value="script">Use script · cinematic by default</option><option value="cinematic">Cinematic · sustained camera motion and object resizing</option><option value="subtle">Subtle · slower zoom and smaller size changes</option><option value="none">Scripted motion only</option></select>
     <label for="mStoryboardText">Storyboard JSON</label><textarea id="mStoryboardText" rows="12" spellcheck="false" maxlength="5000000" placeholder='{"name":"My story","duration":"04:00","fps":30,"scenes":[{"start":0,"end":240,"title":"Opening scene","description":"Introduce the story."}]}'></textarea>
-    <p class="storyboard-hint">Scene times use the video clock. Native layers and cameraTracks use frame numbers. Use asset:filename for images and an audio list for timed sound clips; select their files above.</p>
+    <p class="storyboard-hint">Paste one JSON object or upload a .json file. Scene times use the video clock; native layers and cameraTracks use frames. Keep geographic objects scaled with the map. Use object placeholders for images you will add manually; supplied audio files can use an audio list.</p>
     <div id="mStoryboardError" role="alert" hidden></div><div id="mStoryboardPreview" aria-live="polite"></div>
     <p class="storyboard-replace">Build applies the script's map settings, layers, camera, and video duration. An audio list replaces session audio; omit it to keep existing clips. Undo restores the previous edit.</p>
     <div class="ff-dialog-actions"><button type="button" id="mStoryboardPreviewButton">Preview storyboard</button><button type="button" id="mStoryboardBuild" class="primary" disabled>Build timeline</button></div>`;
@@ -58,7 +58,7 @@ export function installStoryboardUI({getProject, prepareGeo, applyProject, pause
     invalidate();const current=revision;
     try {
       if(file.size>STORYBOARD_MAX_BYTES)throw Error('Storyboard must be smaller than 5 MB.');
-      if(!/\.(json|txt)$/i.test(file.name))throw Error('Choose a .json or .txt storyboard file.');
+      if(!/\.json$/i.test(file.name))throw Error('Choose a .json storyboard file.');
       const contents=await file.text();if(current!==revision)return;
       text.value=contents;$('mStoryboardFileName').textContent=file.name;await validate();
     }catch(e){if(current===revision)showError(e);}
@@ -67,6 +67,7 @@ export function installStoryboardUI({getProject, prepareGeo, applyProject, pause
     if(busy)return;
     invalidate();const current=revision;setBusy(true);
     try {
+      if(!text.value.trim().startsWith('{'))throw Error('Paste one valid storyboard JSON object, beginning with { and ending with }.');
       let raw=await prepareStoryboardMedia(parseStoryboard(text.value),files);
       if(raw?.kind==='map')raw=storyboardFromProject(raw);
       const base=structuredClone(getProject()),geo=await prepareGeo(raw);

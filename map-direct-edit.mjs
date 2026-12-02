@@ -2,7 +2,7 @@ import { paintObjectPreviews } from './map-object-preview.mjs';
 import { PIN_STYLES, pinSizeAt } from './map-pin-styles.mjs';
 import { bindObjectCascade } from './map-object-picker.mjs';
 import { mapStackOrder } from './map-layer-actions.mjs?v=map-order-1';
-import { objectLocationAt, project, screenToLonLat, lonToX, latToY, xToLon, yToLat, countryAt, regionAt, resolveLoc, drawRegionSelection, OBJECT_ICONS, EFFECTS, SHAPES, TRAVEL_ICONS } from './map-engine.mjs?v=path-flow-1';
+import { objectLocationAt, project, screenToLonLat, lonToX, latToY, xToLon, yToLat, countryAt, regionAt, resolveLoc, drawRegionSelection, OBJECT_ICONS, EFFECTS, SHAPES } from './map-engine.mjs?v=path-flow-1';
 import { objectSizeAt, objectPoseAt, putObjectKey } from './map-object-keys.mjs';
 import { groupPoseAt, putGroupKey, makeObjectGroup } from './map-object-groups.mjs';
 import { armyCopies } from './map-armies.mjs';
@@ -13,7 +13,7 @@ import { isIsometricView } from './map-object-view.mjs';
 import { objectAnimationOptions } from './map-isometric-objects.mjs';
 
 const wrap=lon=>((lon+180)%360+360)%360-180;
-const spatial=a=>!(a?.type==='effect'&&a.fx==='sunlight')&&['object','group','pin','label','effect','plane','shape'].includes(a?.type);
+const spatial=a=>!(a?.type==='effect'&&a.fx==='sunlight')&&['object','group','pin','label','effect','shape'].includes(a?.type);
 const rotatable=a=>['object','group'].includes(a?.type);
 const scalable=a=>['object','group','pin','effect','label'].includes(a?.type);
 const key=t=>`${t.kind}:${t.country||''}:${t.name}`;
@@ -120,7 +120,7 @@ export function installDirectMapEditing(api){
     });
   }
   function appendLayerActions(ids){
-    if(ids.some(id=>['object','group','pin','plane','effect','shape'].includes(item(id)?.type))){
+    if(ids.some(id=>['object','group','pin','effect','shape'].includes(item(id)?.type))){
       arrangeMenu(ids);
     }
     const copy=menuButton(ids.length>1?'Copy selected':'Copy layer','directContextCopy',()=>api.copy?.());copy.dataset.shortcut='Ctrl+C';
@@ -169,7 +169,7 @@ export function installDirectMapEditing(api){
   const item=id=>api.project().actions.find(a=>a.id===id);
   const coord=e=>{const b=canvas.getBoundingClientRect(),v=api.view();return{x:(e.clientX-b.left)/b.width*v.W,y:(e.clientY-b.top)/b.height*v.H};};
   const ground=(v,p)=>screenToLonLat(v,p.x,p.y);
-  const loc=a=>a.type==='group'?groupPoseAt(a,api.frame()):resolveLoc(api.geo(),(a.type==='shape'||a.mode==='path')&&a.path?.length?{kind:'point',name:'Start',...pathAt(a,api.frame())[0]}:a.type==='plane'?a.from:a.place);
+  const loc=a=>a.type==='group'?groupPoseAt(a,api.frame()):resolveLoc(api.geo(),(a.type==='shape'||a.mode==='path')&&a.path?.length?{kind:'point',name:'Start',...pathAt(a,api.frame())[0]}:a.place);
   function anchor(a,v){
     if((a.type==='label'||a.type==='pin'&&a.showIcon===false)&&a.labelPlacement==='screen')return{x:v.W*(a.x??50)/100,y:v.H*(a.y??15)/100,z:v.near+1};
     const p=loc(a);if(!p)return null;
@@ -229,8 +229,8 @@ export function installDirectMapEditing(api){
         continue;
       }
       if(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)continue;
-      const spot=objectLocationAt(v,api.geo(),a.type==='plane'?{...a,place:a.from,mode:a.mode==='path'?'path':'move'}:a,api.frame());if(!spot)continue;
-      const q=project(v,spot.X,spot.Y,a.type==='plane'?(a.lift||0)*v.unit*Math.sin(Math.PI*spot.p):0),radius=(a.type==='effect'?35:24)*(a.type==='plane'?(a.size||20)/20:a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1)*v.unit;
+      const spot=objectLocationAt(v,api.geo(),a,api.frame());if(!spot)continue;
+      const q=project(v,spot.X,spot.Y,0),radius=(a.type==='effect'?35:24)*(a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1)*v.unit;
       const pinWidth=a.type==='pin'?(a.badge?2:a.pinStyle==='flag'?2.15:1):1;
       if(q.z>v.near&&Math.abs(p.x-q.x)<radius*pinWidth&&p.y>q.y-radius*(a.type==='pin'?(a.badge?5:a.pinStyle==='flag'?2.8:2.2):1.4)&&p.y<q.y+radius*(a.badge?2:1))return a;
     }
@@ -283,7 +283,7 @@ export function installDirectMapEditing(api){
         if(object.objectAnimation&&!objectAnimationOptions(value).some(([key])=>key===object.objectAnimation))object.objectAnimation='auto';
       }
       const common=['color','label','showLabel','size','opacity'];
-      const byType={pin:['__pinDisplay','labelPlacement','pinStyle','pinFlag','sizeMode','sizeZoom'],label:['text','labelPlacement'],effect:['fx','repeat'],shape:['shape','width','fillAlpha','sizeMode','sizeZoom'],plane:['icon','planeColor','width','lift'],object:['glyph','sizeMode','sizeZoom','objectAngle'],scene:['title']};
+      const byType={pin:['__pinDisplay','labelPlacement','pinStyle','pinFlag','sizeMode','sizeZoom'],label:['text','labelPlacement'],effect:['fx','repeat'],shape:['shape','width','fillAlpha','sizeMode','sizeZoom'],object:['glyph','sizeMode','sizeZoom','objectAngle'],scene:['title']};
       if(!common.includes(field)&&!byType[object.type]?.includes(field))continue;
       if(field==='sizeMode'&&!(object.type==='object'||object.type==='shape'||object.type==='pin'&&(object.showIcon!==false||object.badge)))continue;
       if(object.type==='object'&&['size','objectAngle'].includes(field)&&(object.autoObjectKey||object.objectKeys?.some(k=>k.values[field]!==undefined))){putObjectKey(object,api.frame(),{[field]:value});continue;}
@@ -298,8 +298,8 @@ export function installDirectMapEditing(api){
         if(object.color===old?.color)object.color=next.color;
         if(['distance','area'].includes(value)){if(object.pathKeys?.length)object.path=pathAt(object,api.frame());delete object.pathKeys;object.curve='straight';if(value==='distance'&&object.path?.length>2)object.path=[object.path[0],object.path.at(-1)];}
       }
-      if(field==='fx'||field==='icon'){
-        const catalog=field==='fx'?EFFECTS:TRAVEL_ICONS,next=catalog[value],old=catalog[object[field]];if(!next)continue;
+      if(field==='fx'){
+        const catalog=EFFECTS,next=catalog[value],old=catalog[object[field]];if(!next)continue;
         if(object.color===old?.color)object.color=next.color;if(object.name===old?.label)object.name=next.label;
       }
       const previous=object[field];object[field]=value;
@@ -341,7 +341,7 @@ export function installDirectMapEditing(api){
     bar.append(form);paintObjectPreviews(form);
   }
   function layerControls(a){
-    const fields={pin:['color','pinStyle','pinFlag','size','sizeZoom','label'],label:['text'],effect:['color','size'],shape:['color','width','fillAlpha','sizeZoom','label'],plane:['color','planeColor','size','width','lift'],scene:['title']}[a.type]||[];
+    const fields={pin:['color','pinStyle','pinFlag','size','sizeZoom','label'],label:['text'],effect:['color','size'],shape:['color','width','fillAlpha','sizeZoom','label'],scene:['title']}[a.type]||[];
     const form=document.createElement('div');form.className='m-map-object-controls m-map-layer-controls';
     for(const field of fields){
       if(selected.size>1&&field!=='color'&&![...selected].every(id=>item(id)?.type===a.type))continue;
@@ -509,7 +509,7 @@ export function installDirectMapEditing(api){
         }else{
           const start=loc(original);if(!start)continue;
           const place={kind:'point',name:'Map position',lon:wrap(xToLon(start.X)+delta),lat:Math.max(-85,Math.min(85,yToLat(start.Y+dy)))};
-          if(a.type==='plane')a.from=place;else a.place=place;if(original.mode==='path'&&original.path?.length){a.path=structuredClone(original.path);a.path[0]={lon:place.lon,lat:place.lat};a.from=place;}
+          a.place=place;if(original.mode==='path'&&original.path?.length){a.path=structuredClone(original.path);a.path[0]={lon:place.lon,lat:place.lat};}
         }
       }
     }

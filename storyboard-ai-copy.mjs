@@ -1,10 +1,11 @@
 let promptRequest;
 const loadPrompt=()=>promptRequest??=(async()=>{
   try{
-    const response=await fetch(new URL('./storyboard-ai-prompt.txt',import.meta.url));
+    const response=await fetch(new URL('./storyboard-ai-prompt.json',import.meta.url),{cache:'no-cache'});
     if(!response.ok)throw Error('The AI instructions could not load.');
     const prompt=await response.text();
-    if(!prompt.startsWith('Write a complete, importable FrameFlow storyboard JSON'))throw Error('The AI instructions file is unavailable.');
+    const instructions=JSON.parse(prompt);
+    if(instructions.output?.format!=='json'||!instructions.reference?.format||!instructions.storyBrief?.['MY STORY BRIEF'])throw Error('The AI instructions JSON file is unavailable.');
     return prompt;
   }catch(error){promptRequest=undefined;throw error;}
 })();
@@ -25,7 +26,7 @@ export function installStoryboardAICopy(root=document){
           try{copied=document.execCommand('copy');}catch{}
           if(copied){manual.hidden=true;button.focus();}
         }
-        status.textContent=copied?'Copied the full guide, every option and ID, a working example, and the filmmaking checklist. Paste into your AI, replace MY STORY BRIEF, and ask for one valid storyboard JSON object.':'Automatic copy is unavailable. The full prompt is selected below; press Ctrl+C (Cmd+C on Mac), or download the text file.';
+        status.textContent=copied?'Copied the complete AI instructions as JSON. Fill in MY STORY BRIEF and ask your AI to return one valid storyboard JSON object.':'Automatic copy is unavailable. The JSON instructions are selected below; press Ctrl+C (Cmd+C on Mac), or download the JSON file.';
       }catch(error){status.textContent=error.message+' Use Download AI instructions to save the file.';}
       finally{button.disabled=false;button.textContent=original;}
     });

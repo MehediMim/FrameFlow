@@ -231,8 +231,8 @@ export function installDirectMapEditing(api){
       if(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)continue;
       const spot=objectLocationAt(v,api.geo(),a.type==='plane'?{...a,place:a.from,mode:a.mode==='path'?'path':'move'}:a,api.frame());if(!spot)continue;
       const q=project(v,spot.X,spot.Y,a.type==='plane'?(a.lift||0)*v.unit*Math.sin(Math.PI*spot.p):0),radius=(a.type==='effect'?35:24)*(a.type==='plane'?(a.size||20)/20:a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1)*v.unit;
-      const pinWidth=a.type==='pin'?(a.badge?2:a.pinStyle==='flag'?1.4:1):1;
-      if(q.z>v.near&&Math.abs(p.x-q.x)<radius*pinWidth&&p.y>q.y-radius*(a.type==='pin'?(a.badge?5:2.2):1.4)&&p.y<q.y+radius*(a.badge?2:1))return a;
+      const pinWidth=a.type==='pin'?(a.badge?2:a.pinStyle==='flag'?2.15:1):1;
+      if(q.z>v.near&&Math.abs(p.x-q.x)<radius*pinWidth&&p.y>q.y-radius*(a.type==='pin'?(a.badge?5:a.pinStyle==='flag'?2.8:2.2):1.4)&&p.y<q.y+radius*(a.badge?2:1))return a;
     }
 
     for(const label of [...(v.labels||[])].reverse()){
@@ -283,7 +283,7 @@ export function installDirectMapEditing(api){
         if(object.objectAnimation&&!objectAnimationOptions(value).some(([key])=>key===object.objectAnimation))object.objectAnimation='auto';
       }
       const common=['color','label','showLabel','size','opacity'];
-      const byType={pin:['__pinDisplay','labelPlacement','pinStyle','sizeMode','sizeZoom'],label:['text','labelPlacement'],effect:['fx','repeat'],shape:['shape','width','fillAlpha','sizeMode','sizeZoom'],plane:['icon','planeColor','width','lift'],object:['glyph','sizeMode','sizeZoom','objectAngle'],scene:['title']};
+      const byType={pin:['__pinDisplay','labelPlacement','pinStyle','pinFlag','sizeMode','sizeZoom'],label:['text','labelPlacement'],effect:['fx','repeat'],shape:['shape','width','fillAlpha','sizeMode','sizeZoom'],plane:['icon','planeColor','width','lift'],object:['glyph','sizeMode','sizeZoom','objectAngle'],scene:['title']};
       if(!common.includes(field)&&!byType[object.type]?.includes(field))continue;
       if(field==='sizeMode'&&!(object.type==='object'||object.type==='shape'||object.type==='pin'&&(object.showIcon!==false||object.badge)))continue;
       if(object.type==='object'&&['size','objectAngle'].includes(field)&&(object.autoObjectKey||object.objectKeys?.some(k=>k.values[field]!==undefined))){putObjectKey(object,api.frame(),{[field]:value});continue;}
@@ -341,7 +341,7 @@ export function installDirectMapEditing(api){
     bar.append(form);paintObjectPreviews(form);
   }
   function layerControls(a){
-    const fields={pin:['color','pinStyle','size','sizeZoom','label'],label:['text'],effect:['color','size'],shape:['color','width','fillAlpha','sizeZoom','label'],plane:['color','planeColor','size','width','lift'],scene:['title']}[a.type]||[];
+    const fields={pin:['color','pinStyle','pinFlag','size','sizeZoom','label'],label:['text'],effect:['color','size'],shape:['color','width','fillAlpha','sizeZoom','label'],plane:['color','planeColor','size','width','lift'],scene:['title']}[a.type]||[];
     const form=document.createElement('div');form.className='m-map-object-controls m-map-layer-controls';
     for(const field of fields){
       if(selected.size>1&&field!=='color'&&![...selected].every(id=>item(id)?.type===a.type))continue;

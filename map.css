@@ -301,3 +301,5 @@ body.ff-unified .m-object-search{grid-column:1/-1;padding:8px;border-bottom:1px 
 body.ff-unified .m-object-search input{box-sizing:border-box;width:100%;min-width:0;padding:9px;border:1px solid var(--ff-border);border-radius:4px;background:var(--ff-control);color:var(--ff-text);font:inherit;font-size:12px}
 body.ff-unified .m-object-cascade [data-object-category][hidden]{display:none}
 body.ff-unified .m-object-empty{padding:12px;color:var(--ff-muted);font-size:11px}
+.m-pin-flag-preview{display:flex;align-items:center;gap:10px;margin:8px 0 12px;padding:10px;background:var(--ff-control,#222a2b);border:1px solid var(--ff-border,#45504b);border-radius:5px;color:var(--ff-text,#e6ece6);font-size:12px}
+.m-pin-flag-preview img{display:block;width:64px;height:48px;object-fit:contain;filter:drop-shadow(0 2px 3px #0005)}

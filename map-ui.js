@@ -1,5 +1,6 @@
 import { duplicateLayers, removeLayers, arrangeLayers, copyLayers, pasteLayers } from './map-layer-actions.mjs?v=map-order-1';
 import { PIN_STYLES } from './map-pin-styles.mjs';
+import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { applyAntiqueLook } from './map-antique.mjs';
 import { installDirectMapEditing } from './map-direct-edit.mjs?v=consistent-sizing-2';
 import { paintObjectPreviews } from './map-object-preview.mjs';
@@ -895,7 +896,10 @@ function actionFields(a) {
       return F.sel('__pinMove', 'Position', mv, Object.entries(PIN_MODES)) + (mv === 'stay' ? F.loc('place', 'Location', a.place, 'place') : mv === 'move' ? F.loc('place', 'From', a.place, 'place') + F.loc('to', 'To', a.to, 'place') + '<p class="mini-label">It travels for the animation duration above, then stays at the end until the bar ends.</p>' : pathFields(a))
         + (mv !== 'stay' ? F.chk('trail', 'Draw a trail behind it', a.trail !== false) + (ownColor ? F.color('color', 'Trail color', a.color) : '') : '')
         + F.sel('__pinDisplay', 'Display', display, [['both', 'Pin + text'], ['icon', 'Pin only'], ['text', 'Text only'], ...(a.badge ? [['badge', 'Image badge (legacy)']] : [])])
-        + (display !== 'text' ? (a.badge ? '' : F.sel('pinStyle','Pin style',a.pinStyle||'classic',Object.entries(PIN_STYLES)))
+        + (display !== 'text' ? (a.badge ? '' : F.sel('pinStyle','Pin style',a.pinStyle||'classic',Object.entries(PIN_STYLES))
+          +(a.pinStyle==='flag'?F.sel('pinFlag','Country flag',a.pinFlag||'none',[['none','Solid color'],...Object.entries(COUNTRY_FLAGS)])
+            +(pinFlagSource(a)?`<div class="m-pin-flag-preview"><img src="${esc(pinFlagSource(a))}" alt="${esc(COUNTRY_FLAGS[a.pinFlag])} flag"><span>${esc(COUNTRY_FLAGS[a.pinFlag])}</span></div>`:'')
+            +F.chk('pinFlagWave','Wave in the wind',a.pinFlagWave!==false):''))
           + F.sel('sizeMode','Sizing',a.sizeMode||'screen',[['screen','Fixed on screen'],['map','Scale with map']])
           + (a.sizeMode==='map'?F.num('sizeZoom','Anchor zoom',a.sizeZoom??3,0,14,.1):'') : '')
         + (display === 'text' && mv === 'stay' ? F.sel('labelPlacement','Anchor',a.labelPlacement||'map',[['map','Geographic position'],['screen','Canvas position']]) + (a.labelPlacement==='screen' ? F.num('x','Horizontal position (%)',a.x??50,0,100)+F.num('y','Vertical position (%)',a.y??15,0,100) : F.num('offsetX','Horizontal offset',a.offsetX??0,-1000,1000)+F.num('offsetY','Vertical offset',a.offsetY??0,-1000,1000)) : '')
@@ -1214,6 +1218,7 @@ function bindInspector(it) {
         changed(); renderInspector(); if (['path','wallPath'].includes(it.mode) && !it.path.length) startPathDraw(it.id); return;
       }
       if (key === 'sizeMode') { it.sizeMode=v; if(v==='map')it.sizeZoom=lastView?.cam.zoom??proj.camera.init.zoom; changed(); renderInspector(); return; }
+      if (key === 'pinStyle' || key === 'pinFlag') { it[key]=v;changed();renderInspector();return; }
       if (key === 'icon') { const old = TRAVEL_ICONS[it.icon] || TRAVEL_ICONS.plane, nu = TRAVEL_ICONS[v]; if (!nu) return; if (it.planeColor === old.color) it.planeColor = nu.color; if (it.lift === old.lift) it.lift = nu.lift; if (['Travel', 'Plane', old.label].includes(it.name)) it.name = nu.label; it.icon = v; changed(); renderInspector(); return; }
       if (key === '__moveKeys') { if (v) { it.moveStart = it.start; it.moveEnd = it.start + Math.min(it.animDur ?? it.dur, it.dur); } else { delete it.moveStart; delete it.moveEnd; } changed(); renderInspector(); return; }
       if (key === '__move') { it.mode = v === 'path' ? 'path' : 'stay'; if (['path','wallPath'].includes(it.mode)) it.path ||= []; else if (pathDraw?.id === it.id) { pathDraw = null; canvas.style.cursor = ''; } changed(); renderInspector(); if (['path','wallPath'].includes(it.mode) && !it.path.length) startPathDraw(it.id); return; }

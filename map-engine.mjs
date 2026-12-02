@@ -1,5 +1,6 @@
 import { curvedGlyphs, flagImageCrop, flagFeatureParts } from './map-label-curve.mjs';
 import { PIN_STYLES, pinScaleAt, pinSizeAt, drawPinSymbol } from './map-pin-styles.mjs';
+import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { mapStackOrder } from './map-layer-actions.mjs?v=map-order-1';
 import { mapBackgroundOf, validateMapBackground } from './map-background.mjs';
 import { SCENE_PANEL_DEFAULTS, drawScenePanel, validateScenePanel } from './map-scene-panel.mjs';
@@ -1734,6 +1735,7 @@ function badgeEntry(src) {
 /** Resolves once every badge picture in the project has loaded, so exports never miss one. */
 export function preloadBadges(proj) {
   const srcs = [...new Set(proj.actions.filter(a => ((a.type === 'highlight' && a.highlightFill === 'flag') || (a.type === 'pin' && a.badge) || (a.type === 'object' && ['image', 'banner', 'artwork', 'portrait', 'flag'].includes(a.glyph))) && a.image).map(a => a.image))];
+  for(const a of proj.actions)if(a.type==='pin'){const src=pinFlagSource(a);if(src&&!srcs.includes(src))srcs.push(src);}
   if(proj.mapBackground?.mode==='image'&&proj.mapBackground.image)srcs.push(proj.mapBackground.image);
   return Promise.all(srcs.map(src => new Promise(done => {
     const e = badgeEntry(src); if (!e || e.ok || e.failed) { done(); return; }
@@ -1849,8 +1851,10 @@ function drawPin(ctx, v, geo, th, a, frame, labels) {
     const drop = clamp01(t / .45), fall = (1 - bounce(drop)) * 240 * v.unit, top = project(v, r.X, r.Y, fall);
     ctx.save(); ctx.lineJoin = 'round';
     // ground shadow + ripples
-    ctx.globalAlpha = alpha * .28 * drop; ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.ellipse(g.x, g.y, s * .5 * (1 - fall / (700 * v.unit)), s * .2 * (1 - fall / (700 * v.unit)), 0, 0, Math.PI * 2); ctx.fill();
+    const shadow=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,s*.65);
+    shadow.addColorStop(0,'rgba(4,12,19,.6)');shadow.addColorStop(.5,'rgba(4,12,19,.25)');shadow.addColorStop(1,'rgba(4,12,19,0)');
+    ctx.globalAlpha = alpha * .7 * drop; ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.ellipse(g.x, g.y, s * .65 * (1 - fall / (700 * v.unit)), s * .23 * (1 - fall / (700 * v.unit)), 0, 0, Math.PI * 2); ctx.fill();
     if (t > .4) for (let i = 0; i < 2; i++) {
       const q = (((frame - a.start) / 50) + i / 2) % 1;
       ctx.beginPath(); groundCircle(ctx, v, r.X, r.Y, (10 + q * 54) * pinUnit * a.size);
@@ -1859,12 +1863,15 @@ function drawPin(ctx, v, geo, th, a, frame, labels) {
     // pin body (tip at the location)
     const x = top.x, y = top.y;
     ctx.globalAlpha = alpha;
-    drawPinSymbol(ctx, a.pinStyle, x, y, s, a.color, pinUnit);
+    const flag=badgeEntry(pinFlagSource(a));
+    drawPinSymbol(ctx, a.pinStyle, x, y, s, a.color, pinUnit, {
+      image:flag?.ok?flag.img:null,seconds:(frame-a.start)/v.fps,wave:a.pinFlagWave!==false,
+    });
     ctx.restore();
   }
   if (a.showLabel) {
     const tall = !a.pinStyle || ['classic','flag'].includes(a.pinStyle);
-    const pop = ease('backOut', (t - .45) / .3), offset = showIcon ? -s * (tall ? 2.5 : 1.1) - 14 * v.unit : 0;
+    const pop = ease('backOut', (t - .45) / .3), offset = showIcon ? -s * (a.pinStyle==='flag'?2.85:tall?2.5:1.1) - 14 * v.unit : 0;
     if (pop > 0) labels.push({ x: g.x, y: g.y + offset, ground: { X: r.X, Y: r.Y }, groundOffset: { y: offset }, text: pinName(a, r), alpha: alpha * clamp01(pop * 1.5), scale: .9 + .2 * pop });
   }
 }
@@ -2187,6 +2194,8 @@ export function validateMapProject(p) {
     if (a.type === 'pin' && !isLoc(a.place)) throw Error('Invalid pin location.');
     if (a.type === 'pin') {
       if (a.pinStyle !== undefined && !Object.hasOwn(PIN_STYLES, a.pinStyle)) throw Error('Invalid pin style.');
+      if (a.pinFlag !== undefined && a.pinFlag !== 'none' && !Object.hasOwn(COUNTRY_FLAGS,a.pinFlag)) throw Error('Invalid pin country flag.');
+      if (a.pinFlagWave !== undefined && typeof a.pinFlagWave !== 'boolean') throw Error('Invalid pin flag wave setting.');
       if (a.sizeMode !== undefined && !['screen','map'].includes(a.sizeMode)) throw Error('Invalid pin sizing mode.');
       if (a.sizeZoom !== undefined && !num(a.sizeZoom,0,14)) throw Error('Invalid pin reference zoom.');
     }

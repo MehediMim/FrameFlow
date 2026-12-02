@@ -167,6 +167,8 @@ export const LAYER_OPTION_FIELDS = [
   "panelWidth",
   "path",
   "pathKeys",
+  "pinFlag",
+  "pinFlagWave",
   "pinStyle",
   "pitch",
   "place",

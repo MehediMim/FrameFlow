@@ -25,7 +25,7 @@ export function installStoryboardAICopy(root=document){
           try{copied=document.execCommand('copy');}catch{}
           if(copied){manual.hidden=true;button.focus();}
         }
-        status.textContent=copied?'Copied the full guide, every option and ID, and a working example. Paste into your AI and replace MY STORY BRIEF.':'Automatic copy is unavailable. The full prompt is selected below; press Ctrl+C (Cmd+C on Mac), or download the text file.';
+        status.textContent=copied?'Copied the full guide, every option and ID, a working example, and the filmmaking checklist. Paste into your AI, replace MY STORY BRIEF, and ask for one valid storyboard JSON object.':'Automatic copy is unavailable. The full prompt is selected below; press Ctrl+C (Cmd+C on Mac), or download the text file.';
       }catch(error){status.textContent=error.message+' Use Download AI instructions to save the file.';}
       finally{button.disabled=false;button.textContent=original;}
     });

@@ -831,21 +831,17 @@ function highlightAppearanceFields(a) {
 }
 function scenePanelFields(a) {
   const d={...SCENE_PANEL_DEFAULTS,...a};
-  return F.sel('panelSide','Gradient side',d.panelSide,[['left','Left'],['right','Right']])
-    + F.range('panelWidth','Panel width',d.panelWidth,25,70,1,x=>x+'%')
-    + F.sel('panelAlign','Text position',d.panelAlign,[['top','Top'],['center','Center'],['bottom','Bottom']])
-    + '<div class="section-title m-sep">YEAR &amp; EVENT</div>'
+  return F.sel('panelSide','Time position',d.panelSide,[['left','Left'],['right','Right']])
+    + '<div class="section-title m-sep">TIME</div>'
     + F.chk('showYear','Show historical year',d.showYear!==false)
     + F.chk('autoYear','Advance year automatically',d.autoYear)
     + F.num('startYear',d.autoYear?'Starting year':'Year',d.startYear,1,9999)
     + (d.autoYear?F.num('endYear','Ending year',d.endYear,1,9999):'')
     + F.sel('yearEra','Year suffix',d.yearEra,[['','None'],['CE','CE'],['BCE','BCE']])
-    + F.text('eventTitle','Event name',d.eventTitle,160)
-    + `<label>Description<textarea data-mf="description" data-t="text" rows="5" maxlength="2000">${esc(d.description)}</textarea></label>`
-    + '<p class="mini-label">The year advances between the animation diamonds on this bar. Use {year} in your title or description to include the current year. Add another Scene panel for the next event.</p>'
+    + '<p class="mini-label">Styled date at the top of the map, with fine accent rules and a transparent background. The year advances between the animation diamonds.</p>'
     + '<div class="section-title m-sep">APPEARANCE</div>'
-    + F.color('panelColor','Gradient color',d.panelColor)+F.range('panelOpacity','Gradient opacity',d.panelOpacity,0,1,.05,x=>Math.round(x*100)+'%')
-    + F.color('accentColor','Year color',d.accentColor)+F.color('textColor','Text color',d.textColor)
+    + F.color('textColor','Time color',d.textColor)
+    + F.color('accentColor','Date accent',d.accentColor)
     + F.range('textScale','Text size',d.textScale,.6,2,.05,x=>x.toFixed(2)+'x')
     + F.range('fadeSeconds','Fade in / out (seconds)',d.fadeSeconds,0,2,.05,x=>x.toFixed(2)+'s');
 }

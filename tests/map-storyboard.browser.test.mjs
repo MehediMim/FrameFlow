@@ -102,6 +102,9 @@ try{
   assert.match(await evaluate(`document.querySelector('#mStoryboardError').textContent`),/JSON object/,'pasted text scripts request JSON');
   assert.equal(await evaluate(`document.querySelector('#mStoryboardFile').accept`),'.json,application/json');
   assert.ok(await evaluate(`!document.querySelector('#mStoryboardFileName').textContent.includes('.txt')`));
+  await paste('```json\n'+JSON.stringify({name:'Copyable JSON fallback',duration:10,scenes:[{start:0,end:10,panel:false,actions:[{type:'object',unit:'airliner',place:'Paris'}]}]},null,2)+'\n```');
+  await click('#mStoryboardPreviewButton');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);
+  assert.match(await evaluate(`document.querySelector('.storyboard-summary').textContent`),/Copyable JSON fallback/,'a copied json code block previews as a storyboard');
   await upload('storyboard-4-minutes.json');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);
   await click('#mStoryboardBuild');assert.equal((await stored()).frames,7200);assert.equal((await stored()).storyboard.scenes.length,5);
   await click('#mStoryboard');await click('#mStoryboardPreviewButton');await waitFor(`!document.querySelector('#mStoryboardBuild').disabled`);

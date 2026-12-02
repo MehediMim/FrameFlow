@@ -1,3 +1,4 @@
+import {drawFireEffect} from './map-fire.mjs';
 export const BATTLE_EFFECTS={
   cannonShot:{label:'Cannon fire',color:'#e9a04f',battle:true},
   musketVolley:{label:'Musket volley',color:'#f3c46d',battle:true},
@@ -26,7 +27,7 @@ function impact(c,x,y,p,col,env){
   puff(c,x,y,p,'#8e8472',env,1.6);
 }
 export function drawBattleEffect(c,fx,g,s,p,env,a,seconds){
-  c.save();c.translate(g.x,g.y);c.rotate((a.battleAngle||0)*Math.PI/180);c.scale(s,s);c.lineCap='round';
+  c.save();c.translate(g.x,g.y);if(fx!=='siegeFire')c.rotate((a.battleAngle||0)*Math.PI/180);c.scale(s,s);c.lineCap='round';
   const n=Math.max(1,Math.min(12,Math.round(a.battleIntensity??5))),range=(a.battleRange??180)/40,spread=(a.battleSpread??35)*Math.PI/180;
   if(fx==='cannonShot'||fx==='musketVolley'||fx==='arrowVolley'){
     const shots=fx==='cannonShot'?1:n;
@@ -55,7 +56,8 @@ export function drawBattleEffect(c,fx,g,s,p,env,a,seconds){
   }else if(fx==='battleSmoke'){
     for(let i=0;i<n*2;i++){const q=(seconds*.28+i/(n*2))%1;const x=(noise(i+13)-.5)*range;puff(c,x,(noise(i+54)-.5)*.6,q,a.color,env,1+noise(i));}
   }else if(fx==='siegeFire'){
-    for(let i=0;i<n;i++){const x=(i-(n-1)/2)*.3,h=.5+noise(i)+Math.sin(seconds*5+i)*.25;c.globalAlpha=env;c.fillStyle=a.color;c.beginPath();c.moveTo(x-.2,0);c.quadraticCurveTo(x-.25,-h*.5,x+Math.sin(seconds*3+i)*.12,-h);c.quadraticCurveTo(x+.3,-h*.4,x+.18,0);c.closePath();c.fill();dot(c,x,-.16,.12,'#ffd37b',env);const q=(seconds*.5+i/n)%1;dot(c,x+Math.sin(i+q*3)*.3,-q*2.3,.025,'#ffbd66',env*(1-q));puff(c,x,-.8,q,'#56534c',env,.8);}
+    // Render in pixels so smoke and embers retain their soft edges at every zoom.
+    c.restore();drawFireEffect(c,{x:g.x,y:g.y,size:s,seconds,seed:a.id,opacity:env,color:a.color,intensity:n/12,width:.8+n*.13});return;
   }
   c.restore();
 }

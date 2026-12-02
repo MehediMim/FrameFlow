@@ -1648,12 +1648,12 @@ function drawPin(ctx, v, geo, th, a, frame, labels) {
   if (showIcon) {
     const drop = clamp01(t / .45), fall = (1 - bounce(drop)) * 240 * v.unit, top = project(v, r.X, r.Y, fall);
     ctx.save(); ctx.lineJoin = 'round';
-    // ground shadow + ripples
+    // A small contact shadow keeps the symbol grounded without a glossy ball look.
     const shadow=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,s*.65);
     shadow.addColorStop(0,'rgba(4,12,19,.6)');shadow.addColorStop(.5,'rgba(4,12,19,.25)');shadow.addColorStop(1,'rgba(4,12,19,0)');
-    ctx.globalAlpha = alpha * .7 * drop; ctx.fillStyle = shadow;
-    ctx.beginPath(); ctx.ellipse(g.x, g.y, s * .65 * (1 - fall / (700 * v.unit)), s * .23 * (1 - fall / (700 * v.unit)), 0, 0, Math.PI * 2); ctx.fill();
-    if (t > .4) for (let i = 0; i < 2; i++) {
+    ctx.globalAlpha = alpha * .25 * drop; ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.ellipse(g.x, g.y, s * .4 * (1 - fall / (700 * v.unit)), s * .12 * (1 - fall / (700 * v.unit)), 0, 0, Math.PI * 2); ctx.fill();
+    if (a.pulse===true && t > .4) for (let i = 0; i < 2; i++) {
       const q = (((frame - a.start) / 50) + i / 2) % 1;
       ctx.beginPath(); groundCircle(ctx, v, r.X, r.Y, (10 + q * 54) * pinUnit * a.size);
       ctx.globalAlpha = alpha * (1 - q) * .75; ctx.strokeStyle = a.color; ctx.lineWidth = 2.4 * v.unit; ctx.stroke();

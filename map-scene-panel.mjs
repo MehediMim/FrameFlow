@@ -1,8 +1,8 @@
 import { animationKeysOf } from './map-timing.mjs';
 export const SCENE_PANEL_DEFAULTS = {
-  panelSide: 'left', panelWidth: 46, panelAlign: 'center', panelOpacity: .92,
+  panelSide: 'left', panelWidth: 46, panelAlign: 'top', panelOpacity: 0,
   panelColor: '#111a20', textColor: '#f1ede2', accentColor: '#d9b767',
-  eventTitle: 'Age of Exploration', description: 'Add the story behind this moment on the map.',
+  eventTitle: '', description: '',
   startYear: 1500, endYear: 1600, autoYear: true, showYear: true, yearEra: '', textScale: 1, fadeSeconds: .25,
 };
 export function sceneYearAt(a, frame) {
@@ -21,52 +21,38 @@ export function validateScenePanel(a) {
   for(const key of ['panelColor','textColor','accentColor'])if(!/^#[a-f0-9]{6}$/i.test(d[key]))throw Error('Invalid scene panel color.');
   for(const [key,max] of [['eventTitle',160],['description',2000]])if(typeof d[key]!=='string'||d[key].length>max)throw Error('Invalid scene panel text.');
 }
-function wrap(ctx, text, width) {
-  const lines=[];
-  for(const paragraph of text.split('\n')) {
-    let line='';
-    for(const word of paragraph.split(/\s+/).filter(Boolean)) {
-      if(line && ctx.measureText(line+' '+word).width>width){lines.push(line);line='';}
-      // Break unusually long names/URLs rather than spilling into the map.
-      for(const char of (line?' ':'')+word) {
-        if(line && ctx.measureText(line+char).width>width){lines.push(line);line='';}
-        line+=char;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-/** Screen-space overlay, shared by preview, PNG and video rendering. */
+/** Top-mounted date typography, shared by preview and export; no background. */
 export function drawScenePanel(ctx, W, H, a, frame, fps = 30) {
-  if(a.visible===false || frame<a.start || frame>=a.start+a.dur)return;
+  if(a.visible===false || a.showYear===false || frame<a.start || frame>=a.start+a.dur)return;
   const d={...SCENE_PANEL_DEFAULTS,...a},u=Math.min(W,H)/720;
   const fade=a.dur<3?0:Math.min(d.fadeSeconds*fps,a.dur/4);
   const alpha=fade?Math.min(1,(frame-a.start)/fade,(a.start+a.dur-frame)/fade):1;
   if(alpha<=0)return;
-  const width=W*d.panelWidth/100,left=d.panelSide==='left',edge=left?0:W,pad=40*u;
-  const textWidth=Math.max(20,width*.78-pad*2),x=left?pad:W-pad-textWidth;
-  ctx.save();ctx.globalAlpha=alpha;
-  const g=ctx.createLinearGradient(edge,0,left?width:W-width,0);
-  const rgb=d.panelColor.match(/\w\w/g).map(h=>parseInt(h,16)).join(',');
-  g.addColorStop(0,`rgba(${rgb},${d.panelOpacity})`);g.addColorStop(.6,`rgba(${rgb},${d.panelOpacity*.94})`);g.addColorStop(1,`rgba(${rgb},0)`);
-  ctx.fillStyle=g;ctx.fillRect(left?0:W-width,0,width,H);
-  const year=String(sceneYearAt(d,frame))+(d.yearEra?' '+d.yearEra:'');
-  const title=d.eventTitle.replaceAll('{year}',year),description=d.description.replaceAll('{year}',year);
-  let scale=d.textScale*u,layout;
-  for(let attempt=0;attempt<18;attempt++) {
-    ctx.font=`600 ${32*scale}px Georgia, serif`;const titles=title?wrap(ctx,title,textWidth):[];
-    ctx.font=`${19*scale}px Arial, sans-serif`;const paragraphs=description?wrap(ctx,description,textWidth):[];
-    const height=(d.showYear?105:18)*scale+(titles.length?22*scale+titles.length*39*scale:0)+(paragraphs.length?24*scale+paragraphs.length*29*scale:0);
-    layout={titles,paragraphs,height};if(height<=H-pad*2)break;scale*=.88;
+  const year=String(sceneYearAt(d,frame)),era=d.yearEra,pad=32*u;
+  let size=52*d.textScale*u;
+  ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='left';ctx.textBaseline='top';
+  const measure=()=>{
+    ctx.font='600 '+size+'px Georgia, serif';const yearWidth=ctx.measureText(year).width;
+    ctx.font='700 '+size*.23+'px Arial, sans-serif';const eraWidth=era?ctx.measureText(era).width:0;
+    return {yearWidth,width:yearWidth+(era?size*.19+eraWidth:0)};
+  };
+  let layout=measure();size*=Math.min(1,(W-pad*2)/Math.max(1,layout.width));layout=measure();
+  // Saved center/bottom panel positions also become a date at the top.
+  const x=d.panelSide==='right'?W-pad-layout.width:pad,y=pad+7*u;
+  ctx.lineJoin='round';ctx.lineWidth=1.4*u;ctx.strokeStyle='rgba(12,20,26,.65)';
+  ctx.shadowColor='rgba(10,17,22,.3)';ctx.shadowBlur=3*u;ctx.shadowOffsetY=1*u;
+  ctx.font='600 '+size+'px Georgia, serif';ctx.strokeText(year,x,y);ctx.fillStyle=d.textColor;ctx.fillText(year,x,y);
+  if(era){
+    ctx.font='700 '+size*.23+'px Arial, sans-serif';const ex=x+layout.yearWidth+size*.19,ey=y+size*.46;
+    ctx.strokeText(era,ex,ey);ctx.fillText(era,ex,ey);
   }
-  let y=d.panelAlign==='top'?pad:d.panelAlign==='bottom'?H-pad-layout.height:(H-layout.height)/2;
-  ctx.beginPath();ctx.rect(x-pad/4,0,textWidth+pad/2,H);ctx.clip();ctx.textAlign='left';ctx.textBaseline='top';
-  ctx.fillStyle=d.accentColor;ctx.fillRect(x,y,Math.min(textWidth,46*u),3*u);y+=18*scale;
-  if(d.showYear){let yearSize=78*scale;ctx.font=`600 ${yearSize}px Georgia, serif`;
-  yearSize*=Math.min(1,textWidth/Math.max(1,ctx.measureText(year).width));ctx.font=`600 ${yearSize}px Georgia, serif`;ctx.fillText(year,x,y);y+=87*scale;}
-  ctx.fillStyle=d.textColor;
-  if(layout.titles.length){y+=22*scale;ctx.font=`600 ${32*scale}px Georgia, serif`;for(const line of layout.titles){ctx.fillText(line,x,y);y+=39*scale;}}
-  if(layout.paragraphs.length){y+=24*scale;ctx.font=`${19*scale}px Arial, sans-serif`;for(const line of layout.paragraphs){ctx.fillText(line,x,y);y+=29*scale;}}
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  // Fine atlas-style rules frame the date without adding a card or more text.
+  const lineY=y+size*1.12+8*u,lineW=Math.max(layout.width,88*u),ruleX=d.panelSide==='right'?x+layout.width-lineW:x;
+  ctx.strokeStyle=d.accentColor;ctx.lineWidth=1*u;ctx.beginPath();
+  ctx.moveTo(ruleX,lineY);ctx.lineTo(ruleX+lineW,lineY);ctx.stroke();
+  ctx.globalAlpha=alpha*.55;ctx.lineWidth=.8*u;ctx.beginPath();
+  const shortX=d.panelSide==='right'?ruleX+lineW-Math.min(lineW,28*u):ruleX;
+  ctx.moveTo(shortX,y-7*u);ctx.lineTo(shortX+Math.min(lineW,28*u),y-7*u);ctx.stroke();
   ctx.restore();
 }

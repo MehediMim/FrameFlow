@@ -258,7 +258,7 @@ export function compileStoryboard(input, base = newMapProject(), geo) {
     if(s.panel!==false){
       if(s.panel!==undefined&&s.panel!==true&&!object(s.panel))fail(`${where}: panel must be true, false or panel settings.`);
       const options=object(s.panel)?s.panel:{};
-      compileAction({type:'scene',name:title,color:s.color??'#d9b767',options:{eventTitle:title,description,startYear:s.year??1,endYear:s.endYear??s.year??1,autoYear:s.endYear!==undefined,showYear:s.year!==undefined,yearEra:s.yearEra??'',...options}},parent,where+' panel');
+      compileAction({type:'scene',name:title,color:s.color??'#d9b767',options:{eventTitle:'',description:'',panelOpacity:0,startYear:s.year??1,endYear:s.endYear??s.year??1,autoYear:s.endYear!==undefined,showYear:s.year!==undefined,yearEra:s.yearEra??'',...options}},parent,where+' panel');
     }
     const route=s.route??(s.from!==undefined&&s.to!==undefined?[s.from,s.to]:undefined);
     const common=Object.fromEntries(['color','count','troopCount','unit','units','size','sizeFrom','sizeTo'].filter(k=>s[k]!==undefined).map(k=>[k,s[k]]));

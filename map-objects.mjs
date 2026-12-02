@@ -22,6 +22,7 @@ import { shapeLabel } from './map-shape-measurements.mjs';
 import { NETWORK_SHAPES, pathAt, revealPolyline, clipPolyline, drawNetwork, pathAnimationMode, shapeScaleAt } from './map-path-animation.mjs?v=shape-sizing-1';
 import { BATTLE_EFFECTS, drawBattleEffect, targetedAttack } from './map-battle-effects.mjs';
 import { drawDamage, drawDestruction, destructionProgress } from './map-damage.mjs?v=surface-damage-2';
+import { drawFireEffect,fireEnvelope } from './map-fire.mjs';
 const TAU = Math.PI * 2, dark = '#1d2226', light = '#eef2f4', metal = '#9aa5ad';
 const stroke = (c, s) => { c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(1, s * .05); c.stroke(); };
 const poly = (c, pts, fill, s) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s))); c.closePath(); c.fillStyle = polygonSurface(c,fill,s,pts); c.fill(); stroke(c, s); };
@@ -183,8 +184,13 @@ export function drawEffect(H, c, v, geo, a, frame, labels) {
   if (!H.actAlpha(a, frame)) return;
   const targetObject=a.attackTargeted&&v.objects?.get(a.attackTargetId);
   const r = targetObject ? H.objectLocationAt(v,geo,targetObject,frame) : H.resolveLoc(geo, a.place, v.cx); if (!r) return;
-  const base = H.actionProgress(a, frame), rep = Math.max(1, a.repeat | 0 || 1), p = base >= 1 ? 1 : (base * rep) % 1, env = Math.min(1, base / .08, (1 - base) / .08 + .001);
+  const isFire=a.fx==='fire'||a.fx==='siegeFire';
+  const base = H.actionProgress(a, frame), rep = Math.max(1, a.repeat | 0 || 1), p = base >= 1 ? 1 : (base * rep) % 1;
+  const env=isFire?H.actAlpha(a,frame)*fireEnvelope(a,frame,v.fps||30):Math.min(1,base/.08,(1-base)/.08+.001);
   const u = v.unit, s = 40 * (a.size || 1) * u, g = H.project(v, r.X, r.Y, 0); if (g.z < v.near) return;
+  // Retained fires stay in the project when the camera moves away, but do not
+  // spend time drawing offscreen plumes and embers.
+  if(isFire&&Number.isFinite(v.W)&&Number.isFinite(v.H)&&(g.x+s*3.5<0||g.x-s*3.5>v.W||g.y+s*.5<0||g.y-s*3.7>v.H))return;
   c.save();
   if (EFFECTS[a.fx]?.battle){
     let origin=g,settings=a;
@@ -201,8 +207,7 @@ export function drawEffect(H, c, v, geo, a, frame, labels) {
   else if (a.fx === 'quake') { rings(H, c, v, r.X, r.Y, s, p, a.color, 4, 2.6, 3.5); c.globalAlpha = 1; c.fillStyle = a.color; c.beginPath(); c.arc(g.x, g.y, 4 * u, 0, TAU); c.fill(); }
   else if (a.fx === 'blast') { const k = 1.5 * H.ease('easeOut', H.clamp01(p * 3)) * s; c.beginPath(); H.groundCircle(c, v, r.X, r.Y, Math.max(1, k)); c.globalAlpha = (.2 + .08 * Math.sin(frame * .3)) * env; c.fillStyle = a.color; c.fill(); c.globalAlpha = .9 * env; c.strokeStyle = a.color; c.lineWidth = 2.5 * u; c.stroke(); }
   else if (a.fx === 'fire') {
-    c.globalAlpha = .25 * env; c.fillStyle = a.color; c.beginPath(); c.ellipse(g.x, g.y - s * .3, s * .7, s * .5, 0, 0, TAU); c.fill();
-    for (let i = 0; i < 7; i++) { const f = Math.sin(frame * .4 + i * 1.7), x = g.x + (i - 3) * s * .16, h = s * (.7 + .35 * f) * (1 - Math.abs(i - 3) * .12), w = s * .17; c.globalAlpha = env; const gr = c.createLinearGradient(0, g.y, 0, g.y - h); gr.addColorStop(0, '#ffd166'); gr.addColorStop(1, a.color); c.fillStyle = gr; c.beginPath(); c.moveTo(x - w, g.y); c.quadraticCurveTo(x - w, g.y - h * .5, x + f * s * .06, g.y - h); c.quadraticCurveTo(x + w, g.y - h * .5, x + w, g.y); c.closePath(); c.fill(); }
+    drawFireEffect(c,{x:g.x,y:g.y,size:s,seconds:(frame-a.start)/(v.fps||30),seed:a.id,opacity:env,color:a.color});
   } else if (a.fx === 'smoke') {
     for (let i = 0; i < 8; i++) { const q = ((frame / 60) + i / 8) % 1; c.globalAlpha = (1 - q) * .45 * env; c.fillStyle = a.color; c.beginPath(); c.arc(g.x + Math.sin(i * 3 + q * 3) * s * .35, g.y - q * s * 1.8, s * (.18 + q * .3), 0, TAU); c.fill(); }
   } else if (a.fx === 'strike') {

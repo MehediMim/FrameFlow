@@ -11,13 +11,20 @@ assert.equal(sceneYearAt({...a,dur:1,animDur:1},30),1500);
 retimeMapItem(a,100,101,true);assert.equal(sceneYearAt(a,150),1550);
 const p=newMapProject();p.actions=[a];validateMapProject(p);validateMapProject(JSON.parse(JSON.stringify(p)));
 for(const fields of [{panelSide:'bottom'},{panelWidth:90},{startYear:0},{startYear:1500.5},{endYear:NaN},{autoYear:'yes'},{description:'x'.repeat(2001)},{panelColor:'red'},{panelOpacity:2},{textScale:Infinity},{fadeSeconds:-1}])assert.throws(()=>validateScenePanel({...a,...fields}));
-const texts=[];
-const ctx=new Proxy({measureText:s=>({width:s.length*10}),createLinearGradient:()=>({addColorStop(){}}),fillText:s=>texts.push(s)},{get:(o,k)=>o[k]??(()=>{})});
+const texts=[],backgrounds=[],positions=[];
+const ctx=new Proxy({measureText:s=>({width:s.length*10}),createLinearGradient:()=>{throw Error('Time labels must never paint gradients');},fillRect:(...args)=>backgrounds.push(args),fillText:(s,x,y)=>{texts.push(s);positions.push({x,y});}},{get:(o,k)=>o[k]??(()=>{})});
 drawScenePanel(ctx,1280,720,{...a,dur:1,animDur:1},100);
-assert.ok(texts.includes('1500'),'one-frame panels remain visible with default fades');
+assert.deepEqual(texts,['1500'],'one-frame panels show only the time');
+texts.length=0;
+drawScenePanel(ctx,1280,720,{...a,eventTitle:'Old event',description:'Old description',panelOpacity:1,fadeSeconds:0},120);
+assert.deepEqual(texts,['1520'],'legacy titles and descriptions are never rendered');
+assert.deepEqual(backgrounds,[],'no background, card or accent bar is drawn');
 texts.length=0;
 drawScenePanel(ctx,1280,720,{...a,showYear:false,fadeSeconds:0},120);
-assert.ok(!texts.includes('1520'),'undated scene panels do not draw a historical year');
-assert.ok(texts.includes('Age of Exploration'),'undated scene panels retain their event title');
+assert.deepEqual(texts,[],'undated panels draw nothing');
+for(const panelAlign of ['top','center','bottom']){
+  positions.length=0;drawScenePanel(ctx,1280,720,{...a,panelAlign,fadeSeconds:0},120);
+  assert.ok(positions.length&&positions.every(p=>p.y>=0&&p.y<100),'all existing panels remain anchored to the top');
+}
 assert.throws(()=>validateScenePanel({...a,showYear:'yes'}));
 console.log('Scene year interpolation, reverse/fixed years, animation timing, retiming and project validation passed');

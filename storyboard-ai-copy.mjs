@@ -26,7 +26,7 @@ export function installStoryboardAICopy(root=document){
           try{copied=document.execCommand('copy');}catch{}
           if(copied){manual.hidden=true;button.focus();}
         }
-        status.textContent=copied?'Copied the complete AI instructions as JSON. Fill in MY STORY BRIEF and ask your AI to return one valid storyboard JSON object.':'Automatic copy is unavailable. The JSON instructions are selected below; press Ctrl+C (Cmd+C on Mac), or download the JSON file.';
+        status.textContent=copied?'Copied the complete AI instructions. Fill in MY STORY BRIEF and ask for a downloadable storyboard.json file; use a json code block if the AI cannot attach files.':'Automatic copy is unavailable. The JSON instructions are selected below; press Ctrl+C (Cmd+C on Mac), or download the JSON file.';
       }catch(error){status.textContent=error.message+' Use Download AI instructions to save the file.';}
       finally{button.disabled=false;button.textContent=original;}
     });

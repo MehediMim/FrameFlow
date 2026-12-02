@@ -34,7 +34,12 @@ for(const filename of ['map-ui.js','map-campaign-ui.mjs'])for(const m of read(fi
 const reference=JSON.parse(read('storyboard-reference.json'));assert.deepEqual(reference.layerOptions,LAYER_OPTION_FIELDS);
 const prompt=read('storyboard-ai-prompt.json');
 const instructions=JSON.parse(prompt);
-assert.deepEqual(instructions.output,{format:'json',fileName:'storyboard.json',oneObjectOnly:true,markdownFences:false,extraProse:false,requirement:'Return one executable FrameFlow storyboard JSON object. Begin with { and end with }.'});
+assert.equal(instructions.output.format,'json');assert.equal(instructions.output.oneObjectOnly,true);assert.equal(instructions.output.fileContent.markdownFences,false);assert.equal(instructions.output.extraProse,false);
+assert.equal(instructions.output.delivery,'downloadable_file');assert.equal(instructions.output.fileName,'storyboard.json');assert.equal(instructions.output.fallback.language,'json');
+assert.match(instructions.output.requirement,/output in JSON format only/);
+assert.ok(instructions.authoringRules.some(rule=>rule.includes('Every reply must be JSON')&&rule.includes('clarification questions')),'questions also require JSON output');
+assert.match(instructions.scenePanel.instruction,/only the historical year\/date\/time/);
+assert.match(instructions.scenePanel.instruction,/No event title, description/);
 assert.equal(instructions.filmmaking.checklist.length,138,'JSON instructions retain the entire filmmaking checklist');
 assert.ok(instructions.authoringRules.some(rule=>rule.includes('sizeMode')&&rule.includes('sizeZoom')),'map-relative sizing remains required');
 assert.ok(instructions.authoringRules.some(rule=>rule.includes('manually add its image')),'images remain manual object placeholders');

@@ -136,11 +136,11 @@ export const LESSONS = [
     ['Edit on the canvas','Drag to move anchors; use size and direction handles. The selection bar edits common fields and Properties holds full controls.'],
     ['Use batch actions','Right-click for Duplicate, Hide/Show or Delete. Ctrl/Cmd+D duplicates, Delete removes, and Esc clears selection.']
   ],['Multi-selection','Canvas handles','Properties','Selection bar','Context menu','Batch actions','Keyboard shortcuts','Single-step batch undo']),
-  lesson('scenes','Storytelling','Add a documentary chapter','Give viewers a date, a title and the context for what they are about to see.',[
-    ['Add a Scene panel','Create a scene layer and enter the year, event title and descriptive text.'],
-    ['Style the chapter','Adjust typography and panel appearance. The side gradient keeps the rest of the map visible.'],
+  lesson('scenes','Storytelling','Show the scene time','Give viewers a date without covering the map.',[
+    ['Add a Scene panel','Create a scene layer and enter its year or year range.'],
+    ['Style the chapter','Choose the date position, text size and color. Only the year is drawn; the map remains visible.'],
     ['Time the entrance','Place the panel beside the relevant map event and camera shot on the timeline.']
-  ],['Animated year','Event title','Description','Side gradients','Typography','Scene timing']),
+  ],['Animated year','Year suffix','Time position','Transparent background','Text size','Scene timing']),
   lesson('audio','Editing & delivery','Bring in your soundtrack','Use reference audio to pace your story, then retain the included audio parts in the video export.',[
     ['Load reference audio','Open the audio controls and choose a local audio file to accompany the project.'],
     ['Match your timing','Preview the timeline and place camera moves, panels and effects alongside your narration or music.'],

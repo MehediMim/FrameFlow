@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const E = await import(process.env.ENGINE || '../map-engine.mjs');
-const { PIN_STYLES } = await import('../map-pin-styles.mjs');
+const { PIN_STYLES,drawPinSymbol } = await import('../map-pin-styles.mjs');
 const {COUNTRY_FLAGS,pinFlagSource}=await import('../map-country-flags.mjs');
 const {existsSync,readFileSync}=await import('node:fs');
 
@@ -58,4 +58,10 @@ for(const code of Object.keys(COUNTRY_FLAGS)){
 }
 assert.equal(pinFlagSource({pinStyle:'flag',pinFlag:'none'}),null,'plain flags need no image');
 assert.equal(pinFlagSource({pinStyle:'dot',pinFlag:'bd'}),null,'inactive flag choices load no image');
+for(const style of ['classic','dot','ring','diamond','star']){
+  const {ctx,log}=recorder();
+  ctx.createLinearGradient=ctx.createRadialGradient=()=>{throw Error('Pin symbols must not use ball-like shading');};
+  drawPinSymbol(ctx,style,100,150,24,'#c65b48',1);
+  assert.deepEqual(log.filter(call=>call.op==='fill').map(call=>call.fill),['#c65b48'],`${style} uses one solid face`);
+}
 console.log('Pin styles, rendering, sizing, badges, validation and legacy defaults passed');

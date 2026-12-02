@@ -69,15 +69,14 @@ try {
   const change=(selector,value)=>evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await evaluate(`document.querySelector('[data-madd="scene"]').click()`);
   await change('#mInspector [data-mf="startYear"]','1492');await change('#mInspector [data-mf="endYear"]','1522');
-  await change('#mInspector [data-mf="eventTitle"]','Across the Atlantic');
-  await change('#mInspector [data-mf="description"]','New routes connect distant shores.\nThe story continues in {year}.');
+  assert.equal(await evaluate(`document.querySelectorAll('#mInspector [data-mf=\"eventTitle\"],#mInspector [data-mf=\"description\"],#mInspector [data-mf=\"panelColor\"],#mInspector [data-mf=\"panelOpacity\"],#mInspector [data-mf=\"panelWidth\"]').length`),0,'only time controls remain');
   await change('#mInspector [data-mf="panelSide"]','right');
   await evaluate(`document.querySelector('#mInspector [data-mf="autoYear"]').click()`);
   assert.equal(await evaluate(`!!document.querySelector('#mInspector [data-mf="endYear"]')`),false);
   await evaluate(`document.querySelector('#mInspector [data-mf="autoYear"]').click()`);
   await change('#mFrame','4');
   const stored=await evaluate(`JSON.parse(localStorage.getItem('frameflow-map-v1'))`);
-  assert.equal(stored.actions[0].panelSide,'right');assert.equal(stored.actions[0].eventTitle,'Across the Atlantic');assert.ok(stored.actions[0].description.includes('\n'));assert.equal(stored.actions[0].endYear,1522);
+  assert.equal(stored.actions[0].panelSide,'right');assert.equal(stored.actions[0].eventTitle,'');assert.equal(stored.actions[0].description,'');assert.equal(stored.actions[0].panelOpacity,0);assert.equal(stored.actions[0].endYear,1522);
   await evaluate(`location.reload()`);await waitFor(`document.querySelectorAll('#mDlCountry option').length>100`);
   assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('frameflow-map-v1')).actions`),stored.actions);
   const result=await evaluate(String.raw`(async()=>{
@@ -86,21 +85,21 @@ try {
     const c=document.createElement('canvas');c.width=1280;c.height=720;const x=c.getContext('2d');
     const text=[],fill=x.fillText.bind(x);x.fillText=(s,px,py,...rest)=>{text.push({s,x:px,y:py,font:x.font});fill(s,px,py,...rest);};
     const read=()=>new Uint8ClampedArray(x.getImageData(0,0,1280,720).data);
-    p.actions=[];E.drawMap(x,1280,720,p,120,geo);const base=read();p.actions=[a];a.fadeSeconds=0;
-    const renders={};
-    for(const side of ['left','right']){a.panelSide=side;text.length=0;E.drawMap(x,1280,720,p,120,geo);const pixels=read(),sample=(data,px)=>Array.from(data.slice((360*1280+px)*4,(360*1280+px)*4+4));renders[side]={year:text.find(t=>t.s==='1507'),title:text.find(t=>t.s.includes('Across')),dynamic:text.some(t=>t.s.includes('1507.')),edgeChanged:JSON.stringify(sample(base,side==='left'?10:1270))!==JSON.stringify(sample(pixels,side==='left'?10:1270)),oppositeSame:JSON.stringify(sample(base,side==='left'?1270:10))===JSON.stringify(sample(pixels,side==='left'?1270:10))};}
+    p.actions=[];E.drawMap(x,1280,720,p,120,geo);const base=read();p.actions=[a];a.fadeSeconds=0;a.eventTitle='Across the Atlantic';a.description='The story continues in {year}.';a.panelOpacity=1;
+    const renders={},middleYear=String(P.sceneYearAt(a,120));
+    for(const side of ['left','right']){a.panelSide=side;text.length=0;E.drawMap(x,1280,720,p,120,geo);const pixels=read(),sample=(data,px)=>Array.from(data.slice((360*1280+px)*4,(360*1280+px)*4+4));renders[side]={year:text.find(t=>t.s===middleYear),title:text.find(t=>t.s.includes('Across')),dynamic:text.some(t=>t.s.includes(middleYear+'.')),edgeChanged:JSON.stringify(sample(base,side==='left'?10:1270))!==JSON.stringify(sample(pixels,side==='left'?10:1270)),oppositeSame:JSON.stringify(sample(base,side==='left'?1270:10))===JSON.stringify(sample(pixels,side==='left'?1270:10))};}
     text.length=0;E.drawMap(x,1280,720,p,0,geo);const first=text.some(t=>t.s==='1492');text.length=0;E.drawMap(x,1280,720,p,239,geo);const last=text.some(t=>t.s==='1522');
     a.panelSide='left';a.panelWidth=25;a.textScale=2;a.description='A detailed account of this event and its impact. '.repeat(40);text.length=0;E.drawMap(x,1280,720,p,120,geo);const fits=text.every(t=>t.y>=0&&t.y+parseFloat(t.font.match(/[\d.]+px/)[0])<=720);
     a.panelWidth=46;a.textScale=1;a.description='New routes connect distant shores.\nThe story continues in {year}.';E.drawMap(x,1280,720,p,120,geo);
     const png=await new Promise(r=>c.toBlob(r,'image/png'));window.sceneProject=p;window.sceneGeo=geo;window.sceneCanvas=c;
     return {renders,first,last,fits,png:png.size,image:c.toDataURL('image/png')};
   })()`);
-  for(const side of ['left','right']){assert.ok(result.renders[side].year);assert.ok(result.renders[side].title);assert.equal(result.renders[side].dynamic,true);assert.equal(result.renders[side].edgeChanged,true);assert.equal(result.renders[side].oppositeSame,true);}
+  for(const side of ['left','right']){assert.ok(result.renders[side].year);assert.match(result.renders[side].year.font,/Georgia/);assert.ok(result.renders[side].year.y<100,'date stays at the top');assert.equal(result.renders[side].title,undefined);assert.equal(result.renders[side].dynamic,false);assert.equal(result.renders[side].edgeChanged,false);assert.equal(result.renders[side].oppositeSame,true);}
   assert.equal(result.first,true);assert.equal(result.last,true);assert.equal(result.fits,true);assert.ok(result.png>1000);
   await writeFile(join(tmpdir(),'frameflow-scene-panel-review.png'),Buffer.from(result.image.split(',')[1],'base64'));
   const video=await evaluate(`(async()=>{const E=await import('./map-engine.mjs'),V=await import('./map-video-export.mjs'),p=window.sceneProject,c=window.sceneCanvas;p.actions[0].dur=6;p.actions[0].animDur=6;const blob=await V.exportMapVideo({canvas:c,fps:30,frames:6,draw:f=>E.drawMap(c.getContext('2d'),c.width,c.height,p,f,window.sceneGeo)});return{size:blob.size,type:blob.type};})()`);
   assert.ok(video.size>1000&&video.type==='video/webm');assert.deepEqual(errors,[]);
-  console.log('Scene panel UI, save/reload, both gradients, automatic years, template text, long descriptions, PNG and WebM passed');
+  console.log('Time-only scene panel: clean controls, no backgrounds or legacy text, automatic years, save/reload, PNG and WebM passed');
 } finally {
   ws?.close(); chrome.kill(); server.closeAllConnections(); server.close();
   await new Promise(r => chrome.exitCode !== null ? r() : chrome.once('exit', r));

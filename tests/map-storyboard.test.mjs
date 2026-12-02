@@ -82,4 +82,20 @@ invalid(r=>r.scenes[0].camera={mode:'follow'},/follow camera needs/);
 invalid(r=>r.scenes[0].camera={keys:[{at:10,zoom:3},{at:5,zoom:4}]},/ordered/);
 invalid(r=>r.scenes[0].camera={keys:[{at:241,zoom:3}]},/inside the scene/);
 invalid(r=>r.scenes[0].camera={zoom:20},/invalid camera zoom/);
-console.log('Storyboard compilation: JSON/text 4-minute scripts, exact timing, routes, forces, effects, damage, camera, narration, years, validation, and source preservation passed');
+// World-state layers outlive individual camera shots without duplicated units.
+const continuity=compileStoryboard({duration:24,fps:30,motion:'none',scenes:[
+  {start:0,end:24,type:'custom',motion:'none',panel:false,actions:[
+    {id:'lasting-force',type:'object',unit:'cavalry',from:'Paris',to:'Brussels',movement:{start:0,end:4},options:{size:.5,sizeMode:'map',sizeZoom:5,exit:'fade'}},
+    {id:'old-owner',type:'highlight',target:'Belgium',start:0,end:8,animateFor:1,color:'#4477aa'},
+    {id:'new-owner',type:'highlight',target:'Belgium',start:6,end:24,animateFor:2,color:'#b64c42',options:{highlightAnimation:'left'}}
+  ]},
+  {start:0,end:12,type:'custom',panel:false,camera:{target:'Brussels',zoom:6,duration:4}},
+  {start:12,end:24,type:'custom',panel:false,camera:{target:'Berlin',zoom:5,duration:4}}
+]},base,geo).project;
+const lasting=continuity.actions.find(a=>a.id==='lasting-force'),newOwner=continuity.actions.find(a=>a.id==='new-owner');
+assert.equal(continuity.actions.filter(a=>a.id==='lasting-force').length,1);
+assert.equal(lasting.start+lasting.dur,720);assert.equal(newOwner.start+newOwner.dur,720);
+assert.deepEqual(objectLocationAt({cx:.5},geo,lasting,180),objectLocationAt({cx:.5},geo,lasting,540),'earlier units hold position after the camera leaves');
+assert.notEqual(cameraAt(continuity,geo,1280,720,300).cx,cameraAt(continuity,geo,1280,720,540).cx,'the next shot moves independently of retained world state');
+assert.equal(newOwner.animDur,60,'the territory reveal completes before its visibility ends');
+console.log('Storyboard compilation: JSON/text scripts, cross-shot world state, overlapping territory transfers, timing, routes, effects, damage, camera and validation passed');

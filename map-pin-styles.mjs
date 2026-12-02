@@ -21,64 +21,32 @@ function flagTexture(image){
   return texture;
 }
 
-/** Enamel markers with metal rims, directional light and recessed details. */
+/** Crisp map symbols with a quiet outline; the map anchor stays fixed. */
 export function drawPinSymbol(ctx, style, x, y, s, color, unit, {image=null,seconds=0,wave=true}={}) {
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
   if(style==='flag'){drawFlagPin(ctx,x,y,s,color,image,seconds,wave);ctx.restore();return;}
-  const classic=!style||style==='classic',centerY=classic?y-s*1.5:y;
-  const points=[];
-  if(style==='diamond'||style==='star'){
-    const count=style==='star'?10:4;
+  const classic=!style||style==='classic',centerY=classic?y-s*1.15:y;
+  ctx.beginPath();
+  if(classic){
+    ctx.moveTo(x,y);
+    ctx.bezierCurveTo(x-s*.12,y-s*.36,x-s*.5,y-s*.78,x-s*.5,centerY);
+    ctx.arc(x,centerY,s*.5,Math.PI,0);
+    ctx.bezierCurveTo(x+s*.5,y-s*.78,x+s*.12,y-s*.36,x,y);ctx.closePath();
+    // The center is a real aperture, not a shaded ball inset.
+    ctx.moveTo(x+s*.17,centerY);ctx.arc(x,centerY,s*.17,0,Math.PI*2,true);
+  }else if(style==='diamond'||style==='star'){
+    const count=style==='star'?10:4,points=[];
     for(let i=0;i<count;i++){
-      const angle=-Math.PI/2+i*Math.PI*2/count,r=s*(style==='star'&&i%2?.36:.8);
+      const angle=-Math.PI/2+i*Math.PI*2/count,r=s*(style==='star'&&i%2 ? .28 : .64);
       points.push([x+Math.cos(angle)*r,centerY+Math.sin(angle)*r]);
     }
-  }
-  const outline=()=>{
-    ctx.beginPath();
-    if(classic){
-      ctx.moveTo(x,y);
-      ctx.bezierCurveTo(x-s*.16,y-s*.55,x-s*.65,y-s*.96,x-s*.65,centerY);
-      ctx.arc(x,centerY,s*.65,Math.PI,0);
-      ctx.bezierCurveTo(x+s*.65,y-s*.96,x+s*.16,y-s*.55,x,y);ctx.closePath();
-    }else if(points.length)polygon(ctx,points);
-    else{
-      ctx.arc(x,centerY,s*.62,0,Math.PI*2);
-      if(style==='ring'){ctx.moveTo(x+s*.33,centerY);ctx.arc(x,centerY,s*.33,0,Math.PI*2,true);}
-      ctx.closePath();
-    }
-  };
-  outline();ctx.fillStyle=color;ctx.fill();
-  const light=ctx.createLinearGradient(x-s*.7,centerY-s*.8,x+s*.5,y+s*.75);
-  light.addColorStop(0,'rgba(255,255,255,.65)');light.addColorStop(.27,'rgba(255,255,255,.06)');
-  light.addColorStop(.53,'rgba(0,0,0,.08)');light.addColorStop(1,'rgba(5,15,24,.68)');
-  ctx.fillStyle=light;ctx.fill();
-  ctx.strokeStyle='rgba(13,23,31,.7)';ctx.lineWidth=Math.max(.7*unit,s*.065);ctx.stroke();
-  const rim=ctx.createLinearGradient(x-s,y-s*2.2,x+s,y+s);
-  rim.addColorStop(0,'#f4f1de');rim.addColorStop(.35,'#b9c8ca');rim.addColorStop(.6,'#52636b');rim.addColorStop(1,'#d9e0dc');
-  ctx.strokeStyle=rim;ctx.lineWidth=Math.max(.45*unit,s*.032);ctx.stroke();
-  if(points.length){
-    for(let i=0;i<points.length;i++){
-      polygon(ctx,[[x,centerY],points[i],points[(i+1)%points.length]]);
-      ctx.fillStyle=i<points.length/2?'rgba(255,247,216,.20)':'rgba(9,24,35,.20)';ctx.fill();
-    }
-    ctx.beginPath();ctx.moveTo(points.at(-1)[0],points.at(-1)[1]);
-    for(let i=0;i<=Math.floor(points.length/2);i++)ctx.lineTo(...points[i]);
-    ctx.strokeStyle='rgba(255,255,240,.6)';ctx.lineWidth=s*.035;ctx.stroke();
-  }else if(classic){
-    const inset=ctx.createRadialGradient(x-s*.06,centerY-s*.08,0,x,centerY,s*.27);
-    inset.addColorStop(0,'#f5f2e8');inset.addColorStop(.72,'#d9e1df');inset.addColorStop(1,'#45535b');
-    ctx.beginPath();ctx.arc(x,centerY,s*.265,0,Math.PI*2);ctx.fillStyle=inset;ctx.fill();
-    ctx.beginPath();ctx.arc(x-s*.01,centerY,s*.5,Math.PI*1.05,Math.PI*1.78);
-    ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=s*.055;ctx.stroke();
-  }else if(style==='ring'){
-    ctx.beginPath();ctx.arc(x,centerY,s*.49,Math.PI*1.05,Math.PI*1.8);
-    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=s*.05;ctx.stroke();
+    polygon(ctx,points);
   }else{
-    const shine=ctx.createRadialGradient(x-s*.2,centerY-s*.23,0,x-s*.1,centerY-s*.12,s*.5);
-    shine.addColorStop(0,'rgba(255,255,255,.8)');shine.addColorStop(.45,'rgba(255,255,255,.12)');shine.addColorStop(1,'rgba(255,255,255,0)');
-    outline();ctx.fillStyle=shine;ctx.fill();
+    ctx.arc(x,centerY,s*(style==='ring'?.54:.36),0,Math.PI*2);
+    if(style==='ring'){ctx.moveTo(x+s*.36,centerY);ctx.arc(x,centerY,s*.36,0,Math.PI*2,true);}
   }
+  ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  ctx.strokeStyle='rgba(248,250,246,.85)';ctx.lineWidth=Math.max(.65*unit,s*.035);ctx.stroke();
   ctx.restore();
 }
 

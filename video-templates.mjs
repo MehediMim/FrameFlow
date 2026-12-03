@@ -42,7 +42,7 @@ export function makeTemplateLayer(id, time, project, content = {}) {
   const preset = templateById(id);
   if (!preset || !['overlay', 'effect'].includes(preset.kind)) throw Error('Choose an overlay or effect template.');
   return { id: uid(), templateId: id, name: preset.name, start: Math.max(0, time), duration: preset.duration, text: preset.text || '', subtitle: preset.subtitle || '',
-    mediaId: null, x: preset.x ?? .06, y: preset.y ?? .65, width: preset.width ?? .55, height: preset.height ?? .24,
+    mediaId: null, x: preset.x ?? (preset.kind==='effect'?0:.06), y: preset.y ?? (preset.kind==='effect'?0:.65), width: preset.width ?? (preset.kind==='effect'?1:.55), height: preset.height ?? (preset.kind==='effect'?1:.24),rotation:0,transformVersion:1,
     opacity: 1, accent: project.accent, volume: 0, fadeIn: .15, fadeOut: .2, sourceIn: 0, role: 'effect',
     ...(preset.graphicType?{graphic:normalizeGraphic(preset.graphic),typography:normalizeTypography(preset.typography)}:{}),...content };
 }

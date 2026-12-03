@@ -10,6 +10,8 @@ import { installCanvasZoom } from './canvas-zoom.mjs';
 import { installPortraitPreview, mergePreviewToolbar } from './studio-layout.mjs';
 import { graphicControls, readGraphicControls, graphicError, bindGraphicFiles } from './video-graphics-controls.mjs';
 import { graphicDataFor } from './video-graphics.mjs';
+import { visualTransformOf, clipAppearanceOf, decorationColorLabel } from './video-appearance.mjs';
+import { installVideoCanvasEditing } from './video-canvas-edit.mjs';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -21,6 +23,7 @@ let playing = false, startingPlayback = false, playbackToken = 0, audioSources =
 let busy = false, exporting = false, saveRevision = 0, saveQueue = Promise.resolve(), drawing = null, drawAgain = false;
 let importIntent = 'film', reconnectId = null, currentTemplate = null, previewFrame = 0, hoverFrame = 0;
 let timelineAutoFit = true, renderedTimelineScale = 65;
+let canvasEditing=null;
 const sample = new Image(), samplePhoto = new Image(); sample.src = 'assets/map-documentary-preview.png'; samplePhoto.src = 'assets/map-field-troops.png';
 const missingSources = (requiredOnly = false) => {
   const used = new Set([...project.clips, ...project.layers].map(item => item.mediaId));
@@ -43,9 +46,15 @@ function download(blob, name) {
 const fileName = () => (project.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim() || 'FrameFlow film');
 const trackLabelWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ff-left')) || 260;
 function pause() {
+  const wasPlaying = playing || startingPlayback;
   playing = false; startingPlayback = false; playbackToken++; cancelAnimationFrame(frameRequest);
+  media.pauseVisuals();
   for (const source of audioSources) try { source.stop(); } catch { /* Already stopped. */ }
-  audioSources = []; $('#vPlay').innerHTML = interfaceIcon('play'); $('#vPlay').setAttribute('aria-label', 'Play');
+  audioSources = [];
+  if (wasPlaying) {
+    $('#vPlay').innerHTML = interfaceIcon('play'); $('#vPlay').setAttribute('aria-label', 'Play');
+    canvasEditing?.refresh();
+  }
 }
 function checkpoint() { pause(); undo.push(clone(project)); if (undo.length > 40) undo.shift(); redo = []; }
 function commit(message) { save(); render(); if (message) notify(message); }
@@ -64,6 +73,7 @@ function updateControls() {
   $('#vExport').disabled = !project.clips.length || !canEdit(); $('#vSnapshot').disabled = !project.clips.length || !canEdit();
   $('#vPlay').disabled = !project.clips.length || !canEdit();
   document.body.setAttribute('aria-busy', String(busy || exporting));
+  canvasEditing?.refresh();
 }
 function setTime(value) {
   time = clamp(value, 0, Math.max(0, durationOf(project) - 1 / project.fps));
@@ -84,13 +94,17 @@ async function requestDraw() {
   if (drawing) return drawing;
   drawing = (async () => {
     try {
-      while (drawAgain && !exporting) {
-        drawAgain = false;
+      // Pointer and input events can arrive faster than the display can paint.
+      // Render the latest edit once, then schedule another frame only if needed.
+      await new Promise(requestAnimationFrame);
+      drawAgain = false;
+      if (!exporting) {
         const viewTime = time;
-        await renderVideoFrame(context, canvas.width, canvas.height, project, viewTime, media, { allowMissing: true });
+        await renderVideoFrame(context, canvas.width, canvas.height, project, viewTime, media, { allowMissing: true, previewPlayback: playing });
+        canvasEditing?.refresh();
       }
     } catch (error) { pause(); notify(error.message); }
-    finally { drawing = null; }
+    finally { drawing = null; if (drawAgain && !exporting) void requestDraw(); }
   })();
   return drawing;
 }
@@ -101,6 +115,7 @@ function render() {
   $('#vCanvasInfo').textContent = `${project.width} × ${project.height} · ${project.fps} FPS`;
   $('#vSize').value = `${project.width},${project.height}`; $('#vFps').value = project.fps;
   $('#vFilmLook').value = project.look; $('#vAccent').value = project.accent;
+  $('#vBackground').value=project.background;
   updateFormatChoices();
   renderMedia(); renderInspector(); renderTimeline(); updateControls(); setTime(time);
 }
@@ -108,6 +123,7 @@ function libraryTab(name) {
   const templates = name === 'templates';
   for (const [id, active] of [['vTemplatesTab', templates], ['vMediaTab', !templates]]) { const tab = $('#' + id); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; }
   $('#vTemplatePanel').hidden = !templates; $('#vMediaPanel').hidden = templates;
+  if (!templates) cancelAnimationFrame(hoverFrame);
 }
 function chooseFiles(intent = 'film') { if (!canEdit()) return; if (intent !== 'relink') reconnectId = null; importIntent = intent; $('#vFiles').click(); }
 async function importFiles(files, intent = 'film') {
@@ -209,31 +225,48 @@ function renderInspector() {
   const item = selected(), root = $('#vInspector'); $('#vDeselect').hidden = !item;
   const advancedOpen = root.querySelector('[data-timing]')?.open || false;
   const textStyleOpen = root.querySelector('[data-graphic-style]')?.open || false;
+  const transformOpen=root.querySelector('[data-transform]')?.open??true;
+  const colorOpen=root.querySelector('[data-color-controls]')?.open??false;
   $('#vInspectorTitle').textContent = 'Properties';
   if (!item) {
     root.innerHTML = '<p class="v-ready-note">Select a clip, template, effect, or audio track to edit its properties.</p>';
+    canvasEditing?.refresh(true);
     return;
   }
   const clip = isClip(item), audio = item.templateId === 'audio', preset = templateById(item.templateId), asset = project.media.find(asset => asset.id === item.mediaId);
+  const wholeFrame=preset?.kind==='effect'&&['shake','blur'].includes(preset.design),pose=visualTransformOf(item,preset?.kind==='effect');
   let content = `<details class="v-content-section" open><summary>${clip ? 'Source clip' : audio ? 'Audio' : 'Content'}</summary><div class="v-fields"><p class="v-item-type">${clip ? 'Background source' : audio ? 'Audio track' : esc(preset?.name || 'Template')}</p>`;
+  content+=field('Layer name','name',item.name,'text','maxlength="200"');
   if (clip || audio) content += `<p>${esc(asset?.name || item.name)}${asset && !media.get(asset.id) ? '<br><span class="v-danger">Reconnect this file in Your media.</span>' : ''}</p>`;
   if (!clip && !audio && preset?.kind === 'overlay') {
-    if (preset.media) content += `<label>${preset.media === 'image' ? 'Image' : 'Video or image'}<select data-field="mediaId">${mediaOptions(preset.media, item.mediaId)}</select></label>`;
+    if (preset.media) content += `<label>${preset.media === 'image' ? 'Image' : 'Video or image'}<select data-field="mediaId">${mediaOptions(preset.media, item.mediaId)}</select></label><label>Image fit<select data-field="mediaFit"><option value="cover" ${(item.mediaFit||(preset.design==='logo'?'contain':'cover'))==='cover'?'selected':''}>Fill frame</option><option value="contain" ${(item.mediaFit||(preset.design==='logo'?'contain':'cover'))==='contain'?'selected':''}>Fit entire source</option></select></label>`;
     content += preset.graphicType === 'typography' ? `<label>Text<textarea data-field="text" maxlength="500">${esc(item.text)}</textarea></label>` : field('Title or caption', 'text', item.text, 'text', 'maxlength="500"');
     if (!['subtitle', 'caption', 'pip'].includes(preset.design)) content += `<label>Description<textarea data-field="subtitle" maxlength="2000">${esc(item.subtitle)}</textarea></label>`;
-    content += field('Accent color', 'accent', item.accent, 'color');
+    const decorationLabel=decorationColorLabel(preset);
+    if(decorationLabel)content+=field(decorationLabel,'accent',item.accent,'color','title="Changes template highlights and decorative details. Text and background have their own color controls."');
     content += graphicControls(preset, item);
   }
   if (clip) {
+    const appearance=clipAppearanceOf(item);
     content += `<label>Color treatment<select data-field="look"><option value="">Use film treatment</option>${Object.entries(LOOKS).map(([key, look]) => `<option value="${key}" ${item.look === key ? 'selected' : ''}>${look.name}</option>`).join('')}</select></label>`;
     content += `<label>Transition into this clip<select data-field="transition">${TRANSITIONS.map(value => `<option ${item.transition === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label><div class="v-clip-order"><button id="vEarlier">Move earlier</button><button id="vLater">Move later</button></div>`;
+    content+='<details data-color-controls><summary>Color & tint</summary><div class="v-graphic-style">'+field('Brightness','brightness',appearance.brightness,'range','min="0" max="2" step="0.01"')+field('Contrast','contrast',appearance.contrast,'range','min="0" max="3" step="0.01"')+field('Saturation','saturation',appearance.saturation,'range','min="0" max="3" step="0.01"')+field('Tint color','tintColor',appearance.tintColor,'color')+field('Tint amount','tintOpacity',appearance.tintOpacity,'range','min="0" max="1" step="0.01"')+'</div></details>';
   }
+  if(preset?.kind==='effect'&&!wholeFrame)content+=field('Effect color','effectColor',item.effectColor||(preset.design==='leak'?'#f79656':preset.design==='flash'||preset.design==='grain'?'#ffffff':'#000000'),'color');
   if (audio || (clip && asset?.type === 'video')) {
     content += field('Volume', 'volume', item.volume, 'range', 'min="0" max="2" step="0.05"');
     if (audio) content += `<label>Audio role<select data-field="role">${['music', 'narration', 'effect'].map(role => `<option ${item.role === role ? 'selected' : ''}>${role}</option>`).join('')}</select></label><label><span><input data-field="duck" type="checkbox" ${item.duck ? 'checked' : ''}> Lower music beneath narration</span></label>`;
   }
-  content += '</div></details><details data-timing><summary>Timing & appearance</summary><div class="v-fields">';
+  content+='</div></details>';
+  if(!audio){
+    content+='<details data-transform open><summary>Position & appearance</summary><div class="v-fields">'+field(wholeFrame?'Effect strength':'Opacity','opacity',pose.opacity,'range','min="0" max="1" step="0.01"');
+    if(!wholeFrame)content+=`<div class="v-two">${field('Horizontal · canvas fraction','x',pose.x,'number','min="-2" max="2" step="0.01"')}${field('Vertical · canvas fraction','y',pose.y,'number','min="-2" max="2" step="0.01"')}</div><div class="v-two">${field('Width · canvas fraction','width',pose.width,'number','min="0.01" max="4" step="0.01"')}${field('Height · canvas fraction','height',pose.height,'number','min="0.01" max="4" step="0.01"')}</div>`+field('Rotation · degrees','rotation',pose.rotation,'number','min="-3600" max="3600" step="1"')+'<p>1 equals the full canvas width or height. Negative positions move the layer beyond the canvas edge.</p><button type="button" data-reset-transform>Reset position & appearance</button>';
+    else content+='<p>This effect covers the whole frame. Set its strength to zero to turn it off.</p>';
+    content+='</div></details>';
+  }
+  content += '<details data-timing><summary>Timing</summary><div class="v-fields">';
   if (!clip) content += field('Start · seconds', 'start', item.start, 'number', 'min="0" step="0.1"');
+  if(preset?.kind==='overlay')content+=`<label>Entrance animation<select data-field="animation"><option value="">Template default</option>${['none','fade','slide','zoom','bounce','wipe'].map(animation=>`<option value="${animation}" ${item.animation===animation?'selected':''}>${animation[0].toUpperCase()+animation.slice(1)}</option>`).join('')}</select></label>`;
   content += field('Duration · seconds', 'duration', item.duration, 'number', 'min="0.04" step="0.1"');
   if (audio || (clip && asset?.type !== 'image')) {
     content += field('Source start · seconds', 'sourceIn', item.sourceIn, 'number', 'min="0" step="0.1"');
@@ -241,38 +274,60 @@ function renderInspector() {
   }
   if (clip) content += `<label>Frame fit<select data-field="fit"><option value="contain" ${item.fit === 'contain' ? 'selected' : ''}>Fit entire source</option><option value="cover" ${item.fit === 'cover' ? 'selected' : ''}>Fill frame</option></select></label>${field('Transition · seconds', 'transitionDuration', item.transitionDuration, 'number', 'min="0.05" max="3" step="0.05"')}`;
   if (audio || (clip && asset?.type === 'video')) content += `<div class="v-two">${field('Fade in · sec', 'fadeIn', item.fadeIn, 'number', 'min="0" step="0.1"')}${field('Fade out · sec', 'fadeOut', item.fadeOut, 'number', 'min="0" step="0.1"')}</div>`;
-  if (!clip && !audio) {
-    content += field('Opacity', 'opacity', item.opacity, 'range', 'min="0" max="1" step="0.05"');
-    if (preset?.kind === 'overlay') content += `<div class="v-two">${field('Horizontal · 0–1', 'x', item.x, 'number', 'min="0" max="1" step="0.01"')}${field('Vertical · 0–1', 'y', item.y, 'number', 'min="0" max="1" step="0.01"')}</div><div class="v-two">${field('Width · 0–1', 'width', item.width, 'number', 'min="0.05" max="1" step="0.01"')}${field('Height · 0–1', 'height', item.height, 'number', 'min="0.05" max="1" step="0.01"')}</div>`;
-  }
   content += '</div></details>'; root.innerHTML = content;
   root.querySelector('[data-timing]').open = advancedOpen;
+  if(root.querySelector('[data-transform]'))root.querySelector('[data-transform]').open=transformOpen;
+  if(root.querySelector('[data-color-controls]'))root.querySelector('[data-color-controls]').open=colorOpen;
   if (root.querySelector('[data-graphic-style]')) root.querySelector('[data-graphic-style]').open = textStyleOpen;
   bindGraphicFiles(root);
-  root.querySelectorAll('[data-graphic],[data-type]').forEach(input => input.onchange = () => {
+  let styling=false;
+  root.querySelectorAll('[data-graphic],[data-type]').forEach(input => {
+    const apply=finished=>{
     if (!canEdit()) return;
     try {
       const changes = readGraphicControls(root, preset, item);
-      checkpoint(); Object.assign(item, changes); commit();
+      if(!styling)checkpoint();styling=!finished;
+      Object.assign(item,changes);
+      if(finished)commit();else{void requestDraw();updateControls();}
     } catch (error) { graphicError(root, error); }
+    };
+    if(['color','range'].includes(input.type))input.oninput=()=>apply(false);
+    input.onchange=()=>apply(true);
   });
-  root.querySelectorAll('[data-field]').forEach(input => input.onchange = () => {
+  root.querySelectorAll('[data-field]').forEach(input => {
+    let editing=false;
+    const apply=finished=>{
     if (!canEdit()) { renderInspector(); return; }
     const key = input.dataset.field; let value = input.type === 'checkbox' ? input.checked : ['number','range'].includes(input.type) || key === 'speed' ? +input.value : input.value;
     if (typeof value === 'number' && !Number.isFinite(value)) return;
-    checkpoint();
+    if(!editing)checkpoint();editing=!finished;
     if (key === 'speed') { item.duration *= item.speed / value; }
     item[key] = key === 'look' && !value ? null : value;
-    if (['x','y','opacity'].includes(key)) item[key] = clamp(value, 0, 1);
-    if (['width','height'].includes(key)) item[key] = clamp(value, .05, 1);
+    if(key==='tintColor'&&clip&&!(item.tintOpacity>0)){
+      item.tintOpacity=.35;
+      const amount=root.querySelector('[data-field="tintOpacity"]');if(amount)amount.value=item.tintOpacity;
+    }
+    if (['x','y'].includes(key)) item[key] = clamp(value, -2, 2);
+    if (['opacity','tintOpacity'].includes(key)) item[key] = clamp(value, 0, 1);
+    if (['width','height'].includes(key)) item[key] = clamp(value, .01, 4);
+    if(key==='rotation')item[key]=clamp(value,-3600,3600);
+    if(['x','y','width','height','rotation'].includes(key))item.transformVersion=1;
+    if(key==='brightness')item[key]=clamp(value,0,2);
+    if(['contrast','saturation'].includes(key))item[key]=clamp(value,0,3);
     if (['duration','start','sourceIn','fadeIn','fadeOut','transitionDuration'].includes(key)) item[key] = Math.max(key === 'duration' ? .04 : 0, value);
     if (asset && asset.type !== 'image' && (clip || audio)) { item.sourceIn = Math.min(item.sourceIn || 0, asset.duration - .04); item.duration = Math.min(item.duration, (asset.duration - item.sourceIn) / (item.speed || 1)); }
-    commit();
+    if(finished)commit();else{void requestDraw();updateControls();}
+    };
+    if(['range','color'].includes(input.type))input.oninput=()=>apply(false);
+    input.onchange=()=>apply(true);
   });
+  const reset=root.querySelector('[data-reset-transform]');
+  if(reset)reset.onclick=()=>{if(!canEdit())return;checkpoint();Object.assign(item,clip||preset?.kind==='effect'?visualTransformOf():{x:preset.x??.06,y:preset.y??.65,width:preset.width??.55,height:preset.height??.24,rotation:0,opacity:1});item.transformVersion=1;commit();};
   if (clip) for (const [selector, delta] of [['#vEarlier', -1], ['#vLater', 1]]) {
     const index = project.clips.indexOf(item), target = index + delta, button = $(selector); button.disabled = target < 0 || target >= project.clips.length;
     button.onclick = () => { if (!canEdit()) return; checkpoint(); [project.clips[index], project.clips[target]] = [project.clips[target], project.clips[index]]; commit('Clip order updated.'); };
   }
+  canvasEditing?.refresh(true);
 }
 async function paintPreset(target, preset, seconds, content = {}) {
   if (!sample.complete || !sample.naturalWidth) return;
@@ -302,21 +357,33 @@ async function paintPreset(target, preset, seconds, content = {}) {
     for (let x = 0; x < target.width; x += 3) { const y = target.height / 2 + Math.sin(x * .14 + seconds * 3) * Math.sin(x * .025) * target.height * .24; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
   }
 }
+let templateObserver;
 function renderTemplates() {
   cancelAnimationFrame(hoverFrame);
+  templateObserver?.disconnect();
   const category = $('#vCategory').value, query = $('#vSearch').value.toLowerCase().trim();
   const templates = VIDEO_TEMPLATES.filter(preset => (category === 'all' || category === 'featured' && preset.featured || preset.category === category) && `${preset.name} ${preset.description} ${preset.category}`.toLowerCase().includes(query));
   $('#vCategoryTitle').textContent = category === 'featured' ? 'Handpicked for your story' : category === 'all' ? 'Every ready-made moment' : CATEGORIES.find(([id]) => id === category)?.[1];
   $('#vTemplateCount').textContent = templates.length; $('#vNoTemplates').hidden = templates.length > 0;
   $('#vTemplateGrid').innerHTML = templates.map(preset => `<button class="v-template-card" data-template="${preset.id}" title="${esc(preset.description)}"><div class="v-template-thumb"><canvas width="320" height="200" aria-hidden="true"></canvas><span>${preset.kind === 'theme' ? 'FILM STYLE' : preset.kind === 'filter' ? 'LOOK' : 'PREVIEW'}</span></div><b>${esc(preset.name)}</b><small>${esc(CATEGORIES.find(([key]) => key === preset.category)?.[1])}</small></button>`).join('');
+  templateObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.paintPreview(); templateObserver.unobserve(entry.target);
+    }
+  }, { root: $('.v-library'), rootMargin: '100px' });
   $('#vTemplateGrid').querySelectorAll('[data-template]').forEach(button => {
     const preset = templateById(button.dataset.template), target = button.querySelector('canvas');
     const paint = seconds => paintPreset(target, preset, seconds).catch(() => {});
-    void paint(1.3);
+    button.paintPreview = () => void paint(1.3);
+    templateObserver.observe(button);
     const animate = () => {
       cancelAnimationFrame(hoverFrame); if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
       const start = performance.now(); let last = 0;
-      const tick = now => { if (now - last > 75) { void paint((now - start) / 1000); last = now; } hoverFrame = requestAnimationFrame(tick); }; hoverFrame = requestAnimationFrame(tick);
+      const tick = now => {
+        if (playing || exporting || document.hidden || $('#vTemplateDialog').open || $('#vTemplatePanel').hidden || !button.isConnected) return;
+        if (now - last > 75) { void paint((now - start) / 1000); last = now; }
+        hoverFrame = requestAnimationFrame(tick);
+      }; hoverFrame = requestAnimationFrame(tick);
     };
     button.onpointerenter = animate; button.onfocus = animate;
     button.onpointerleave = button.onblur = () => { cancelAnimationFrame(hoverFrame); void paint(1.3); };
@@ -329,9 +396,10 @@ function updateTemplateMedia(chosen) {
   if (chosen && [...select.options].some(option => option.value === chosen)) select.value = chosen;
 }
 function templateContent() {
-  return { text: $('#vTemplateText')?.value ?? currentTemplate?.text ?? '', subtitle: $('#vTemplateSubtitle')?.value ?? currentTemplate?.subtitle ?? '', mediaId: $('#vTemplateMedia')?.value || null, ...readGraphicControls($('#vTemplateFields'), currentTemplate) };
+  return { text: $('#vTemplateText')?.value ?? currentTemplate?.text ?? '', subtitle: $('#vTemplateSubtitle')?.value ?? currentTemplate?.subtitle ?? '', mediaId: $('#vTemplateMedia')?.value || null, ...readGraphicControls($('#vTemplateFields'), currentTemplate,{...currentTemplate,accent:project.accent}) };
 }
 function openTemplate(preset) {
+  cancelAnimationFrame(hoverFrame);
   if (!canEdit()) return;
   pause(); currentTemplate = preset;
   $('#vDialogTitle').textContent = preset.name; $('#vDialogCategory').textContent = CATEGORIES.find(([id]) => id === preset.category)?.[1];
@@ -344,7 +412,7 @@ function openTemplate(preset) {
   }
   if (preset.kind === 'theme') fields += '<p>This adds matching title, location, and closing templates, and applies the style to your clips. Everything stays editable. Undo restores your previous film.</p>';
   if (preset.kind === 'audio') fields += '<p>Select an audio layer in the timeline before applying this treatment. Upload your own music, narration, or sound effect in Your media.</p>';
-  fields += graphicControls(preset);
+  fields += graphicControls(preset,{...preset,accent:project.accent});
   $('#vTemplateFields').innerHTML = fields;
   bindGraphicFiles($('#vTemplateFields'));
   $('#vTemplateUpload')?.addEventListener('click', () => chooseFiles('template'));
@@ -401,11 +469,15 @@ async function play() {
     audioSources = scheduleAudio(audioContext, items, time, audioContext.currentTime + .04);
     playTime = time; playOrigin = performance.now() + 40; playing = true; startingPlayback = false;
     $('#vPlay').innerHTML = interfaceIcon('pause'); $('#vPlay').setAttribute('aria-label', 'Pause');
+    cancelAnimationFrame(hoverFrame); canvasEditing?.refresh();
+    let lastFrame = -1;
     const tick = now => {
       if (!playing) return;
       const next = playTime + Math.max(0, now - playOrigin) / 1000;
       if (next >= durationOf(project)) { const repeat = loopPlayback; pause(); setTime(repeat ? 0 : durationOf(project) - 1 / project.fps); if (repeat) void play(); return; }
-      setTime(next); frameRequest = requestAnimationFrame(tick);
+      const frame = Math.floor(next * project.fps);
+      if (frame !== lastFrame) { lastFrame = frame; setTime(next); }
+      frameRequest = requestAnimationFrame(tick);
     };
     frameRequest = requestAnimationFrame(tick);
   } catch (error) { pause(); notify(error.message); }
@@ -536,11 +608,12 @@ $('#vSize').onchange = event => { if (!canEdit()) return; checkpoint(); [project
 $('#vFps').onchange = event => { if (!canEdit()) return; checkpoint(); project.fps = +event.target.value; commit(); };
 $('#vFilmLook').onchange = event => { if (!canEdit()) return; checkpoint(); project.look = event.target.value; commit(); };
 $('#vAccent').onchange = event => { if (!canEdit()) return; checkpoint(); project.accent = event.target.value; commit(); };
+$('#vBackground').onchange=event=>{if(!canEdit())return;checkpoint();project.background=event.target.value;commit();};
 $('#vNew').onclick = () => { if (!canEdit()) return; checkpoint(); project = newVideoProject(); selection = null; time = 0; timelineAutoFit = true; commit('New film created. Undo can restore the previous film.'); };
 for (const [selector, direction] of [['#vUndo','undo'],['#vRedo','redo']]) $(selector).onclick = () => {
   if (!canEdit()) return;
   const from = direction === 'undo' ? undo : redo, to = direction === 'undo' ? redo : undo;
-  if (!from.length) return; pause(); to.push(clone(project)); project = from.pop(); selection = null; commit();
+  if (!from.length) return; pause(); to.push(clone(project)); project = from.pop(); if(!selected())selection=null; commit();
 };
 $('#vDelete').onclick = () => { if (!selected() || !canEdit()) return; checkpoint(); project.clips = project.clips.filter(item => item.id !== selection); project.layers = project.layers.filter(item => item.id !== selection); selection = null; commit('Item removed. Your source file is unchanged.'); };
 $('#vDuplicate').onclick = () => {
@@ -645,6 +718,11 @@ window.addEventListener('pagehide', event => { pause(); cancelAnimationFrame(hov
 window.addEventListener('pageshow', event => { if (event.persisted) { render(); renderTemplates(); } });
 Promise.all([sample.decode(), samplePhoto.decode()]).then(renderTemplates).catch(() => {});
 installCanvasZoom(canvas, $('.v-editor'));
+canvasEditing=installVideoCanvasEditing({canvas,project:()=>project,selected,time:()=>time,playing:()=>playing||startingPlayback,canEdit,pause,select:selectItem,
+  draw:()=>void requestDraw(),redrawInspector:renderInspector,commit,
+  beginHistory:()=>{const token={undo:[...undo],redo:[...redo]};checkpoint();return token;},
+  cancelHistory:token=>{undo=token.undo;redo=token.redo;updateControls();},
+});
 mergePreviewToolbar($('.v-editor'));
 installPortraitPreview(canvas);
 async function boot() {

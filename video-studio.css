@@ -169,6 +169,24 @@ body.video-studio .v-header>button{min-height:34px}
 @media(max-width:1000px){.video-studio .ff-editor-layout.ff-portrait-layout{display:contents}.video-studio .ff-portrait-layout>.v-workspace{display:grid;grid-template-columns:var(--ff-left) minmax(0,1fr)}.video-studio .ff-portrait-layout>.v-workspace>.v-library{grid-row:1/3}.video-studio .ff-portrait-layout>.v-workspace>.v-editor{grid-column:2;grid-row:1}.video-studio .ff-portrait-layout>.v-workspace>.v-inspector{grid-column:2;grid-row:2}}
 @media(max-width:650px){.video-studio .ff-portrait-layout>.v-workspace{display:flex}.v-transport .v-time-input{font-size:9px}.v-transport .v-time-input input{width:58px}.v-transport.transport.ff-preview-toolbar{gap:8px}}
 .v-timeline-empty{padding:10px 14px;font-size:10px}
+.v-canvas-selection{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:3}
+.v-canvas-outline{fill:none;stroke:#b6f36e;stroke-width:1.5;pointer-events:none}
+.v-canvas-handle{fill:#17251e;stroke:#b6f36e;stroke-width:2;pointer-events:all;touch-action:none;cursor:crosshair}
+.v-canvas-handle:focus-visible{fill:#b6f36e;outline:none}
+.v-canvas-tools,.v-canvas-properties{position:absolute;z-index:5;border:1px solid var(--ff-border);border-radius:6px;background:var(--ff-panel);color:var(--ff-text);box-shadow:0 4px 16px #0006;box-sizing:border-box}
+.v-canvas-tools{display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:7px;max-width:calc(100% - 16px)}
+.v-canvas-tools[hidden],.v-canvas-properties[hidden]{display:none}
+.v-canvas-tool-name{align-self:center;max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+.v-canvas-tools label,.v-canvas-properties label{display:flex;flex-direction:column;gap:3px;margin:0;min-width:0;font-size:10px}
+.v-canvas-tools input[type=range]{width:80px;min-width:0;margin:0}
+.v-canvas-tools input[type=color]{width:36px;height:25px;margin:0;padding:2px}
+.v-canvas-tools button{min-height:26px;padding:4px 9px;font-size:10px}
+.v-canvas-properties{width:310px;display:grid;gap:10px;padding:12px;overflow:auto;overscroll-behavior:contain}
+.v-canvas-properties>p{margin:0;color:var(--ff-muted);font-size:10px;line-height:1.5}
+.v-canvas-properties :is(input,select,textarea){width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+.v-canvas-properties input[type=checkbox]{width:auto;align-self:start}
+.v-canvas-properties textarea{min-height:66px;resize:vertical}
+.v-canvas-properties button{font-size:11px;white-space:normal}
 .v-footer{min-height:30px;flex:0 0 30px;align-items:center;padding:0 17px;font-size:9px}
 .v-dialog-heading h2{font-size:20px;letter-spacing:-.3px}
 .v-dialog-heading .v-eyebrow{color:var(--ff-muted);letter-spacing:1.2px}

@@ -33,7 +33,7 @@ const waitMedia = (element, event, ready) => new Promise((resolve, reject) => {
   element.addEventListener(event, done, { once: true }); element.addEventListener('error', errorHandler, { once: true });
 });
 export class VideoMedia {
-  constructor() { this.entries = new Map(); this.context = null; }
+  constructor() { this.entries = new Map(); this.context = null; this.playbackVersion = 0; }
   audioContext() { return this.context ||= new AudioContext(); }
   async import(file, id = uid()) {
     const project = isProjectJSON(file) ? await readStudioProjectFile(file) : null;
@@ -115,23 +115,43 @@ export class VideoMedia {
     } catch (error) { URL.revokeObjectURL(entry.url); entry.element?.removeAttribute('src'); throw error; }
   }
   get(id) { return this.entries.get(id); }
-  async visual(id, seconds = 0) {
+  pauseVisuals() {
+    this.playbackVersion++;
+    this.retainVisualPlayback(new Set());
+  }
+  retainVisualPlayback(ids) {
+    for (const [id, entry] of this.entries) if (entry.meta.type === 'video' && !ids.has(id) && !entry.element.paused) entry.element.pause();
+  }
+  async visual(id, seconds = 0, { playback = false, speed = 1 } = {}) {
     const entry = this.get(id);
     if (!entry) throw Error('Some source files are missing. Upload the original files to reconnect them.');
     if (entry.meta.type === 'map') {
-      const frame = Math.min(entry.mapProject.frames - 1, Math.floor(seconds * entry.mapProject.fps));
-      await entry.prepareMapFrame(frame);
-      entry.drawMap(entry.mapCanvas.getContext('2d'), entry.mapCanvas.width, entry.mapCanvas.height, entry.mapProject, frame, entry.geo);
+      const frame = Math.max(0, Math.min(entry.mapProject.frames - 1, Math.floor(seconds * entry.mapProject.fps)));
+      if (entry.mapFrame !== frame) {
+        await entry.prepareMapFrame(frame);
+        entry.drawMap(entry.mapCanvas.getContext('2d'), entry.mapCanvas.width, entry.mapCanvas.height, entry.mapProject, frame, entry.geo);
+        entry.mapFrame = frame;
+      }
       return entry.mapCanvas;
     }
     if (entry.meta.type === 'image') return entry.element;
     if (entry.meta.type !== 'video') return null;
+    const version = this.playbackVersion;
     const video = entry.element, time = Math.max(0, Math.min(seconds, Math.max(0, video.duration - .035)));
-    if (Math.abs(video.currentTime - time) > .001) {
+    if (!playback && !video.paused) video.pause();
+    // Let the browser decode consecutive preview frames normally. Exact seeking
+    // remains the default for scrubbing, snapshots, exports and shared sources.
+    if (Math.abs(video.currentTime - time) > (playback && !video.paused ? .18 : .001)) {
       video.currentTime = time;
       await waitMedia(video, 'seeked', () => !video.seeking && Math.abs(video.currentTime - time) < .04);
     }
     await waitMedia(video, 'loadeddata', () => video.readyState >= 2);
+    if (playback && version === this.playbackVersion) {
+      if (video.playbackRate !== speed) video.playbackRate = speed;
+      if (video.paused && !entry.playPromise) {
+        entry.playPromise = video.play().catch(() => {}).finally(() => { entry.playPromise = null; });
+      }
+    }
     return video;
   }
   async audio(id) {

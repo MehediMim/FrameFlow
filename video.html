@@ -5,7 +5,7 @@
   <title>Video Studio — FrameFlow</title>
   <meta name="description" content="Turn your map footage into a finished film. Pick animated titles, photo pop-ups, transitions and effects from ready-made templates.">
   <meta name="theme-color" content="#131816"><link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="studio-ui.css"><link rel="stylesheet" href="video-studio.css"><link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="studio-ui.css"><link rel="stylesheet" href="video-studio.css?v=canvas-editing-1"><link rel="stylesheet" href="interface.css">
 </head>
 <body class="video-studio ff-unified">
   <header class="v-header">
@@ -60,13 +60,13 @@
       <div class="ff-settings-nav" role="tablist" aria-label="Settings categories" aria-orientation="vertical"><button id="vSettingsTab0" role="tab" aria-selected="true" aria-controls="vSettingsPage0">Canvas & playback</button><button id="vSettingsTab1" role="tab" aria-selected="false" aria-controls="vSettingsPage1" tabindex="-1">Appearance</button></div>
       <div class="ff-settings-pages">
         <section id="vSettingsPage0" class="ff-settings-section" role="tabpanel" aria-labelledby="vSettingsTab0" tabindex="0"><h3>Canvas & playback</h3><div class="ff-settings-fields"><label>Canvas size<select id="vSize"><option value="1280,720">Landscape · 1280 × 720</option><option value="1920,1080">Full HD · 1920 × 1080</option><option value="1080,1920">Portrait · 1080 × 1920</option><option value="1080,1080">Square · 1080 × 1080</option></select></label><label>Frame rate<select id="vFps"><option value="24">24 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></label></div></section>
-        <section id="vSettingsPage1" class="ff-settings-section" role="tabpanel" aria-labelledby="vSettingsTab1" tabindex="0" hidden><h3>Appearance</h3><div class="ff-settings-fields"><label>Film color treatment<select id="vFilmLook"></select></label><label>Accent color<input id="vAccent" type="color" value="#b6f36e"></label></div></section>
+        <section id="vSettingsPage1" class="ff-settings-section" role="tabpanel" aria-labelledby="vSettingsTab1" tabindex="0" hidden><h3>Appearance</h3><div class="ff-settings-fields"><label>Film color treatment<select id="vFilmLook"></select></label><label>Default highlight color<input id="vAccent" type="color" value="#b6f36e" title="Starting color for highlights and decorations in new templates."></label><label>Canvas background<input id="vBackground" type="color" value="#101816"></label></div></section>
       </div>
     </div>
     <div class="ff-settings-footer"><span>Changes apply immediately</span><button id="vSettingsDone" class="v-primary primary">Done</button></div>
   </dialog>
   <dialog id="vTemplateDialog" class="ff-dialog" aria-labelledby="vDialogTitle"><div class="v-dialog-heading"><div><p id="vDialogCategory" class="v-eyebrow"></p><h2 id="vDialogTitle"></h2></div><button id="vDialogClose" aria-label="Close template">✕</button></div><canvas id="vTemplatePreview" width="640" height="360" aria-label="Animated template preview"></canvas><p id="vDialogDescription"></p><form id="vTemplateForm"><div id="vTemplateFields" class="v-fields"></div><div class="v-dialog-actions"><span id="vInsertTime"></span><button id="vAddTemplate" class="v-primary" type="submit">Add template</button></div></form></dialog>
   <dialog id="vExportDialog" class="ff-dialog" aria-labelledby="vExportTitle"><h2 id="vExportTitle">Export your film</h2><p>Render the complete composition, including transitions, overlays, effects, and audio.</p><label>Output resolution<select id="vExportSize"><option value="1">Full project resolution</option><option value="0.5">Half resolution · smaller file</option></select></label><p id="vExportStatus" role="status"></p><progress id="vExportProgress" value="0" max="1"></progress><div class="v-dialog-actions"><button id="vExportClose">Close</button><button id="vExportStart" class="v-primary">Export WebM</button></div></dialog>
-  <script type="module" src="video-studio.mjs"></script>
+  <script type="module" src="video-studio.mjs?v=preview-performance-1"></script>
 </body>
 </html>

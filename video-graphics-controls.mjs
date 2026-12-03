@@ -1,9 +1,22 @@
 import { normalizeGraphic, normalizeTypography, TYPE_FONTS } from './video-graphics-data.mjs';
 import { graphicDataFor } from './video-graphics.mjs';
+import { legacyTextStyle } from './video-appearance.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function graphicControls(preset, item = preset) {
-  if (!preset?.graphicType) return '';
+  if (!preset?.graphicType) {
+    if(preset?.kind!=='overlay')return '';
+    const style=legacyTextStyle(preset,item),input=(key,label,type='number',extra='')=>`<label>${label}<input data-type="${key}" type="${type}" value="${esc(style[key])}" ${extra}></label>`;
+    return '<details data-graphic-style><summary>Text & colors</summary><div class="v-graphic-style">'
+      +`<label>Font<select data-type="fontFamily">${TYPE_FONTS.map(font=>`<option ${font===style.fontFamily?'selected':''}>${font}</option>`).join('')}</select></label>`
+      +input('fontSize','Text size','number','min="14" max="160" step="1"')
+      +`<label>Weight<select data-type="fontWeight">${[400,600,700,900].map(weight=>`<option ${weight===style.fontWeight?'selected':''}>${weight}</option>`).join('')}</select></label>`
+      +`<label>Alignment<select data-type="align">${['left','center','right'].map(align=>`<option ${align===style.align?'selected':''}>${align}</option>`).join('')}</select></label>`
+      +input('textColor','Text color','color')+input('subtitleColor','Description color','color')+input('backgroundColor','Background color','color')
+      +input('backgroundOpacity','Background opacity','range','min="0" max="1" step="0.01"')
+      +input('lineHeight','Line spacing','number','min="1" max="2" step="0.01"')
+      +'</div></details><p data-graphic-error class="v-danger" role="alert" hidden></p>';
+  }
   const g = normalizeGraphic(item.graphic || preset.graphic), t = normalizeTypography(item.typography || preset.typography);
   const input = (group,key,label,type='number',extra='') => `<label>${label}<input data-${group}="${key}" type="${type}" value="${esc((group==='graphic'?g:t)[key])}" ${type==='number'&&!extra.includes('step=')?'step="any"':''} ${extra}></label>`;
   const check = (group,key,label) => `<label class="v-graphic-check"><input data-${group}="${key}" type="checkbox" ${(group==='graphic'?g:t)[key]?'checked':''}> ${label}</label>`;
@@ -26,7 +39,12 @@ export function graphicControls(preset, item = preset) {
   return content+'</div></details><p data-graphic-error class="v-danger" role="alert" hidden></p></div>';
 }
 export function readGraphicControls(root,preset,base=preset) {
-  if (!preset?.graphicType) return {};
+  if (!preset?.graphicType) {
+    if(preset?.kind!=='overlay')return {};
+    const typography=legacyTextStyle(preset,base);
+    root.querySelectorAll('[data-type]').forEach(input=>{typography[input.dataset.type]=['number','range'].includes(input.type)?Number(input.value):input.value;});
+    return {typography:normalizeTypography(typography)};
+  }
   const graphic={...(base.graphic||preset.graphic)},typography={...(base.typography||preset.typography)};
   root.querySelectorAll('[data-graphic],[data-type]').forEach(input=>{
     const target=input.hasAttribute('data-graphic')?graphic:typography,key=input.dataset.graphic||input.dataset.type;

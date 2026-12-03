@@ -1,4 +1,5 @@
 import { normalizeGraphic, normalizeTypography } from './video-graphics-data.mjs';
+import { clipAppearanceOf, visualTransformOf, validColor } from './video-appearance.mjs';
 export const VIDEO_PROJECT_VERSION = 1;
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, Number(n) || 0));
 const number = (value, fallback, min = 0, max = 1e7) => Number.isFinite(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
@@ -31,7 +32,7 @@ export function clipAt(project, time) {
 }
 export function makeClip(media) {
   return { id: uid(), mediaId: media.id, name: media.name, sourceIn: 0, duration: media.type === 'image' ? 8 : media.duration,
-    speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, transition: 'dissolve', transitionDuration: .65, fit: 'contain', look: null };
+    speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, transition: 'dissolve', transitionDuration: .65, fit: 'contain', look: null, ...clipAppearanceOf() };
 }
 export function validateVideoProject(raw) {
   if (!raw || raw.kind !== 'frameflow-video' || raw.version !== VIDEO_PROJECT_VERSION) throw Error('Choose a FrameFlow Video Studio project (.framevideo.json).');
@@ -57,14 +58,17 @@ export function validateVideoProject(raw) {
     const base = item(c), media = project.media.find(m => m.id === base.mediaId);
     if (!media || media.type === 'audio') throw Error('The background track needs an image, video, or map project.');
     const speed = number(c.speed, 1, .25, 4), sourceIn = number(c.sourceIn, 0, 0, Math.max(0, media.duration - .04));
-    return { ...base, sourceIn, speed, duration: media.type === 'image' ? base.duration : Math.min(base.duration, Math.max(.04, (media.duration - sourceIn) / speed)),
+    return { ...base, ...clipAppearanceOf(c), sourceIn, speed, duration: media.type === 'image' ? base.duration : Math.min(base.duration, Math.max(.04, (media.duration - sourceIn) / speed)),
       fit: c.fit === 'cover' ? 'cover' : 'contain', look: LOOKS[c.look] ? c.look : null,
       transition: TRANSITIONS.includes(c.transition) ? c.transition : 'cut', transitionDuration: number(c.transitionDuration, .65, .05, 3) };
   });
   project.layers = raw.layers.map(l => ({ ...item(l), templateId: text(l.templateId, '', 100), start: number(l.start, 0), text: text(l.text, 'Your title', 500), subtitle: text(l.subtitle),
-    x: number(l.x, .06, 0, 1), y: number(l.y, .72, 0, 1), width: number(l.width, .55, .05, 1), height: number(l.height, .2, .05, 1),
+    ...visualTransformOf({...l,x:l.x??.06,y:l.y??.72,width:l.width??.55,height:l.height??.2},l.templateId?.startsWith('effect-')),transformVersion:1,
     opacity: number(l.opacity, 1, 0, 1), accent: /^#[0-9a-f]{6}$/i.test(l.accent) ? l.accent : project.accent,
     role: ['music', 'narration', 'effect'].includes(l.role) ? l.role : 'music', sourceIn: number(l.sourceIn, 0), duck: !!l.duck,
+    ...(validColor(l.effectColor)?{effectColor:l.effectColor}:{}),
+    ...(['none','fade','slide','zoom','bounce','wipe','credits'].includes(l.animation)?{animation:l.animation}:{}),
+    ...(['contain','cover'].includes(l.mediaFit)?{mediaFit:l.mediaFit}:{}),
     ...(l.graphic!==undefined?{graphic:normalizeGraphic(l.graphic)}:{}),...(l.typography!==undefined?{typography:normalizeTypography(l.typography)}:{}),
   }));
   return project;

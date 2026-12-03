@@ -4,7 +4,7 @@ const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value) ? value : fallb
 export function normalizeTypography(value = {}) {
   if(!value||typeof value!=='object')value={};
   return { fontFamily:TYPE_FONTS.includes(value.fontFamily)?value.fontFamily:'Arial',fontSize:finite(value.fontSize,54,14,160),fontWeight:[400,600,700,900].includes(+value.fontWeight)?+value.fontWeight:700,
-    align:['left','center','right'].includes(value.align)?value.align:'center',textColor:color(value.textColor,'#ffffff'),backgroundColor:color(value.backgroundColor,'#13221b'),backgroundOpacity:finite(value.backgroundOpacity,.94,0,1),
+    align:['left','center','right'].includes(value.align)?value.align:'center',textColor:color(value.textColor,'#ffffff'),subtitleColor:color(value.subtitleColor,'#a5b8a9'),backgroundColor:color(value.backgroundColor,'#13221b'),backgroundOpacity:finite(value.backgroundOpacity,.94,0,1),
     lineHeight:finite(value.lineHeight,1.25,1,2),outlineWidth:finite(value.outlineWidth,2,0,8),uppercase:!!value.uppercase };
 }
 export function normalizeGraphic(value = {}) {

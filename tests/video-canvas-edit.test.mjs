@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { videoCanvasBox, pointInVideoBox, resizeVideoBox } from '../video-canvas-edit.mjs';
+import { decorationColorLabel } from '../video-appearance.mjs';
+assert.equal(decorationColorLabel({design:'portrait'}),null);
+assert.equal(decorationColorLabel({design:'title'}),'Decoration color');
+assert.equal(decorationColorLabel({graphicType:'chart'}),'Chart color');
+assert.equal(decorationColorLabel({graphicType:'typography',graphicDesign:'karaoke'}),'Highlight color');
+assert.equal(decorationColorLabel({graphicType:'typography',graphicDesign:'editorial'}),null);
+const W=1280,H=720;
+const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} ≈ ${expected}`);
+const original={x:.2,y:.3,width:.4,height:.25,rotation:37,opacity:1};
+const box=videoCanvasBox(original,null,W,H,1);
+assert.ok(pointInVideoBox(box,{x:box.cx,y:box.cy}));
+assert.ok(!pointInVideoBox(box,{x:0,y:0}));
+const rotate=(x,y)=>({x:x*Math.cos(box.angle)-y*Math.sin(box.angle),y:x*Math.sin(box.angle)+y*Math.cos(box.angle)});
+for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+  const fixedOffset=rotate(-sx*box.width/2,-sy*box.height/2),fixed={x:box.cx+fixedOffset.x,y:box.cy+fixedOffset.y};
+  const endOffset=rotate(sx*box.width*1.4,sy*box.height*1.2);
+  const changed=resizeVideoBox(box,{x:fixed.x+endOffset.x,y:fixed.y+endOffset.y},sx,sy,W,H);
+  near(changed.width,original.width*1.4);near(changed.height,original.height*1.2);
+  const after=videoCanvasBox({...original,...changed},null,W,H,1),offset=rotate(-sx*after.width/2,-sy*after.height/2);
+  near(after.cx+offset.x,fixed.x);near(after.cy+offset.y,fixed.y);
+  const proportional=resizeVideoBox(box,{x:fixed.x+endOffset.x,y:fixed.y+endOffset.y},sx,sy,W,H,true);
+  near(proportional.width/proportional.height,original.width/original.height);
+}
+const preset={kind:'overlay',animation:'zoom'};
+const animated=videoCanvasBox({...original,start:0,duration:4},preset,W,H,.1);
+assert.ok(animated.scale<1);assert.ok(animated.alpha<1);
+const still=videoCanvasBox({...original,start:0,duration:4,animation:'none'},preset,W,H,0);
+near(still.scale,1);near(still.alpha,1);
+const legacy=videoCanvasBox(original,{kind:'effect'},W,H,1);
+near(legacy.width,W);near(legacy.height,H);
+console.log('Video canvas geometry: rotated hit testing, all resize anchors, aspect locking, animations and legacy effects passed.');

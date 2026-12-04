@@ -3,7 +3,7 @@ import { setIconButton } from './interface-icons.mjs';
 // Preview zoom only: never change the canvas resolution, camera or exported pixels.
 export function installCanvasZoom(canvas,root) {
   if(!canvas||!root||root.querySelector('[data-preview-zoom]'))return;
-  const area=canvas.closest('.stage-area,.sc-stage,.v-stage'),bar=root.querySelector('.stagebar,.v-preview-bar');
+  const area=canvas.closest('.stage-area,.sc-stage'),bar=root.querySelector('.stagebar');
   if(!area||!bar)return;
   let wrap=canvas.parentElement;
   if(wrap===area){wrap=document.createElement('div');canvas.before(wrap);wrap.append(canvas);}
@@ -13,7 +13,7 @@ export function installCanvasZoom(canvas,root) {
   for (const [key,icon,label] of [['out','pullBack','Zoom out'],['in','pushIn','Zoom in'],['actual','actualSize','Actual size (100%)'],['fit','fitCanvas','Fit canvas in preview']]) setIconButton(controls.querySelector(`[data-zoom="${key}"]`),icon,label);
   const actions=bar.querySelector(':scope > div:last-of-type');
   (actions||bar).append(controls);
-  const fullscreen=bar.querySelector('#mapFullscreen,#pFullscreen,#vFullscreen,[data-action="fullscreen"]');
+  const fullscreen=bar.querySelector('#mapFullscreen,#pFullscreen,[data-action="fullscreen"]');
   if(fullscreen)controls.append(fullscreen);
   let scale=1,mode='fit';
   function update(){

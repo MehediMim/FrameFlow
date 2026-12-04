@@ -60,8 +60,10 @@ try {
   await cdp('Page.navigate',{url:`http://127.0.0.1:${port}/index.html`});
   await waitFor(`document.body.classList.contains('landing')&&document.querySelector('#mhWarPlay')&&document.querySelector('[data-war-stage=hero] canvas').dataset.ready==='true'`);
   const evaluateInfo=await evaluate(`(()=>{const root=document.getElementById('landing'),ids=[...root.querySelectorAll('[id]')].map(e=>e.id);return {text:root.innerText,links:[...root.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')),duplicates:ids.filter(id=>document.querySelectorAll('[id="'+id+'"]').length!==1),assets:[...root.querySelectorAll('img')].map(i=>({src:i.src,loaded:i.complete&&i.naturalWidth>0})),title:document.title};})()`);
-  assert.ok(!/Motion Studio|Paper Studio|Scene Studio|four studios/i.test(evaluateInfo.text),'landing content is entirely map focused');
-  assert.ok(!evaluateInfo.links.some(h=>['#motion','#paper','#scene'].includes(h)),'landing has no other studio CTAs');
+  assert.ok(!/Motion Studio|Paper Studio|Scene Studio|Video Studio|four studios/i.test(evaluateInfo.text),'landing content is entirely map focused');
+  assert.ok(!evaluateInfo.links.some(h=>['#motion','#paper','#scene','#video','video.html'].includes(h)),'landing has no other studio CTAs');
+  assert.equal(await evaluate(`document.querySelector('a[href="video.html"],.ff-video-studio-link,#videoStudio')`),null,'Video Studio is absent from editor navigation');
+  assert.equal(await evaluate(`fetch('./video.html').then(response=>response.status)`),404,'the removed studio page is unavailable');
   assert.deepEqual(evaluateInfo.duplicates,[],'landing IDs do not collide with editor controls');
   assert.ok(evaluateInfo.title.includes('Map Animation Studio'));
   assert.ok(await evaluate(`document.querySelector('[data-war-stage=hero] canvas').width>300`),'campaign map canvas renders');
@@ -154,7 +156,7 @@ try {
   assert.equal(await evaluate(`document.querySelectorAll('[data-mode]').length`),1,'only Map Studio is available');
   assert.equal(await evaluate(`!!document.querySelector('#canvas,#paperStudio,#sceneStudio')`),false,'removed studios are absent');
   assert.equal(await evaluate(`typeof document.getElementById('mExport').onclick`),'function','map export remains bound');
-  for(const legacy of ['motion','paper','scene']) {
+  for(const legacy of ['motion','paper','scene','video']) {
     await evaluate(`location.hash='#${legacy}'`);
     await waitFor(`location.hash==='#map'&&!document.body.classList.contains('landing')&&document.body.classList.contains('mode-map')`);
     assert.equal(await evaluate(`document.title`),'FrameFlow — Map Studio','legacy links open Map Studio');
@@ -165,6 +167,7 @@ try {
   assert.equal(await evaluate(`document.getElementById('mhWarPlay').getAttribute('aria-pressed')`),'false','preview pauses in editor');
   await evaluate(`document.getElementById('homeLink').click()`);await waitFor(`document.body.classList.contains('landing')`);
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await waitFor(`document.querySelector('#mhWarPlay').getAttribute('aria-pressed')==='false'`);
   const motion=await evaluate(`getComputedStyle(document.querySelector('.mh-flow')).animationName`);assert.equal(motion,'none','reduced motion stops decorative animation');
   assert.equal(await evaluate(`document.querySelector('#mhWarPlay').getAttribute('aria-pressed')`),'false','reduced motion pauses campaign autoplay');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.mh-acts-sticky')).position`),'relative','reduced motion removes sticky scroll choreography');

@@ -16,6 +16,7 @@ const wrap=lon=>((lon+180)%360+360)%360-180;
 const spatial=a=>!(a?.type==='effect'&&a.fx==='sunlight')&&['object','group','pin','label','effect','shape'].includes(a?.type);
 const rotatable=a=>['object','group'].includes(a?.type);
 const scalable=a=>['object','group','pin','effect','label'].includes(a?.type);
+const screenText=a=>(a?.type==='label'||a?.type==='pin'&&a.showIcon===false&&!a.badge&&(!a.mode||a.mode==='stay'))&&a.labelPlacement==='screen';
 const key=t=>`${t.kind}:${t.country||''}:${t.name}`;
 export function installDirectMapEditing(api){
   const {canvas}=api,selected=new Set(),lands=new Map();let drag=null,toolbarSelectionKey='';
@@ -171,7 +172,7 @@ export function installDirectMapEditing(api){
   const ground=(v,p)=>screenToLonLat(v,p.x,p.y);
   const loc=a=>a.type==='group'?groupPoseAt(a,api.frame()):resolveLoc(api.geo(),(a.type==='shape'||a.mode==='path')&&a.path?.length?{kind:'point',name:'Start',...pathAt(a,api.frame())[0]}:a.place);
   function anchor(a,v){
-    if((a.type==='label'||a.type==='pin'&&a.showIcon===false)&&a.labelPlacement==='screen')return{x:v.W*(a.x??50)/100,y:v.H*(a.y??15)/100,z:v.near+1};
+    if(screenText(a))return{x:v.W*(a.x??50)/100,y:v.H*(a.y??15)/100,z:v.near+1};
     const p=loc(a);if(!p)return null;
     const X=a.type==='group'?lonToX(p.lon):p.X,Y=a.type==='group'?latToY(p.lat):p.Y;
     return project(v,X+Math.round(v.cx-X),Y);
@@ -193,13 +194,32 @@ export function installDirectMapEditing(api){
     return{...p,hx:p.x+dx*72*v.unit,hy:p.y+dy*72*v.unit};
   }
   function sizeHandle(a,v){
-    const p=anchor(a,v);if(!p||p.z<=v.near)return null;
+    const p=(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)?textCenter(a,v)||anchor(a,v):anchor(a,v);if(!p||p.z<=v.near)return null;
     const size=(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)?(a.labelStyle?.size||api.project().labelStyle.size||16)/24:a.type==='group'?groupPoseAt(a,api.frame()).scale:a.type==='object'?objectSizeAt(a,api.frame(),v.cam.zoom):a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1;
     const radius=Math.max(48,52*size)*v.unit,offset=radius/Math.SQRT2;
     return{...p,sx:p.x-offset,sy:p.y+offset,radius};
   }
+  const movableText=a=>a?.type==='label'||a?.type==='pin'&&!a.badge;
+  function textCenter(a,v){
+    const l=v.labels?.find(l=>l.item?.id===a.id&&l.alpha>0&&l.layout);if(!l)return null;
+    const {matrix:m,x,y}=l.layout;return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5],z:v.near+1};
+  }
+  function labelHit(v,p){
+    for(const label of [...(v.labels||[])].reverse()){
+      const a=item(label.item?.id),layout=label.layout;
+      if(!a||!spatial(a)||a.visible===false||api.frame()<a.start||api.frame()>=a.start+a.dur||label.alpha<=0||!layout)continue;
+      const {matrix:m,x,y,width,height,bounds,angle}=layout,det=m[0]*m[3]-m[1]*m[2];if(Math.abs(det)<1e-8)continue;
+      const dx=p.x-m[4],dy=p.y-m[5],lx=(m[3]*dx-m[2]*dy)/det-x,ly=(-m[1]*dx+m[0]*dy)/det-y;
+      const r=angle*Math.PI/180,X=lx*Math.cos(r)+ly*Math.sin(r),Y=-lx*Math.sin(r)+ly*Math.cos(r),pad=6*v.unit;
+      if(X>=(bounds?.x0??-width/2)-pad&&X<=(bounds?.x1??width/2)+pad&&Y>=(bounds?.y0??-height/2)-pad&&Y<=(bounds?.y1??height/2)+pad)return{a,label};
+    }
+    return null;
+  }
+  function anchorHit(a,v,p){const q=movableText(a)&&anchor(a,v);return q&&q.z>v.near&&Math.hypot(p.x-q.x,p.y-q.y)<10*v.unit;}
   function hit(v,p){
     const visible=a=>a&&a.visible!==false&&api.frame()>=a.start&&api.frame()<a.start+a.dur;
+    const current=api.current();if(visible(current)&&anchorHit(current,v,p))return current;
+    const text=labelHit(v,p);if(text)return api.project().actions.find(g=>g.type==='group'&&g.memberIds.includes(text.a.id))||text.a;
     for(const a of mapStackOrder(api.project().actions).reverse()){
       if(!visible(a)||!spatial(a)||a.type==='group')continue;
       if(a.type==='object'){
@@ -235,11 +255,6 @@ export function installDirectMapEditing(api){
       if(q.z>v.near&&Math.abs(p.x-q.x)<radius*pinWidth&&p.y>q.y-radius*(a.type==='pin'?(a.badge?5:a.pinStyle==='flag'?2.8:2.2):1.4)&&p.y<q.y+radius*(a.badge?2:1))return a;
     }
 
-    for(const label of [...(v.labels||[])].reverse()){
-      const a=item(label.item?.id);if(!visible(a)||!spatial(a)||label.alpha<=0)continue;
-      const style={...api.project().labelStyle,...a.labelStyle},height=(style.size||16)*v.unit*(label.scale||1),width=Math.max(20*v.unit,String(label.text).length*height*.55);
-      if(Math.abs(p.x-label.x)<width/2+6*v.unit&&Math.abs(p.y-label.y)<height)return api.project().actions.find(g=>g.type==='group'&&g.memberIds.includes(a.id))||a;
-    }
     return null;
   }
   function canGroup(){
@@ -422,9 +437,9 @@ export function installDirectMapEditing(api){
     toolbarSelectionKey=selectionKey;
   }
   function begin(e,a,kind,p){
-    api.pause();const v=api.view(),point=ground(v,p);if(!point)return;
-    const ids=(selected.has(a.id)?[...selected]:[a.id]).filter(id=>kind==='rotate'?rotatable(item(id)):kind==='size'?scalable(item(id)):true);
-    drag={pointer:e.pointerId,kind,point,screen:p,view:v,ids,snapshots:new Map(ids.map(id=>[id,structuredClone(item(id))])),activeId:a.id,sizeOrigin:anchor(a,v),sizeRadius:kind==='size'?sizeHandle(a,v)?.radius:0,changed:false};
+    api.pause();const v=api.view(),point=ground(v,p);if(!point&&kind!=='text'&&kind!=='size')return;
+    const ids=(kind==='text'?[a.id]:selected.has(a.id)?[...selected]:[a.id]).filter(id=>kind==='rotate'?rotatable(item(id)):kind==='size'?scalable(item(id)):true);
+    drag={pointer:e.pointerId,kind,point,screen:p,view:v,ids,snapshots:new Map(ids.map(id=>[id,structuredClone(item(id))])),activeId:a.id,textMatrix:v.labels?.find(l=>l.item?.id===a.id&&l.layout)?.layout.matrix,sizeOrigin:kind==='size'?sizeHandle(a,v):anchor(a,v),sizeRadius:kind==='size'?sizeHandle(a,v)?.radius:0,changed:false};
     canvas.style.cursor=kind==='rotate'?'crosshair':kind==='size'?'nesw-resize':'grabbing';canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointerdown',e=>{
@@ -451,10 +466,11 @@ export function installDirectMapEditing(api){
     if(h&&Math.hypot(p.x-h.hx,p.y-h.hy)<12*v.unit&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();begin(e,a,'rotate',p);return;}
     const found=hit(v,p);
     if(found){
+      const text=labelHit(v,p),kind=movableText(found)&&!anchorHit(found,v,p)&&text?.a.id===found.id?'text':'move';
       e.preventDefault();e.stopImmediatePropagation();lands.clear();
       if(e.shiftKey){if(!selected.size&&spatial(a))selected.add(a.id);if(selected.has(found.id))selected.delete(found.id);else selected.add(found.id);}
       else if(!selected.has(found.id)){selected.clear();selected.add(found.id);}
-      api.select(e.shiftKey&&!selected.has(found.id)?[...selected].at(-1)||null:found.id);toolbar(true);api.draw();if(!e.shiftKey)begin(e,found,'move',p);return;
+      api.select(e.shiftKey&&!selected.has(found.id)?[...selected].at(-1)||null:found.id);toolbar(true);api.draw();if(!e.shiftKey)begin(e,found,kind,p);return;
     }
     const point=ground(v,p);if(!point)return;
     const modern=!v.mapBackground||v.mapBackground==='modern',political=modern||v.mapBackground==='historical1300',region=political&&regionAt(api.project(),api.geo(),point.lon,point.lat),name=political&&(region||countryAt(api.geo(),point.lon,point.lat));
@@ -473,11 +489,22 @@ export function installDirectMapEditing(api){
     }
     if(e.pointerId!==drag.pointer)return;e.preventDefault();e.stopImmediatePropagation();
     const p=coord(e);if(!drag.changed&&Math.hypot(p.x-drag.screen.x,p.y-drag.screen.y)<3*drag.view.unit)return;
-    const point=ground(drag.view,p)||(drag.ids.every(id=>{const a=item(id);return (a.type==='label'||a.type==='pin'&&a.showIcon===false)&&a.labelPlacement==='screen';})?drag.point:null);if(!point&&drag.kind!=='size')return;
+    const point=ground(drag.view,p)||(drag.ids.every(id=>screenText(item(id)))?drag.point:null);if(!point&&!['size','text'].includes(drag.kind))return;
     if(!drag.changed){api.checkpoint();drag.changed=true;}
     for(const id of drag.ids){
       const a=item(id),original=drag.snapshots.get(id);if(!a||!original)continue;
-      if(drag.kind==='size'){
+      if(drag.kind==='text'){
+        const dx=p.x-drag.screen.x,dy=p.y-drag.screen.y;
+        if(screenText(a)){
+          a.x=Math.max(0,Math.min(100,(original.x??50)+dx/drag.view.W*100));
+          a.y=Math.max(0,Math.min(100,(original.y??15)+dy/drag.view.H*100));
+        }else{
+          const m=drag.textMatrix||[1,0,0,1,0,0],det=m[0]*m[3]-m[1]*m[2];if(Math.abs(det)<1e-8)continue;
+          a.offsetX=Math.max(-1000,Math.min(1000,(original.offsetX??0)+(m[3]*dx-m[2]*dy)/det/drag.view.unit));
+          const defaultY=original.type==='label'||original.showIcon===false&&original.labelPlacement&&(!original.mode||original.mode==='stay')?-24:0;
+          a.offsetY=Math.max(-1000,Math.min(1000,(original.offsetY??defaultY)+(-m[1]*dx+m[0]*dy)/det/drag.view.unit));
+        }
+      }else if(drag.kind==='size'){
         const ratio=Math.hypot(p.x-drag.sizeOrigin.x,p.y-drag.sizeOrigin.y)/(drag.sizeRadius||1);
         if(a.type==='group'){
           const scale=Math.max(.1,Math.min(8,groupPoseAt(original,api.frame()).scale*ratio));
@@ -500,7 +527,7 @@ export function installDirectMapEditing(api){
         if(a.type==='group'){
           const pose=groupPoseAt(original,api.frame()),values={lon:wrap(pose.lon+delta),lat:Math.max(-85,Math.min(85,yToLat(latToY(pose.lat)+dy)))};
           if(a.groupKeys?.length)putGroupKey(a,api.frame(),values);else a.transform={...a.transform,...values};
-        }else if((a.type==='label'||a.type==='pin'&&a.showIcon===false)&&a.labelPlacement==='screen'){
+        }else if(screenText(a)){
           a.x=Math.max(0,Math.min(100,(original.x??50)+(p.x-drag.screen.x)/drag.view.W*100));
           a.y=Math.max(0,Math.min(100,(original.y??15)+(p.y-drag.screen.y)/drag.view.H*100));
         }else if(a.type==='shape'){

@@ -1,8 +1,8 @@
 /* One visual contract for Motion, Map, Paper and Scene. Loaded after studio CSS. */
 :root{--ff-left:260px;--ff-right:255px;--ff-timeline:238px}
 .ff-unified > header{height:auto;min-height:62px;flex:0 0 auto;gap:8px;flex-wrap:wrap;padding:10px 16px}
-.ff-unified > header :is(#projectName,#mProjectName,#pProjectName,#scName,#vName){width:clamp(110px,12vw,190px);margin:0;padding:8px 10px;border:1px solid var(--ff-border);border-radius:var(--ff-radius);background:#22262a;font-size:12px}
-.ff-unified > header :is(#saveState,#mSaveState,#pSaveState,#scStatus,#vSaveState){font-size:10px;margin-right:auto;white-space:nowrap}
+.ff-unified > header :is(#projectName,#mProjectName,#pProjectName,#scName){width:clamp(110px,12vw,190px);margin:0;padding:8px 10px;border:1px solid var(--ff-border);border-radius:var(--ff-radius);background:#22262a;font-size:12px}
+.ff-unified > header :is(#saveState,#mSaveState,#pSaveState,#scStatus){font-size:10px;margin-right:auto;white-space:nowrap}
 .ff-unified :is(.workspace,.sc-workspace){grid-template-columns:var(--ff-left) minmax(0,1fr) var(--ff-right)}
 .ff-unified :is(.workspace,.sc-workspace) > .left{padding:12px 10px}
 .ff-unified :is(.workspace,.sc-workspace) > .right > .tabs{height:55px;min-height:55px;padding:18px 17px}
@@ -102,51 +102,51 @@ body.ff-unified :is(#mapStudio,#paperStudio) main.ff-preview:fullscreen .ff-zoom
 body.ff-unified :is(#mapStudio,#paperStudio) main.ff-preview:fullscreen canvas.ff-zoom-canvas{max-width:none!important;max-height:none!important}
 body.ff-unified main.ff-preview:fullscreen .transport{flex:0 0 52px}
 /* Settings share a calm form layout, independent of inspector/sidebar density. */
-:is(#mSettingsPanel,#vSettingsPanel) .ff-settings-fields>#mBaseMapSettings>h4{display:none}
-body.ff-unified dialog.ff-dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel){width:min(560px,calc(100vw - 32px));max-width:560px;max-height:min(820px,calc(100dvh - 48px));padding:0;overflow:hidden}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel)[open]{display:flex;flex-direction:column}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) > .section-title{flex:0 0 auto;gap:24px;margin:0;padding:22px 24px;border-bottom:1px solid var(--ff-border);background:var(--ff-surface)}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) > .section-title h2{margin:0;font:700 20px/1.4 Manrope,sans-serif;letter-spacing:-.3px;color:var(--text)}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .section-title button{display:grid;place-items:center;width:32px;height:32px;padding:0;background:transparent;border-color:transparent}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#495258 transparent}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(.ff-settings-body,#scSettings){display:flex;flex-direction:column;gap:24px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section{min-width:0;margin:0;padding:0;border:0;background:transparent}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section + .ff-settings-section{border-top:1px solid var(--ff-border);padding-top:24px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section > :is(h3,summary){margin:0;color:#e2e7eb;font-size:12px;line-height:1.5;font-weight:650;letter-spacing:.1px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section > summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section > summary::-webkit-details-marker{display:none}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section > summary::after{content:'+';font-size:16px;color:var(--muted)}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-section[open] > summary::after{content:'\2212'}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-fields{display:grid;gap:18px;padding-top:18px;min-width:0}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;font-size:12px;line-height:1.5;color:#b6c0c8;letter-spacing:0}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label[hidden]{display:none}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label :is(input,select,textarea){margin:0;max-width:100%}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select){width:100%;min-width:0;min-height:40px;padding:10px 12px;font-size:12px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label:has(> input:is([type=checkbox],[type=color])){flex-direction:row;align-items:center;justify-content:space-between;min-height:32px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label:has(> input[type=checkbox]){justify-content:flex-start;gap:10px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;padding:0}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) input[type=color]{flex:0 0 48px;width:48px;height:32px;padding:3px;border-radius:6px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .mini-label{margin:0;font-size:11px;line-height:1.65;color:#929fa9}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) #mAreaBox{display:grid;gap:16px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) #mAreaBox > button{justify-self:start;margin:0;min-height:36px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .m-dcs:empty,body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .mini-label:empty{display:none}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details){border:1px solid var(--ff-border);border-radius:8px;padding:14px;background:#1b2024}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > summary{margin:0!important;cursor:pointer;letter-spacing:.4px;line-height:1.5}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > :is(label,.two,.mini-label){margin-top:16px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label:has(> input[type=range]){flex-wrap:wrap;flex-direction:row;justify-content:space-between}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) input[type=range]{flex:0 0 100%;width:100%;min-height:20px}
+:is(#mSettingsPanel) .ff-settings-fields>#mBaseMapSettings>h4{display:none}
+body.ff-unified dialog.ff-dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel){width:min(560px,calc(100vw - 32px));max-width:560px;max-height:min(820px,calc(100dvh - 48px));padding:0;overflow:hidden}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel)[open]{display:flex;flex-direction:column}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) > .section-title{flex:0 0 auto;gap:24px;margin:0;padding:22px 24px;border-bottom:1px solid var(--ff-border);background:var(--ff-surface)}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) > .section-title h2{margin:0;font:700 20px/1.4 Manrope,sans-serif;letter-spacing:-.3px;color:var(--text)}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .section-title button{display:grid;place-items:center;width:32px;height:32px;padding:0;background:transparent;border-color:transparent}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#495258 transparent}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(.ff-settings-body,#scSettings){display:flex;flex-direction:column;gap:24px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section{min-width:0;margin:0;padding:0;border:0;background:transparent}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section + .ff-settings-section{border-top:1px solid var(--ff-border);padding-top:24px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section > :is(h3,summary){margin:0;color:#e2e7eb;font-size:12px;line-height:1.5;font-weight:650;letter-spacing:.1px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section > summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section > summary::-webkit-details-marker{display:none}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section > summary::after{content:'+';font-size:16px;color:var(--muted)}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-section[open] > summary::after{content:'\2212'}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-fields{display:grid;gap:18px;padding-top:18px;min-width:0}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;font-size:12px;line-height:1.5;color:#b6c0c8;letter-spacing:0}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label[hidden]{display:none}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label :is(input,select,textarea){margin:0;max-width:100%}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select){width:100%;min-width:0;min-height:40px;padding:10px 12px;font-size:12px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label:has(> input:is([type=checkbox],[type=color])){flex-direction:row;align-items:center;justify-content:space-between;min-height:32px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label:has(> input[type=checkbox]){justify-content:flex-start;gap:10px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;padding:0}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) input[type=color]{flex:0 0 48px;width:48px;height:32px;padding:3px;border-radius:6px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .mini-label{margin:0;font-size:11px;line-height:1.65;color:#929fa9}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) #mAreaBox{display:grid;gap:16px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) #mAreaBox > button{justify-self:start;margin:0;min-height:36px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .m-dcs:empty,body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .mini-label:empty{display:none}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details){border:1px solid var(--ff-border);border-radius:8px;padding:14px;background:#1b2024}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > summary{margin:0!important;cursor:pointer;letter-spacing:.4px;line-height:1.5}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > :is(label,.two,.mini-label){margin-top:16px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label:has(> input[type=range]){flex-wrap:wrap;flex-direction:row;justify-content:space-between}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) input[type=range]{flex:0 0 100%;width:100%;min-height:20px}
 /* Color presets occupy their own row rather than squeezing the field title. */
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label:has(> input[type=color]){display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:center}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) label > .ff-palette{grid-column:1 / -1;min-width:0;width:100%;margin:0;gap:5px;justify-content:flex-start}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) :is(#mTerrainBox,#mAtlasLabels details) > :not(summary){margin-top:16px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) #mTerrainBox output{order:1;margin-left:auto}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) #mTerrainBox input[type=range]{order:2}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-footer{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-top:1px solid var(--ff-border);background:#1b2024}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-footer span{color:#929fa9;font-size:11px}
-body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-footer button{margin:0;min-height:36px;min-width:80px;padding:8px 20px}
-@media(max-width:520px){body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .two{grid-template-columns:minmax(0,1fr)}body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) .ff-settings-body{padding:20px}}
-@media(max-height:600px){body.ff-unified dialog.ff-dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel){max-height:calc(100dvh - 24px)}body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel,#vSettingsPanel) > .section-title{padding:14px 24px}}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label:has(> input[type=color]){display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:center}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) label > .ff-palette{grid-column:1 / -1;min-width:0;width:100%;margin:0;gap:5px;justify-content:flex-start}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) :is(#mTerrainBox,#mAtlasLabels details) > :not(summary){margin-top:16px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) #mTerrainBox output{order:1;margin-left:auto}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) #mTerrainBox input[type=range]{order:2}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-footer{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-top:1px solid var(--ff-border);background:#1b2024}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-footer span{color:#929fa9;font-size:11px}
+body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-footer button{margin:0;min-height:36px;min-width:80px;padding:8px 20px}
+@media(max-width:520px){body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .two{grid-template-columns:minmax(0,1fr)}body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) .ff-settings-body{padding:20px}}
+@media(max-height:600px){body.ff-unified dialog.ff-dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel){max-height:calc(100dvh - 24px)}body.ff-unified dialog.ff-settings:is(#motionSettingsPanel,#mSettingsPanel,#pSettingsPanel,#scSettingsPanel) > .section-title{padding:14px 24px}}
 
 /* Common editor fields and actions, irrespective of the selected layer type. */
 body.ff-unified{--bg:var(--ff-bg);--panel:var(--ff-panel);--line:var(--ff-border);--text:var(--ff-text);--muted:var(--ff-muted);--accent:var(--ff-accent);font-family:var(--ff-font-body)}
@@ -180,44 +180,44 @@ body.ff-unified{--bg:var(--ff-bg);--panel:var(--ff-panel);--line:var(--ff-border
 .ff-unified #mapStudio [data-audio-clip]{top:4px!important;height:24px!important}
 /* Categorized document settings: navigation stays visible as the active panel scrolls. */
 /* Selectable demos retain the native select for project synchronization. */
-:is(#mSettingsPanel,#vSettingsPanel) .ff-preview-select{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;clip-path:inset(50%);overflow:hidden}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices button{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:0;white-space:normal;text-align:left;padding:8px;background:var(--ff-surface);border:1px solid var(--ff-border);border-radius:8px;color:var(--text)}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices button>span{font-size:11px;line-height:1.5}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#303e2c}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices button:hover{border-color:var(--accent)}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-format-demo{height:76px;display:grid;place-items:center;background:#131a1d;border-radius:4px}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-format-demo i{display:grid;place-items:center;border:1px solid #accb91;border-radius:3px;background:linear-gradient(145deg,#405a49,#273a37);font:600 8px sans-serif;color:#deebd1;box-sizing:border-box}
-:is(#mSettingsPanel,#vSettingsPanel) .ff-map-demo{display:block;width:100%;height:76px;border-radius:4px;object-fit:cover}
-@media(max-width:380px){:is(#mSettingsPanel,#vSettingsPanel) .ff-setting-choices{grid-template-columns:minmax(0,1fr)}}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .m-settings-group{display:grid;gap:12px;margin:0;padding:0;border:0;border-radius:0;background:transparent}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .m-settings-group[hidden]{display:none}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .m-settings-group > h4{margin:0;padding:0 0 8px;border-bottom:1px solid var(--ff-border);font-size:11px;font-weight:600;color:var(--ff-text)}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .m-settings-group > :not(h4){margin:0}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .m-settings-group .two{margin:0}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized{width:min(740px,calc(100vw - 32px));max-width:740px;height:min(620px,calc(100dvh - 48px))}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized > .section-title{padding:14px 18px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized > .section-title h2{font-size:16px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-body{display:grid!important;grid-template-columns:154px minmax(0,1fr);gap:0;padding:0;overflow:hidden;scrollbar-gutter:auto;flex:1}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav{display:flex;flex-direction:column;gap:3px;padding:12px 8px;background:var(--ff-surface);border-right:1px solid var(--ff-border);overflow:auto}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav button{flex-shrink:0;margin:0;padding:9px 10px;min-height:34px;text-align:left;border:1px solid transparent;border-radius:4px;background:transparent;font-size:12px;color:var(--muted)}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav button[aria-selected=true]{background:var(--ff-surface-raised,#303735);border-color:var(--ff-border);color:var(--text);box-shadow:inset 2px 0 var(--accent)}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav button:hover{color:var(--text);background:#ffffff08}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-pages{min-height:0;overflow:auto;padding:18px 20px;scrollbar-width:thin;scrollbar-gutter:stable}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-section{border:0;padding:0;margin:0}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-section[hidden]{display:none}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-section > h3{font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--ff-border)}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-fields{padding-top:14px;gap:12px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized label{gap:5px;font-size:11px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select){min-height:30px;padding:6px 8px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .two{gap:12px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized #mAreaBox{gap:12px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details){padding:10px;border-radius:4px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > :is(label,.two,.mini-label){margin-top:10px}
-body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-footer{padding:10px 18px}
+:is(#mSettingsPanel) .ff-preview-select{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;clip-path:inset(50%);overflow:hidden}
+:is(#mSettingsPanel) .ff-setting-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:is(#mSettingsPanel) .ff-setting-choices button{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:0;white-space:normal;text-align:left;padding:8px;background:var(--ff-surface);border:1px solid var(--ff-border);border-radius:8px;color:var(--text)}
+:is(#mSettingsPanel) .ff-setting-choices button>span{font-size:11px;line-height:1.5}
+:is(#mSettingsPanel) .ff-setting-choices button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#303e2c}
+:is(#mSettingsPanel) .ff-setting-choices button:hover{border-color:var(--accent)}
+:is(#mSettingsPanel) .ff-format-demo{height:76px;display:grid;place-items:center;background:#131a1d;border-radius:4px}
+:is(#mSettingsPanel) .ff-format-demo i{display:grid;place-items:center;border:1px solid #accb91;border-radius:3px;background:linear-gradient(145deg,#405a49,#273a37);font:600 8px sans-serif;color:#deebd1;box-sizing:border-box}
+:is(#mSettingsPanel) .ff-map-demo{display:block;width:100%;height:76px;border-radius:4px;object-fit:cover}
+@media(max-width:380px){:is(#mSettingsPanel) .ff-setting-choices{grid-template-columns:minmax(0,1fr)}}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .m-settings-group{display:grid;gap:12px;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .m-settings-group[hidden]{display:none}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .m-settings-group > h4{margin:0;padding:0 0 8px;border-bottom:1px solid var(--ff-border);font-size:11px;font-weight:600;color:var(--ff-text)}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .m-settings-group > :not(h4){margin:0}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .m-settings-group .two{margin:0}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized{width:min(740px,calc(100vw - 32px));max-width:740px;height:min(620px,calc(100dvh - 48px))}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized > .section-title{padding:14px 18px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized > .section-title h2{font-size:16px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-body{display:grid!important;grid-template-columns:154px minmax(0,1fr);gap:0;padding:0;overflow:hidden;scrollbar-gutter:auto;flex:1}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav{display:flex;flex-direction:column;gap:3px;padding:12px 8px;background:var(--ff-surface);border-right:1px solid var(--ff-border);overflow:auto}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav button{flex-shrink:0;margin:0;padding:9px 10px;min-height:34px;text-align:left;border:1px solid transparent;border-radius:4px;background:transparent;font-size:12px;color:var(--muted)}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav button[aria-selected=true]{background:var(--ff-surface-raised,#303735);border-color:var(--ff-border);color:var(--text);box-shadow:inset 2px 0 var(--accent)}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav button:hover{color:var(--text);background:#ffffff08}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-pages{min-height:0;overflow:auto;padding:18px 20px;scrollbar-width:thin;scrollbar-gutter:stable}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-section{border:0;padding:0;margin:0}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-section[hidden]{display:none}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-section > h3{font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--ff-border)}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-fields{padding-top:14px;gap:12px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized label{gap:5px;font-size:11px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select){min-height:30px;padding:6px 8px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .two{gap:12px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized #mAreaBox{gap:12px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details){padding:10px;border-radius:4px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details) > :is(label,.two,.mini-label){margin-top:10px}
+body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-footer{padding:10px 18px}
 @media(max-width:580px){
-  body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav{flex-direction:row;gap:4px;padding:8px;border-right:0;border-bottom:1px solid var(--ff-border)}
-  body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-nav button{white-space:nowrap;padding:7px 9px}
-  body.ff-unified dialog:is(#mSettingsPanel,#vSettingsPanel).ff-settings.ff-organized .ff-settings-pages{padding:14px}
+  body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav{flex-direction:row;gap:4px;padding:8px;border-right:0;border-bottom:1px solid var(--ff-border)}
+  body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-nav button{white-space:nowrap;padding:7px 9px}
+  body.ff-unified dialog:is(#mSettingsPanel).ff-settings.ff-organized .ff-settings-pages{padding:14px}
 }

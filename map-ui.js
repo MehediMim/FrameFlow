@@ -1,8 +1,9 @@
 import { duplicateLayers, removeLayers, arrangeLayers, copyLayers, pasteLayers } from './map-layer-actions.mjs?v=map-order-1';
 import { PIN_STYLES } from './map-pin-styles.mjs';
+import { TEXT_ANIMATIONS } from './map-text-animation.mjs';
 import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { applyAntiqueLook } from './map-antique.mjs';
-import { installDirectMapEditing } from './map-direct-edit.mjs?v=consistent-sizing-2';
+import { installDirectMapEditing } from './map-direct-edit.mjs?v=connected-labels-1';
 import { paintObjectPreviews } from './map-object-preview.mjs';
 import { interfaceIcon, setIconButton } from './interface-icons.mjs';
 import { bindObjectCascade } from './map-object-picker.mjs';
@@ -24,7 +25,7 @@ let audioUI = null;
 // FrameFlow Map Studio: editor UI (animations, camera presets, timeline, playback, export).
 import { THEMES, TEXTURES, DEFAULT_TEXTURE, LABEL_SHAPES, LABEL_WEIGHTS, DEFAULT_LABEL_STYLE, LABEL_PRESETS, labelStyleOf, mapFontsUsed, ACTION_TYPES, PRESETS, makeAction, makeShot, newMapProject, demoMapProject, validateMapProject, buildGeo, drawMap, screenToLonLat, countryAt, project as projectPoint, lonToX, latToY, DEFAULT_AREA, AREA_MODES, NEIGHBOR_MODES, PATH_CURVES, areaOf, drawPathEditor, pathHandles, imageryNeeds, PIN_MODES } from './map-engine.mjs?v=shape-sizing-1';
 import { CITIES } from './map-places.mjs';
-import { loadFont, loadFonts, fontPickerHtml, bindFontPicker } from './fonts.mjs';
+import { loadFont, loadFonts, fontStack, fontPickerHtml, bindFontPicker } from './fonts.mjs';
 import { exportMapVideo } from './map-video-export.mjs?v=invert-1';
 import { createImagery, IMAGERY_SOURCES, DEFAULT_IMAGERY } from './map-imagery.mjs';
 import { createRelief, RELIEF_DEFAULTS } from './map-relief.mjs';
@@ -72,6 +73,15 @@ const canvas = $('#mCanvas'), ctx = canvas.getContext('2d');
 onBadgeImage(() => { if (!exporting && typeof draw === 'function' && proj) draw(); });
 const STORE = 'frameflow-map-v1';
 const EASE_OPTS = [['easeInOut', 'Ease in & out'], ['linear', 'Linear'], ['easeIn', 'Ease in'], ['easeOut', 'Ease out'], ['backOut', 'Overshoot']];
+const TEXT_STYLES = [
+  ['clean','Clean','Place','labels'],['atlasGround','Atlas','ATLAS','labels'],['atlas','Capitals','REGION','labels'],['curved','Curved','MAP NAME','labels'],
+  ['antique','Antique','HISTORY','labels'],['bangla','Bangla','বাংলা','labels'],['placard','Place badge','Location','labels'],['outlined','Outline','Place','labels'],
+  ['note','Paper note','A note','explain'],['infoCard','Info card','Details','explain'],['darkCard','Dark note','Context','explain'],['caption','Caption','The story','explain'],
+  ['quote','Quotation','“A story”','explain'],['callout','Callout','Look here','explain'],['tag','Yellow tag','Place','explain'],['hand','Handwritten','Hello','explain'],
+  ['highlightMarker','Marker','Important','highlight'],['underline','Underline','Key detail','highlight'],['bracket','Brackets','Focus','highlight'],['warning','Warning','CAUTION','highlight'],
+  ['alert','Alert','Attention','highlight'],['news','News banner','NEWS','highlight'],['chapter','Title','CHAPTER','highlight'],['stat','Key fact','42%','highlight'],
+  ['counter','Number counter','0 → 100','highlight'],
+];
 
 let proj, sel = null, frame = 0, playing = false, loop = true, raf, startTime, startFrame;
 let undoStack = [], redoStack = [], geo = null, geoState = 'idle', geoError = '', pick = null, exporting = false, lastView = null, drag = null;
@@ -97,7 +107,8 @@ const nextCreationOrder=()=>Math.max(0,...[...proj.shots,...proj.actions].map((a
 function retimeEditorItem(it,start,dur,moveKeys=true){if(it.type==='group')retimeGroup(proj,it,start,dur,moveKeys);else retimeMapItem(it,start,dur,moveKeys);}
 const current = () => items().find(i => i.id === sel);
 const isShot = it => it.kind === 'shot';
-const iconOf = it => (isShot(it) ? PRESETS[it.preset].icon : ACTION_TYPES[it.type].icon);
+const isTextLayer = it => it.type==='label'||it.type==='pin'&&it.showIcon===false&&!it.badge;
+const iconOf = it => (isShot(it) ? PRESETS[it.preset].icon : isTextLayer(it) ? 'Aa' : ACTION_TYPES[it.type].icon);
 const clsOf = it => (isShot(it) ? 'shot' : it.type);
 const planes = () => proj.actions.filter(a => a.type === 'object' && ['path', 'move'].includes(a.mode));
 const followObjects = () => proj.actions.filter(a => ['object','pin'].includes(a.type));
@@ -386,9 +397,42 @@ function regionFields(a) {
     + campaign.regionFields(a) + '</div>';
 }
 function buildStaticUI() {
-  $('#mAddGrid').innerHTML = Object.entries(ACTION_TYPES).filter(([, a]) => !a.hidden).map(([k, a]) => `<button data-madd="${k}" title="${esc(a.hint)}"><b>${interfaceIcon(k)}</b>${a.label}</button>`).join('');
+  $('#mAddGrid').innerHTML = Object.entries(ACTION_TYPES).filter(([, a]) => !a.hidden).map(([k, a]) => `<button data-madd="${k}" title="${esc(a.hint)}"><b>${interfaceIcon(k)}</b>${a.label}</button>`).join('') + `<button type="button" data-madd="text" aria-expanded="false" aria-controls="mTextPicker" title="Add text in a choice of styles"><b>${interfaceIcon('text')}</b>Text</button>`;
+  const textButton=$('#mAddGrid [data-madd="text"]'),picker=$('#mTextPicker');
+  let textCategory='labels';
+  const closeTextPicker=()=>{picker.hidden=true;textButton.setAttribute('aria-expanded','false');};
+  $('#mTextStyles').innerHTML=TEXT_STYLES.map(([key,title,sample,category])=>{
+    const st={...DEFAULT_LABEL_STYLE,...LABEL_PRESETS[key].style},font=esc(fontStack(st.font)),color=st.useTheme?'#edf3e7':st.text,bg=key==='antique'?'#d6c79c':st.shape==='none'?'transparent':st.useTheme?'#24343a':st.bg;
+    const content=key==='curved'?'<svg viewBox="0 0 120 44" aria-hidden="true"><defs><path id="mTextArc" d="M10 38 Q60 -8 110 38"/></defs><text text-anchor="middle" fill="currentColor" font-size="15"><textPath href="#mTextArc" startOffset="50%">MAP NAME</textPath></text></svg>':esc(sample);
+    const decoration=['marker','underline','bracket'].includes(st.shape);
+    return `<button type="button" data-mtext-style="${key}" data-text-category="${category}" aria-label="Add ${esc(title)} text"><span class="m-text-sample m-text-${st.shape}" style="font-family:${font};font-size:${sample.length>7?14:18}px;font-weight:${st.weight};font-style:${st.italic?'italic':'normal'};color:${color};background:${decoration?'transparent':bg};--text-accent:${bg};${st.shape==='pill'?'border-radius:20px;':''}">${content}</span><span>${esc(title)}</span></button>`;
+  }).join('');
+  const selectTextCategory=category=>{
+    textCategory=category;
+    $$('[data-mtext-category]').forEach(tab=>{const active=tab.dataset.mtextCategory===category;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;});
+    $$('[data-mtext-style]').forEach(card=>card.hidden=card.dataset.textCategory!==category);
+    $('#mTextPickerHint').textContent={labels:'Name a place or region. Choose a style, then click the map.',explain:'Tell the story with notes, captions and callouts. Click the map to place one.',highlight:'Emphasize a key detail. Choose a style, then click the map.'}[category];
+    if(!picker.hidden)loadFonts(TEXT_STYLES.filter(s=>s[3]===category).map(([key])=>LABEL_PRESETS[key].style.font||DEFAULT_LABEL_STYLE.font));
+  };
+  $$('[data-mtext-category]').forEach(tab=>{
+    tab.onclick=()=>selectTextCategory(tab.dataset.mtextCategory);
+    tab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=$$('[data-mtext-category]'),at=tabs.indexOf(tab),next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(at+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();};
+  });
+  selectTextCategory(textCategory);
+  $('#mTextPickerClose').onclick=()=>{closeTextPicker();textButton.focus();};
+  picker.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTextPicker();textButton.focus();}};
+  $$('[data-mtext-style]').forEach(button=>button.onclick=()=>{
+    const key=button.dataset.mtextStyle,title=TEXT_STYLES.find(s=>s[0]===key)[1];closeTextPicker();
+    const style={...DEFAULT_LABEL_STYLE,...LABEL_PRESETS[key].style};
+    addAction('label',{name:`${title} text`,label:key==='counter'?'100':key==='bangla'?'আপনার লেখা':style.wrapWidth?'Add your explanation here':'Your text',dur:style.wrapWidth?240:150,animDur:key==='counter'?60:18,textAnimation:key==='counter'?'counter':'fade',offsetY:style.shape==='tag'?-60:0,labelStyle:style});
+  });
   $('#mPresets').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button data-mpre="${k}" title="${esc(p.hint)}"><b>${interfaceIcon(k)}</b><span>${p.label}</span></button>`).join('');
-  $$('[data-madd]').forEach(el => el.onclick = () => addAction(el.dataset.madd));
+  $$('#mAddGrid [data-madd]').forEach(el => el.onclick = () => {
+    if(el.dataset.madd==='text'){
+      picker.hidden=!picker.hidden;textButton.setAttribute('aria-expanded',String(!picker.hidden));
+      if(!picker.hidden){selectTextCategory(textCategory);picker.scrollIntoView({block:'nearest'});picker.querySelector('button[data-mtext-style]:not([hidden])').focus({preventScroll:true});}
+    }else{closeTextPicker();addAction(el.dataset.madd);}
+  });
   $$('[data-mpre]').forEach(el => el.onclick = () => addShot(el.dataset.mpre));
   $('#mTheme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
   $('#mImagery').innerHTML = Object.entries(IMAGERY_SOURCES).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join('');
@@ -421,7 +465,7 @@ function addAction(type,extra={}) {
   if(['object','pin','effect'].includes(type)){endPathDraw(true);cancelPick();campaign?.cancel();}
   if (isDetail()) { if ((type === 'border' || type === 'highlight')&&!extra.target) a.target = defaultRegion(); const cities = localCities(); const loc = c => ({kind:'city',name:c[0],lat:c[1],lon:c[2]}); if (['pin', 'object', 'effect'].includes(type) && cities.length&&!extra.place) a.place = loc(cities[0]); }
 
-  a.createdOrder=nextCreationOrder();proj.actions.push(a); sel = a.id; saveLocal(); renderAll(); notify(`${ACTION_TYPES[type].label} added at frame ${frame}`);
+  a.createdOrder=nextCreationOrder();proj.actions.push(a); sel = a.id; saveLocal(); renderAll(); notify(`${isTextLayer(a)?'Text':ACTION_TYPES[type].label} added at frame ${frame}`);
   if (type === 'shape') startPathDraw(a.id);
   else if(['object','pin','effect'].includes(type)&&a.fx!=='sunlight'&&!explicitPlace)startPick('place','place');
 }
@@ -560,9 +604,9 @@ const F = {
 function renderInspector() {
   if (audioUI?.renderInspector()) return;
   const it = current(), box = $('#mInspector');
-  if (!it) { box.innerHTML = '<p class="muted">Select a layer on the canvas or timeline to edit it.<br><br>Add a <b>Border</b>, <b>Object</b>, <b>Highlight</b> or <b>Pin / label</b>, then pick a camera preset. Presets move the camera for you.</p>'; $('#mInspTitle').textContent = 'Properties'; return; }
+  if (!it) { box.innerHTML = '<p class="muted">Select a layer on the canvas or timeline to edit it.<br><br>Add a <b>Border</b>, <b>Object</b>, <b>Highlight</b>, <b>Pin / label</b> or <b>Text</b>, then pick a camera preset. Presets move the camera for you.</p>'; $('#mInspTitle').textContent = 'Properties'; return; }
   const shot = isShot(it);
-  $('#mInspTitle').textContent = shot ? 'Camera shot' : it.type==='shape'&&['distance','area'].includes(it.shape)?'Measure':ACTION_TYPES[it.type].label;
+  $('#mInspTitle').textContent = shot ? 'Camera shot' : isTextLayer(it)?'Text':it.type==='shape'&&['distance','area'].includes(it.shape)?'Measure':ACTION_TYPES[it.type].label;
   let h = `<div class="inspector-title"><span>${iconOf(it)}</span> <em id="mInspName">${esc(it.name)}</em></div>`;
   if(it.type==='group'){
     const member=proj.actions.find(a=>it.memberIds.includes(a.id)),pose=groupPoseAt(it,frame);
@@ -591,7 +635,7 @@ function renderInspector() {
   }
   if(!shot){
     const title={pin:'POSITION & DISPLAY',label:'POSITION & TEXT',effect:'EFFECT & POSITION',shape:'SHAPE & PATH',scene:'CONTENT & LAYOUT'}[it.type]||'PROPERTIES';
-    h+='<div class="section-title">'+title+'</div>'+actionFields(it)+'<div class="section-title">ANIMATION</div>'+F.sel('easing','Motion',it.easing,EASE_OPTS)+labelFields(it);
+    h+='<div class="section-title">'+title+'</div>'+actionFields(it)+(isTextLayer(it)?textAnimationFields(it):'<div class="section-title">ANIMATION</div>'+F.sel('easing','Motion',it.easing,EASE_OPTS))+labelFields(it);
     box.innerHTML=h;bindInspector(it);campaign?.bind(it);return;
   }
   if (shot) h += F.sel('preset', 'Camera move', it.preset, Object.entries(PRESETS).map(([k, p]) => [k, p.label]));
@@ -900,10 +944,11 @@ function actionFields(a) {
             +F.chk('pinFlagWave','Wave in the wind',a.pinFlagWave!==false):''))
           + F.sel('sizeMode','Sizing',a.sizeMode||'screen',[['screen','Fixed on screen'],['map','Scale with map']])
           + (a.sizeMode==='map'?F.num('sizeZoom','Anchor zoom',a.sizeZoom??3,0,14,.1):'') : '')
-        + (display === 'text' && mv === 'stay' ? F.sel('labelPlacement','Anchor',a.labelPlacement||'map',[['map','Geographic position'],['screen','Canvas position']]) + (a.labelPlacement==='screen' ? F.num('x','Horizontal position (%)',a.x??50,0,100)+F.num('y','Vertical position (%)',a.y??15,0,100) : F.num('offsetX','Horizontal offset',a.offsetX??0,-1000,1000)+F.num('offsetY','Vertical offset',a.offsetY??0,-1000,1000)) : '')
+        + (display === 'text' && mv === 'stay' ? F.sel('labelPlacement','Anchor',a.labelPlacement||'map',[['map','Geographic position'],['screen','Canvas position']]) + (a.labelPlacement==='screen' ? F.num('x','Horizontal position (%)',a.x??50,0,100)+F.num('y','Vertical position (%)',a.y??15,0,100) : '') : '')
+        + (a.showLabel && !a.badge && !(display==='text'&&mv==='stay'&&a.labelPlacement==='screen') ? F.num('offsetX','Text horizontal offset',a.offsetX??0,-1000,1000)+F.num('offsetY','Text vertical offset',a.offsetY??0,-1000,1000)+'<p class="mini-label">Pick or drag the anchor to move the location. Drag the text to move it independently; the line stays connected to the anchor.</p>' : '')
         + (display === 'badge' ? '<button type="button" data-imageobject>Move image to Objects</button>' + badgeFields(a) + F.chk('showLabel', 'Show label', a.showLabel) : (a.showIcon !== false ? F.color('color', 'Pin color', a.color) : ''))
         + (a.showIcon !== false || a.badge ? F.range('size', a.badge ? 'Badge size' : 'Pin size', a.size, .5, 3, .1, x => x + '×') : '')
-        + (a.showLabel ? F.text('label', 'Label text', a.label, 60, 'Uses the place name') : '')
+        + (a.showLabel ? isTextLayer(a)?`<label>Text<textarea data-mf="label" data-t="text" maxlength="500" rows="3" placeholder="Write a label or explanation">${esc(a.label||'')}</textarea></label>`:F.text('label', 'Label text', a.label, 60, 'Uses the place name') : '')
         + (a.badge && a.showLabel ? F.range('badgeLabelY', 'Label position', badgeOf(a).badgeLabelY, -100, 300, 5, x => x + '%') + '<p class="mini-label">Label font, shape and colors: use Custom style for this label below. Try the Black ribbon preset.</p>' : '');
     }
   }
@@ -1180,6 +1225,19 @@ function bindInspector(it) {
         const input=$('#mInspector [data-mf="shape"]');input.value=v;input.dispatchEvent(new Event('change',{bubbles:true}));return;
       }
       checkpoint();
+      if(key==='textAnimation'){
+        if(v==='legacy'){delete it.textAnimation;changed();renderInspector();return;}
+        const firstCounter=v==='counter'&&it.counterTo===undefined;it.textAnimation=v;
+        if(v==='counter'){
+          it.counterFrom??=0;it.counterTo??=100;it.counterDecimals??=0;it.counterPrefix??='';it.counterSuffix??='';
+          const keys=animationKeysOf(it);if(firstCounter&&keys.end-keys.start<proj.fps)setAnimationKey(it,'animationEnd',keys.start+2*proj.fps);
+        }
+        changed();renderInspector();return;
+      }
+      if(key==='__textAnimSeconds'){
+        const keys=animationKeysOf(it),seconds=Number.isFinite(v)?Math.max(1/proj.fps,v):1;
+        setAnimationKey(it,'animationEnd',keys.start+Math.round(seconds*proj.fps));changed();renderInspector();return;
+      }
       if (key === '__cameraTrack') { cameraProperty = v; renderTimeline(); renderInspector(); return; }
       if (key === '__keyProperty') return;
       if (key === '__objectTrack') { objectProperty=v;renderTimeline();return; }
@@ -1255,6 +1313,7 @@ function bindInspector(it) {
         el.value = v;
       }
       if (['count','startYear','endYear','terrainSeed'].includes(key)) v = Math.round(v);
+      if(key==='counterDecimals')v=Math.round(v);
       if (key === 'moveStart') v = Math.min(Math.round(v), it.moveEnd - 1);
       if (key === 'moveEnd') v = Math.max(Math.round(v), it.moveStart + 1);
       if (key === 'formationCols' && v === 0) { delete it.formationCols; changed(); return; }
@@ -1322,6 +1381,7 @@ function labelStyleHtml(st, pre) {
     `<div class="two"><label>Weight<select data-ls="weight" data-t="int">${LABEL_WEIGHTS.map(([w, l]) => o(w, l, st.weight)).join('')}</select></label>${num('size', 'Size', 6, 240, 1)}</div>` +
     `<label>Orientation<select data-ls="placement" data-t="sel">${o('screen', 'Upright', st.placement)}${o('map', 'Flat on map', st.placement)}</select></label>` +
     `<label>Text path<select data-ls="textPath" data-t="sel">${o('straight','Straight',st.textPath||'straight')}${o('arc','Circular arc',st.textPath)}</select></label>` +
+    (st.textPath==='arc'?'':num('wrapWidth','Text width (0 = no wrapping)',0,1200,10)) +
     (st.textPath==='arc'?num('curveAngle','Arc bend (negative reverses it)',-360,360,1)+'<p class="mini-label">Curved text follows a circular baseline, without a background badge.</p>':'') +
     `<label>Zoom sizing<select data-ls="scaleMode" data-t="sel">${o('fixed', 'Keep text size fixed', st.scaleMode || 'fixed')}${o('world', 'Scale with the map', st.scaleMode)}</select></label>` +
     (st.scaleMode === 'world' ? num('referenceZoom', 'Size measured at zoom', 0, 14, .1) : '') +
@@ -1414,6 +1474,17 @@ function renderAtlasLabelPanel() {
 function labelFields(a) {
     if (!['highlight', 'pin', 'label', 'object', 'shape'].includes(a.type)) return '';
   return '<div class="section-title m-sep">LABEL STYLE</div>' + F.chk('__lscustom', 'Custom style for this label', !!a.labelStyle) + (a.labelStyle ? labelStyleHtml(labelStyleOf(proj, a), 'mItemLbl') : '<p class="mini-label">Using the project label style (Map settings → Label style).</p>');
+}
+function textAnimationFields(a){
+  const mode=a.textAnimation||'legacy',keys=animationKeysOf(a);
+  return '<div class="section-title">TEXT ANIMATION</div>'
+    +F.sel('textAnimation','Animation',mode,[...(!a.textAnimation?[['legacy','Original entrance']]:[]),...Object.entries(TEXT_ANIMATIONS)])
+    +(mode==='none'?'':F.num('__textAnimSeconds','Duration (seconds)',Number(((keys.end-keys.start)/proj.fps).toFixed(3)),1/proj.fps,Math.max(1/proj.fps,(a.start+a.dur-keys.start)/proj.fps),.1)+F.sel('easing','Motion',a.easing,EASE_OPTS))
+    +(mode==='counter'?'<div class="two">'+F.num('counterFrom','Count from',a.counterFrom??0,-1e12,1e12,.01)+F.num('counterTo','Count to',a.counterTo??100,-1e12,1e12,.01)+'</div>'
+      +'<div class="two">'+F.text('counterPrefix','Prefix',a.counterPrefix||'',40,'e.g. $')+F.text('counterSuffix','Suffix',a.counterSuffix||'',40,'e.g. % or km')+'</div>'
+      +F.num('counterDecimals','Decimal places',a.counterDecimals??0,0,6,1)+F.chk('counterGrouping','Thousands separators',a.counterGrouping!==false)
+      +'<p class="mini-label">The number replaces the text during playback, then holds its final value. Scrub the timeline to preview.</p>':'')
+    +(mode==='typewriter'?'<p class="mini-label">Reveals your text character by character. Scrub the timeline to preview.</p>':'');
 }
 
 // ------------------------------------------------------------------ pick a location on the map

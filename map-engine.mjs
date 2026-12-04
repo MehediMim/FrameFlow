@@ -1,4 +1,5 @@
 import { curvedGlyphs, flagImageCrop, flagFeatureParts } from './map-label-curve.mjs';
+import { textAnimationAt, validateTextAnimation } from './map-text-animation.mjs';
 import { PIN_STYLES, pinScaleAt, pinSizeAt, drawPinSymbol } from './map-pin-styles.mjs';
 import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { migrateLegacyTravelAction } from './map-legacy-travel.mjs';
@@ -760,7 +761,7 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 // ---------------------------------------------------------------- Label style (project-wide, with optional per-item override)
-export const LABEL_SHAPES = { pill: 'Pill', rounded: 'Rounded box', square: 'Square box', tag: 'Tag with pointer', none: 'Text only' };
+export const LABEL_SHAPES = { pill: 'Pill', rounded: 'Rounded box', square: 'Square box', tag: 'Tag with pointer', marker: 'Marker highlight', underline: 'Underline', bracket: 'Side brackets', none: 'Text only' };
 export const LABEL_WEIGHTS = [[400, 'Regular'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold']];
 export const DEFAULT_LABEL_STYLE = { font: 'Arial', weight: 600, italic: false, size: 14, caps: false, spacing: 0, textPath: 'straight', curveAngle: 90, shape: 'pill', placement: 'screen', useTheme: true, text: '#ffffff', bg: '#0c1c28', bgAlpha: .9, border: '#ffffff', borderW: 0, halo: false, shadow: false };
 export const LABEL_PRESETS = {
@@ -777,6 +778,22 @@ export const LABEL_PRESETS = {
   ribbon: { label: 'Black ribbon (for image badges)', style: { placement: 'screen', font: 'Cinzel', weight: 700, size: 16, spacing: 4, shape: 'rounded', useTheme: false, bg: '#111111', text: '#ffffff', bgAlpha: 1, border: '#ffffff', borderW: 1.5, shadow: true } },
   hand: { label: 'Handwritten', style: { placement: 'screen', font: 'Caveat', weight: 700, size: 24, shape: 'none', halo: true } },
   bangla: { label: 'Bangla (বাংলা)', style: { placement: 'screen', font: 'Hind Siliguri', weight: 600, size: 17 } },
+  placard: { label: 'Place badge', style: { placement:'screen',font:'Inter',size:18,weight:700,shape:'pill',useTheme:false,text:'#e8f5ff',bg:'#205879',bgAlpha:1,border:'#92d4ed',borderW:1 } },
+  outlined: { label: 'Outline label', style: { placement:'screen',font:'Arial',size:18,shape:'rounded',useTheme:false,text:'#ffffff',bg:'#14232b',bgAlpha:.35,border:'#ffffff',borderW:1.5,halo:true } },
+  note: { label: 'Paper note', style: { placement:'screen',font:'Georgia',size:20,weight:400,shape:'rounded',useTheme:false,text:'#3f3527',bg:'#f5e6bd',bgAlpha:1,shadow:true,wrapWidth:300 } },
+  infoCard: { label: 'Information card', style: { placement:'screen',font:'Inter',size:20,shape:'rounded',useTheme:false,text:'#e6f4ff',bg:'#173d59',bgAlpha:.96,border:'#65bce8',borderW:1.5,wrapWidth:300 } },
+  darkCard: { label: 'Dark note', style: { placement:'screen',font:'Arial',size:20,weight:400,shape:'rounded',useTheme:false,text:'#f3f4ec',bg:'#182322',bgAlpha:.96,shadow:true,wrapWidth:300 } },
+  caption: { label: 'Documentary caption', style: { placement:'screen',font:'Arial',size:20,weight:400,shape:'square',useTheme:false,text:'#ffffff',bg:'#0c1015',bgAlpha:.85,wrapWidth:380 } },
+  quote: { label: 'Quotation', style: { placement:'screen',font:'Georgia',size:26,weight:400,italic:true,shape:'none',useTheme:false,text:'#fff2d7',bg:'#26302b',halo:true,shadow:true,wrapWidth:320 } },
+  callout: { label: 'Pointed callout', style: { placement:'screen',font:'Inter',size:20,shape:'tag',useTheme:false,text:'#172c36',bg:'#f3f8f5',bgAlpha:1,shadow:true,wrapWidth:280 } },
+  highlightMarker: { label: 'Yellow marker', style: { placement:'screen',font:'Arial',size:26,weight:700,shape:'marker',useTheme:false,text:'#292719',bg:'#ffe25b',bgAlpha:.9 } },
+  underline: { label: 'Emphasis underline', style: { placement:'screen',font:'Inter',size:26,weight:800,shape:'underline',useTheme:false,text:'#ffffff',bg:'#ffd166',bgAlpha:1,halo:true } },
+  bracket: { label: 'Focus brackets', style: { placement:'screen',font:'Arial',size:26,weight:700,shape:'bracket',useTheme:false,text:'#e8fff1',bg:'#8fe8ad',bgAlpha:1,halo:true } },
+  warning: { label: 'Warning', style: { placement:'screen',font:'Oswald',size:24,weight:700,caps:true,shape:'square',useTheme:false,text:'#251e0e',bg:'#f5b83d',bgAlpha:1,border:'#ffe5a7',borderW:1.5 } },
+  alert: { label: 'Alert callout', style: { placement:'screen',font:'Inter',size:22,weight:800,shape:'tag',useTheme:false,text:'#ffffff',bg:'#ba3346',bgAlpha:1,shadow:true } },
+  chapter: { label: 'Section title', style: { placement:'screen',font:'Impact',size:40,weight:700,caps:true,spacing:5,shape:'square',useTheme:false,text:'#f8f0dd',bg:'#1c302d',bgAlpha:1 } },
+  stat: { label: 'Key fact', style: { placement:'screen',font:'Inter',size:32,weight:800,shape:'rounded',useTheme:false,text:'#14382d',bg:'#c0edce',bgAlpha:1,border:'#7cc49a',borderW:1.5,wrapWidth:280 } },
+  counter: { label:'Number counter',style:{placement:'screen',font:'Roboto Mono',size:36,weight:700,shape:'rounded',useTheme:false,text:'#e0f6ff',bg:'#193447',bgAlpha:.95,border:'#75b8d7',borderW:1.5} },
 };
 /** Project style, then the item's own override (if any), on top of the defaults. */
 export function labelStyleOf(proj, item) { return { ...DEFAULT_LABEL_STYLE, ...(proj.labelStyle || {}), ...(item?.labelStyle || {}) }; }
@@ -810,9 +827,21 @@ function drawLabel(ctx, v, th, l, st) {
     for(const g of glyphs)for(const dx of [-g.width/2-fs*.35,g.width/2+fs*.35])for(const dy of [-fs,fs]){xs.push(g.x+dx*Math.cos(g.angle)-dy*Math.sin(g.angle));ys.push(g.y+dx*Math.sin(g.angle)+dy*Math.cos(g.angle));}
     bounds={x0:Math.min(0,...xs),x1:Math.max(0,...xs),y0:Math.min(0,...ys),y1:Math.max(0,...ys)};
   }
-  const boxed = !curved && st.shape !== 'none', w = ctx.measureText(text).width + (boxed ? fs * 1.5 : 0), h = fs * 1.9;
+  const lines=[];
+  for(const paragraph of text.split(/\r?\n/)){
+    if(!curved&&st.wrapWidth>0){
+      const limit=st.wrapWidth*v.unit*zoomScale;let line='';
+      for(const word of paragraph.split(/\s+/)){
+        const candidate=line?line+' '+word:word;
+        if(line&&ctx.measureText(candidate).width>limit){lines.push(line);line=word;}else line=candidate;
+      }
+      lines.push(line);
+    }else lines.push(paragraph);
+  }
+  const decorated=!curved&&['marker','underline','bracket'].includes(st.shape);
+  const boxed = !curved && st.shape !== 'none'&&!decorated, w = Math.max(l.reserveText?ctx.measureText(l.reserveText).width:0,...lines.map(line=>ctx.measureText(line).width)) + (boxed||decorated ? fs * 1.5 : 0), h = fs * (1.9+(lines.length-1)*1.3);
   const bg = st.useTheme ? th.pill : st.bg, fg = st.useTheme ? th.pillText : st.text, bgA = st.useTheme ? 1 : st.bgAlpha, a0 = clamp01(l.alpha);
-  let x = l.x, y = l.y;
+  let x = l.x, y = l.y, matrix = [1, 0, 0, 1, 0, 0];
   if (st.placement === 'map' && l.ground) {
     const q = project(v, l.ground.X, l.ground.Y);
     if (q.z <= v.near) { ctx.restore(); return; }
@@ -828,15 +857,61 @@ function drawLabel(ctx, v, th, l, st) {
     const x1 = u * v.cb + z * v.sb, t = x1 * q.k * v.sp / q.z;
     // Local map axes projected at the anchor: text rotates and foreshortens
     // with the ground, including its local perspective scale.
-    ctx.transform(q.k * v.cb - t * v.sb, -v.cp * q.k * q.k * v.sb,
-      q.k * v.sb + t * v.cb, v.cp * q.k * q.k * v.cb, q.x, q.y);
+    matrix = [q.k * v.cb - t * v.sb, -v.cp * q.k * q.k * v.sb,
+      q.k * v.sb + t * v.cb, v.cp * q.k * q.k * v.cb, q.x, q.y];
+    ctx.transform(...matrix);
   }
-  if (l.angle) { ctx.translate(x, y); ctx.rotate(l.angle * RAD); x = y = 0; }
+  // Retain the rendered geometry for picking and dragging tilted/curved text.
+  l.layout = { matrix, x, y, width: w, height: h, bounds, angle: l.angle || 0 };
+  // A geographic tag's pointed tip is the map location, independent of its text.
+  let pointer = null;
+  if (boxed && st.shape === 'tag' && l.ground) {
+    const q = project(v, l.ground.X, l.ground.Y);
+    if (q.z > v.near) pointer = st.placement === 'map' ? { x: 0, y: 0 } : { x: q.x, y: q.y };
+  }
+  if (l.connector && l.ground && !pointer) {
+    const q = project(v, l.ground.X, l.ground.Y);
+    if (q.z > v.near) {
+      const ax = st.placement === 'map' ? 0 : q.x, ay = st.placement === 'map' ? 0 : q.y;
+      const dx = x - ax, dy = y - ay, distance = Math.hypot(dx, dy);
+      const edge = Math.min(1, 1 / Math.max(Math.abs(dx) / (w / 2 + 3 * v.unit), Math.abs(dy) / (h / 2 + 3 * v.unit)));
+      if (distance > 4 * v.unit && edge < 1) {
+        ctx.globalAlpha = a0; ctx.strokeStyle = fg; ctx.fillStyle = fg; ctx.lineWidth = 1.5 * v.unit;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x - dx * edge, y - dy * edge); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ax, ay, 3 * v.unit, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  if (l.angle) {
+    ctx.translate(x, y); ctx.rotate(l.angle * RAD);
+    if (pointer) {
+      const dx = pointer.x - x, dy = pointer.y - y, angle = l.angle * RAD;
+      pointer = { x: dx * Math.cos(angle) + dy * Math.sin(angle), y: -dx * Math.sin(angle) + dy * Math.cos(angle) };
+    }
+    x = y = 0;
+  }
   const x0 = x - w / 2, y0 = y - h / 2;
   if (boxed) {
     const path = () => {
       rrect(ctx, x0, y0, w, h, st.shape === 'pill' ? h / 2 : st.shape === 'rounded' ? h * .28 : fs * .08);
-      if (st.shape === 'tag') { ctx.moveTo(x - fs * .45, y0 + h - .5); ctx.lineTo(x, y0 + h + fs * .55); ctx.lineTo(x + fs * .45, y0 + h - .5); ctx.closePath(); }
+      if (st.shape === 'tag') {
+        if (pointer) {
+          const dx = pointer.x - x, dy = pointer.y - y, halfW = w / 2, halfH = h / 2, base = fs * .4;
+          if (Math.abs(dx) > halfW || Math.abs(dy) > halfH) {
+            // Attach the tail to whichever edge faces the fixed map point.
+            if (Math.abs(dx) / halfW > Math.abs(dy) / halfH) {
+              const bx = x + Math.sign(dx) * (halfW - .5), by = clamp(y + dy * halfW / Math.abs(dx), y0 + base, y0 + h - base);
+              ctx.moveTo(bx, by - Math.sign(dx) * base); ctx.lineTo(pointer.x, pointer.y); ctx.lineTo(bx, by + Math.sign(dx) * base);
+            } else {
+              const bx = clamp(x + dx * halfH / Math.abs(dy), x0 + base, x0 + w - base), by = y + Math.sign(dy) * (halfH - .5);
+              ctx.moveTo(bx + Math.sign(dy) * base, by); ctx.lineTo(pointer.x, pointer.y); ctx.lineTo(bx - Math.sign(dy) * base, by);
+            }
+            ctx.closePath();
+          }
+        } else {
+          ctx.moveTo(x - fs * .45, y0 + h - .5); ctx.lineTo(x, y0 + h + fs * .55); ctx.lineTo(x + fs * .45, y0 + h - .5); ctx.closePath();
+        }
+      }
     };
     if (bgA > 0) {
       ctx.globalAlpha = a0 * bgA; ctx.fillStyle = bg;
@@ -845,17 +920,31 @@ function drawLabel(ctx, v, th, l, st) {
     }
     if (st.borderW > 0) { ctx.globalAlpha = a0; ctx.strokeStyle = st.border; ctx.lineWidth = st.borderW * v.unit; ctx.lineJoin = 'round'; path(); ctx.stroke(); }
   }
+  if(decorated){
+    ctx.globalAlpha=a0*bgA;ctx.fillStyle=bg;ctx.strokeStyle=bg;ctx.lineWidth=Math.max(2*v.unit,fs*.1);
+    if(st.shape==='marker')ctx.fillRect(x0,y0+h*.35,w,h*.5);
+    else if(st.shape==='underline')ctx.fillRect(x0,y0+h*.82,w,Math.max(3*v.unit,fs*.13));
+    else{
+      const arm=fs*.4;ctx.beginPath();ctx.moveTo(x0+arm,y0);ctx.lineTo(x0,y0);ctx.lineTo(x0,y0+h);ctx.lineTo(x0+arm,y0+h);
+      ctx.moveTo(x0+w-arm,y0);ctx.lineTo(x0+w,y0);ctx.lineTo(x0+w,y0+h);ctx.lineTo(x0+w-arm,y0+h);ctx.stroke();
+    }
+  }
   ctx.globalAlpha = a0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if(curved){
     ctx.fillStyle=fg;ctx.strokeStyle=bg;ctx.lineJoin='round';ctx.lineWidth=fs*(st.haloWidth??.26);
     if(st.shadow){ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=fs*.35;ctx.shadowOffsetY=fs*.08;}
-    for(const g of glyphs){ctx.save();ctx.translate(x+g.x,y+g.y);ctx.rotate(g.angle);if(st.halo)ctx.strokeText(g.char,0,fs*.05);ctx.fillText(g.char,0,fs*.05);ctx.restore();}
+    let count=0;
+    for(const g of glyphs){count+=g.char.length;if(l.revealCount!==undefined&&count>l.revealCount)break;ctx.save();ctx.translate(x+g.x,y+g.y);ctx.rotate(g.angle);if(st.halo)ctx.strokeText(g.char,0,fs*.05);ctx.fillText(g.char,0,fs*.05);ctx.restore();}
     ctx.restore();return;
   }
   const tx = x + ls / 2, ty = y + fs * .05;
-  if (st.halo) { ctx.lineJoin = 'round'; ctx.lineWidth = fs * (st.haloWidth ?? .26); ctx.strokeStyle = bg; ctx.strokeText(text, tx, ty); }
+  let remaining=l.revealCount??Infinity;
+  const visibleLines=lines.map(line=>{const visible=line.slice(0,Math.max(0,remaining));remaining-=line.length+1;return visible;});
+  const lineX=i=>l.revealCount===undefined?tx:tx-ctx.measureText(lines[i]).width/2;
+  if(l.revealCount!==undefined)ctx.textAlign='left';
+  if (st.halo) { ctx.lineJoin = 'round'; ctx.lineWidth = fs * (st.haloWidth ?? .26); ctx.strokeStyle = decorated?'#15212b':bg;for(let i=0;i<lines.length;i++)if(visibleLines[i])ctx.strokeText(visibleLines[i],lineX(i),ty+(i-(lines.length-1)/2)*fs*1.3); }
   if (!boxed && st.shadow) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = fs * .35; ctx.shadowOffsetY = fs * .08; }
-  ctx.fillStyle = fg; ctx.fillText(text, tx, ty);
+  ctx.fillStyle = fg;for(let i=0;i<lines.length;i++)if(visibleLines[i])ctx.fillText(visibleLines[i],lineX(i),ty+(i-(lines.length-1)/2)*fs*1.3);
   ctx.restore();
 }
 const bounce = t => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
@@ -1731,13 +1820,16 @@ function drawPin(ctx, v, geo, th, a, frame, labels) {
   if (a.showLabel) {
     const tall = !a.pinStyle || ['classic','flag'].includes(a.pinStyle);
     const pop = ease('backOut', (t - .45) / .3), offset = showIcon ? -s * (a.pinStyle==='flag'?2.85:tall?2.5:1.1) - 14 * v.unit : 0;
-    if (pop > 0) labels.push({ x: g.x, y: g.y + offset, ground: { X: r.X, Y: r.Y }, groundOffset: { y: offset }, text: pinName(a, r), alpha: alpha * clamp01(pop * 1.5), scale: .9 + .2 * pop });
+    const dx = (a.offsetX ?? 0) * v.unit, dy = (a.offsetY ?? 0) * v.unit;
+    const motion=textAnimationAt(a,frame,pinName(a,r)),lift=(motion?.offsetY||0)*v.unit;
+    if (motion||pop > 0) labels.push({ x: g.x + dx, y: g.y + offset + dy + lift, ground: { X: r.X, Y: r.Y }, groundOffset: { x: dx, y: offset + dy + lift }, connector: !!(dx || dy), text: motion?.text??pinName(a, r), alpha: alpha * (motion?.alpha??clamp01(pop * 1.5)), scale: motion?.scale??(.9 + .2 * pop),revealCount:motion?.revealCount,reserveText:motion?.reserveText });
   }
 }
 
 // Retain labels from projects saved while the standalone label tool was available.
 function queueTextLabel(v, geo, a, frame, labels) {
-  if (!actAlpha(a, frame) || !a.text.trim()) return;
+  const motion=textAnimationAt(a,frame,a.text);
+  if (!actAlpha(a, frame) || (!a.text.trim()&&a.textAnimation!=='counter')) return;
   const p = clamp01(ease(a.easing, actionProgress(a, frame)));
   let x = v.W * (a.x ?? 50) / 100, y = v.H * (a.y ?? 15) / 100;
   if (a.labelPlacement === 'map') {
@@ -1746,7 +1838,8 @@ function queueTextLabel(v, geo, a, frame, labels) {
     x = q.x + (a.offsetX ?? 0) * v.unit; y = q.y + (a.offsetY ?? -24) * v.unit;
   }
   const r = a.labelPlacement === 'map' ? resolveLoc(geo, a.place, v.cx) : null;
-  labels.push({ x, y: y + (1 - p) * 12 * v.unit, ...(r ? { ground: { X: r.X, Y: r.Y }, groundOffset: { x: (a.offsetX ?? 0) * v.unit, y: ((a.offsetY ?? -24) + (1 - p) * 12) * v.unit } } : {}), text: a.text, alpha: p, scale: .94 + .06 * p });
+  const lift=(motion?.offsetY??(1-p)*12)*v.unit;
+  labels.push({ x, y: y + lift, ...(r ? { ground: { X: r.X, Y: r.Y }, groundOffset: { x: (a.offsetX ?? 0) * v.unit, y: (a.offsetY ?? -24)*v.unit+lift }, connector: !!(a.offsetX || a.offsetY) } : {}), text: motion?.text??a.text, alpha: motion?actAlpha(a,frame)*motion.alpha:p, scale: motion?.scale??(.94 + .06 * p),revealCount:motion?.revealCount,reserveText:motion?.reserveText });
 }
 
 // Shared anchors let attacks follow moving objects without changing stored locations.
@@ -1979,7 +2072,7 @@ function checkLabelStyle(s) {
   if (s.shape !== undefined && !Object.hasOwn(LABEL_SHAPES, s.shape)) bad();
   if (s.textPath !== undefined && !['straight','arc'].includes(s.textPath)) bad();
   if (s.placement !== undefined && !['screen', 'map'].includes(s.placement)) bad();
-  for (const [k, lo, hi] of [['size', 6, 240], ['spacing', 0, 40], ['bgAlpha', 0, 1], ['borderW', 0, 8], ['referenceZoom', 0, 14], ['haloWidth', 0, 1], ['curveAngle', -360, 360]]) if (s[k] !== undefined && !num(s[k], lo, hi)) bad();
+  for (const [k, lo, hi] of [['size', 6, 240], ['spacing', 0, 40], ['bgAlpha', 0, 1], ['borderW', 0, 8], ['referenceZoom', 0, 14], ['haloWidth', 0, 1], ['curveAngle', -360, 360], ['wrapWidth', 0, 1200]]) if (s[k] !== undefined && !num(s[k], lo, hi)) bad();
   if (s.scaleMode !== undefined && !['fixed', 'world'].includes(s.scaleMode)) bad();
   for (const k of ['text', 'bg', 'border']) if (s[k] !== undefined && !col(s[k])) bad();
   for (const k of ['italic', 'caps', 'useTheme', 'halo', 'shadow']) if (s[k] !== undefined && typeof s[k] !== 'boolean') bad();
@@ -2074,8 +2167,9 @@ export function validateMapProject(p) {
       for (const k of ['badgeBg', 'badgeBorder']) if (a[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(a[k])) throw Error('Invalid badge color.');
       for (const [k, lo, hi] of [['badgeSides', 3, 12], ['badgeStemLen', 0, 300], ['badgeBorderW', 0, 20], ['badgeZoom', 1, 4], ['badgeX', -100, 100], ['badgeY', -100, 100], ['badgeLabelY', -100, 300]]) if (a[k] !== undefined && !num(a[k], lo, hi)) throw Error('Invalid badge ' + k + '.');
     }
-    if (a.type === 'label') {
-      if (typeof a.text !== 'string' || a.text.length > 160) throw Error('Invalid label text.');
+    if (a.type === 'label' || a.type === 'pin') {
+      validateTextAnimation(a);
+      if (a.type === 'label' && (typeof a.text !== 'string' || a.text.length > 160)) throw Error('Invalid label text.');
       if (a.labelPlacement !== undefined && !['screen', 'map'].includes(a.labelPlacement)) throw Error('Invalid label placement.');
       if (a.labelPlacement === 'map' && !isLoc(a.place)) throw Error('Invalid label location.');
       for (const [k, lo, hi] of [['x', 0, 100], ['y', 0, 100], ['offsetX', -1000, 1000], ['offsetY', -1000, 1000]]) if (a[k] !== undefined && !num(a[k], lo, hi)) throw Error('Invalid label ' + k + '.');

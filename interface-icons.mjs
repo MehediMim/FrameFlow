@@ -26,6 +26,7 @@ const paths = {
   border:'<path d="m4 8 5-4 6 3 5-1-1 12-7 2-7-4Z" stroke-dasharray="3 3"/>',
   highlight:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   pin:'<path d="M18 9c0 5-6 11-6 11S6 14 6 9a6 6 0 1 1 12 0Z"/><circle cx="12" cy="9" r="2"/>',
+  text:'<path d="M4 5h16M12 5v15M8 20h8M4 5v4m16-4v4"/>',
   object:'<path d="m12 3 8 5v8l-8 5-8-5V8Zm0 9 8-4M4 8l8 4v9"/>',
   effect:'<path d="m13 2-8 12h6l-1 8 9-13h-7Z"/>',
   shape:'<path d="M3 19c5 0 4-11 10-11h7m-5-5 5 5-5 5"/>',

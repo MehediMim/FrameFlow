@@ -15,6 +15,24 @@ body.mode-map #mapStudio{display:flex}
 .m-presets button{display:flex;align-items:center;gap:7px;text-align:left;padding:8px 7px;font-size:10px;background:#202428;white-space:normal;line-height:1.2}
 .m-presets b{font-size:15px;font-weight:400;width:16px;color:#9fd3ee;flex:none}
 .add-grid button b{color:var(--accent)}
+.m-text-picker{margin:-14px 0 20px;padding:10px;border:1px solid #425044;border-radius:8px;background:#192024;scroll-margin-top:58px;scroll-margin-bottom:12px}
+.m-text-picker[hidden]{display:none}
+.m-text-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.m-text-picker-head b{font-size:11px}
+.m-text-picker-head button{padding:2px 7px;font-size:16px;background:transparent;border:0}
+.m-text-picker>p{margin:5px 0 10px;font-size:10px;line-height:1.5;color:#a5b2b7}
+.m-text-categories{display:flex;gap:3px;margin:8px 0}
+.m-text-categories>button{flex:1;min-width:0;padding:6px 3px;font-size:10px;background:#232d31}
+.m-text-categories>button[aria-selected="true"]{color:#1a2810;background:var(--accent);border-color:var(--accent)}
+.m-text-styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.m-text-styles>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:76px;padding:7px 4px;white-space:normal;font-size:9px;background:#232d31}
+.m-text-styles>button:hover{border-color:var(--accent);background:#2d393b}
+.m-text-styles>button[hidden]{display:none}
+.m-text-sample{display:flex;align-items:center;justify-content:center;width:100%;min-height:35px;border-radius:3px;padding:3px;font-size:18px;line-height:1.2;overflow:hidden}
+.m-text-sample svg{width:100%;height:36px;overflow:visible}
+.m-text-sample.m-text-marker{background:linear-gradient(transparent 30%,var(--text-accent) 30%,var(--text-accent) 80%,transparent 80%)!important;font-size:15px}
+.m-text-sample.m-text-underline{box-shadow:inset 0 -4px var(--text-accent);font-size:15px}
+.m-text-sample.m-text-bracket{border-left:2px solid var(--text-accent);border-right:2px solid var(--text-accent);font-size:15px}
 .m-item{display:flex;align-items:center;gap:9px;padding:9px 8px;border:1px solid transparent;border-radius:5px;cursor:pointer;margin:3px 0}
 .m-item.selected{border-color:#4f6140;background:#2c3729}
 .m-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

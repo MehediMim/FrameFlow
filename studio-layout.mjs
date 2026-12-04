@@ -1,8 +1,8 @@
 export function installPortraitPreview(canvas) {
-  const area=canvas.closest('.stage-area,.sc-stage,.v-stage');
-  const workspace=canvas.closest('.workspace,.sc-workspace,.v-workspace');
+  const area=canvas.closest('.stage-area,.sc-stage');
+  const workspace=canvas.closest('.workspace,.sc-workspace');
   const timeline=workspace?.nextElementSibling;
-  if(!area||!workspace||!timeline?.matches('.timeline,.sc-timeline,.v-timeline'))return;
+  if(!area||!workspace||!timeline?.matches('.timeline,.sc-timeline'))return;
   // Keep the existing workspace ancestry and event listeners in both layouts.
   const layout=document.createElement('div');layout.className='ff-editor-layout';
   workspace.before(layout);layout.append(workspace,timeline);
@@ -12,9 +12,9 @@ export function installPortraitPreview(canvas) {
   update();
 }
 export function mergePreviewToolbar(root) {
-  const bar=root?.querySelector('.stagebar,.v-preview-bar'),transport=root?.querySelector('.transport,.v-transport');
+  const bar=root?.querySelector('.stagebar'),transport=root?.querySelector('.transport');
   if(!bar||!transport)return;
-  const actions=bar.querySelector('.v-preview-actions')||bar.querySelector(':scope > div'),metadata=bar.querySelector(':scope > span,#vCanvasInfo'),time=transport.querySelector('.time,#vTime');
+  const actions=bar.querySelector(':scope > div'),metadata=bar.querySelector(':scope > span'),time=transport.querySelector('.time');
   if(!actions)return;
   const status=document.createElement('div');status.className='ff-playback-status';
   if(time){time.before(status);status.append(time);}

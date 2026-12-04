@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FrameFlow — Map Animation Studio</title><meta name="description" content="Create animated maps with terrain relief, documentary styling, front lines, routes, regions, objects, keyframes, and video export."><link rel="stylesheet" href="design-tokens.css?v=consistent-editor-1"><link rel="stylesheet" href="style.css?v=sticky-timeline-1"><link rel="stylesheet" href="map.css?v=text-purpose-1"><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FrameFlow — Map Animation Studio</title><meta name="description" content="Create animated maps with terrain relief, documentary styling, front lines, routes, regions, objects, keyframes, and video export."><link rel="stylesheet" href="design-tokens.css?v=charcoal-studios-1"><link rel="stylesheet" href="style.css?v=sticky-timeline-1"><link rel="stylesheet" href="map.css?v=text-purpose-1"><style>
 /* Map Studio color presets; native picker remains available. */
 .ff-palette{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:7px 0 12px;max-width:100%;line-height:1}
 .ff-color-chip{appearance:none;display:inline-block;position:relative;flex:0 0 19px;width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important;margin:0!important;padding:0!important;border:1px solid #ffffff66!important;border-radius:5px!important;background:var(--chip-color)!important;cursor:pointer;box-shadow:0 1px 3px #0004;transition:transform .1s,box-shadow .1s}
@@ -10,7 +10,7 @@
 .two label .ff-palette{margin-top:7px}
 /* Each button has its own tooltip; no dialog or additional settings needed. */
 
-</style><link rel="stylesheet" href="inspector-panels.css?v=neutral-sections-1"><link rel="stylesheet" href="left-panels.css"><link id="ffStudioStyles" rel="stylesheet" href="studio-ui.css?v=map-only-1"><link rel="stylesheet" href="landing-map.css?v=paired-camera-1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&display=swap"><link rel="stylesheet" href="landing-war.css?v=campaign-landing-1"><link rel="stylesheet" href="interface.css?v=map-only-1"><meta name="theme-color" content="#131816"><link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="icon" href="assets/app-icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="assets/app-icon-180.png" sizes="180x180"><link rel="manifest" href="manifest.webmanifest"></head><body class="landing">
+</style><link rel="stylesheet" href="inspector-panels.css?v=neutral-sections-1"><link rel="stylesheet" href="left-panels.css"><link id="ffStudioStyles" rel="stylesheet" href="studio-ui.css?v=map-only-1"><link rel="stylesheet" href="landing-map.css?v=paired-camera-1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&display=swap"><link rel="stylesheet" href="landing-war.css?v=campaign-landing-1"><link rel="stylesheet" href="interface.css?v=thumbnail-studio-1"><link rel="stylesheet" href="map-interface.css?v=charcoal-studios-1"><meta name="theme-color" content="#131816"><link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="icon" href="assets/app-icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="assets/app-icon-180.png" sizes="180x180"><link rel="manifest" href="manifest.webmanifest"></head><body class="landing">
 <style>
 /* Support links for Map Studio and the landing page. */
 .support-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;text-decoration:none;font-weight:700;border:1px solid #b6f36e77;border-radius:7px;background:#b6f36e14;color:#c9fa92;padding:9px 12px;transition:background .2s,border-color .2s}
@@ -34,7 +34,7 @@ body.landing #landing{display:block}
 <section id="landing" aria-label="FrameFlow Map Studio home">
   <nav class="mh-nav" aria-label="Main navigation">
     <a class="mh-brand" href="#home" aria-label="FrameFlow Map Studio home"><span class="mh-brand-mark" aria-hidden="true">◈</span><span>FrameFlow<small>MAP STUDIO <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span></small></span></a>
-    <div class="mh-nav-links"><a href="#acts">Campaign</a><a href="#journeys">Exploration</a><a href="#regions">Conquest</a><a href="#campaign">War</a><a href="#units">Armies</a><a href="#feature-library">All tools</a><a href="guide.html">Animated guide</a><a href="#support">Support</a></div>
+    <div class="mh-nav-links"><a href="#acts">Campaign</a><a href="#journeys">Exploration</a><a href="#regions">Conquest</a><a href="#campaign">War</a><a href="#units">Armies</a><a href="#feature-library">All tools</a><a href="thumbnail.html">Thumbnail Studio</a><a href="guide.html">Animated guide</a><a href="#support">Support</a></div>
     <a class="mh-button mh-button-small mh-primary" href="#map">Open Map Studio <span aria-hidden="true">↗</span></a>
   </nav>
   <main class="mh-main" id="homeContent">
@@ -249,7 +249,7 @@ body.landing #landing{display:block}
 <script type="module" src="landing-showcase.mjs"></script>
 <script type="module" src="landing-war.mjs?v=campaign-landing-1"></script>
 
-<header><a class="brand" id="homeLink" href="#home" title="Back to home" aria-label="FrameFlow home"><span class="logo">◈</span> FrameFlow <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span><small>MAP STUDIO</small></a><nav class="modes" aria-label="Studio"><button data-mode="map" class="on">Map Studio</button></nav><input id="mProjectName" class="map-only" aria-label="Map project name" value="Untitled map"><span id="mSaveState" class="muted map-only">Saved locally</span><button id="mUndo" class="map-only" title="Undo (Ctrl Z)">↶</button><button id="mRedo" class="map-only" title="Redo (Ctrl Shift Z)">↷</button><button id="mOpen" class="map-only">Open</button><button id="mSave" class="map-only">Save project</button><button id="mExport" class="map-only primary">Export video ↗</button></header>
+<header><a class="brand" id="homeLink" href="#home" title="Back to home" aria-label="FrameFlow home"><span class="logo">◈</span> FrameFlow <span class="ff-app-version" aria-label="Version 1.0.0">v1.0.0</span><small>MAP STUDIO</small></a><nav class="modes" aria-label="Studio"><button data-mode="map" class="on">Map Studio</button><a class="studio-link" id="mThumbnailLink" href="thumbnail.html">Thumbnail Studio</a></nav><input id="mProjectName" class="map-only" aria-label="Map project name" value="Untitled map"><span id="mSaveState" class="muted map-only">Saved locally</span><button id="mUndo" class="map-only" title="Undo (Ctrl Z)">↶</button><button id="mRedo" class="map-only" title="Redo (Ctrl Shift Z)">↷</button><button id="mOpen" class="map-only">Open</button><button id="mSave" class="map-only">Save project</button><button id="mExport" class="map-only primary">Export video ↗</button></header>
 <div id="mapStudio">
 <link rel="stylesheet" href="map-storyboard.css">
 <link rel="stylesheet" href="storyboard-ai-copy.css">
@@ -371,7 +371,7 @@ body.landing #landing{display:block}
 <input hidden type="file" id="mProjectFile" accept="application/json,.json">
 <dialog id="mModal"><div id="mModalBody"></div><button id="mCloseModal">Close</button></dialog>
 </div>
-<div id="toast" role="status"></div><script type="module" src="map-ui.js?v=text-animations-1"></script><script type="module" src="audio-reference.mjs?v=add-submenu-1"></script><script type="module">
+<div id="toast" role="status"></div><script type="module" src="map-ui.js?v=thumbnail-studio-1"></script><script type="module" src="audio-reference.mjs?v=add-submenu-1"></script><script type="module">
 // Protect interface text, while preserving normal editing and clipboard use in fields.
 const editable = target => target instanceof Element && !!target.closest('input,textarea,[contenteditable="true"]');
 for (const name of ['copy', 'cut', 'selectstart']) {

@@ -1,0 +1,399 @@
+import { THUMBNAIL_FORMATS,THUMBNAIL_TEMPLATES,THUMBNAIL_PHOTOS,newThumbnailProject,thumbnailLayer,copyThumbnailProject,validateThumbnailProject,thumbnailLayerBox,hitThumbnailLayer } from './thumbnail-project.mjs';
+import { drawThumbnail,prepareThumbnailImages,thumbnailImage } from './thumbnail-renderer.mjs';
+import { importObjectImage } from './map-object-images.mjs';
+import { loadFont,loadFonts,fontStack,fontPickerHtml,bindFontPicker } from './fonts.mjs';
+import { THUMBNAIL_TEXT_PRESETS,layoutThumbnailText } from './thumbnail-text.mjs';
+import { THUMBNAIL_ELEMENTS,THUMBNAIL_ELEMENT_GROUPS,THUMBNAIL_BLEND_MODES,thumbnailElementDefaults,drawThumbnailElement,drawThumbnailTexture } from './thumbnail-elements.mjs';
+import { installThumbnailViewport } from './thumbnail-viewport.mjs';
+import { interfaceIcon } from './interface-icons.mjs';
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const canvas=$('#tCanvas'),ctx=canvas.getContext('2d'),overlay=$('#tOverlay'),oc=overlay.getContext('2d');
+let project=newThumbnailProject(),selected=null,history=[],future=[],drag=null,editing=null,saveTimer,toastTimer,store,revision=0,imageTarget='layer',generation=0,viewport;
+const inspectorSections=new Map(),libraryScroll=new Map();let libraryTab='design';
+const iconPaths={
+  layers:'<path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+  texture:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m5 3-2 2m7-2-7 7m12-7L3 15M20 3 3 20m18-13L7 21M21 12l-9 9m9-4-4 4"/>',
+  select:'<path d="m5 3 14 10-7 1-3 7Z"/>',
+  hand:'<path d="M8 13V6a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-6a2 2 0 0 1 4 0v10c0 4-3 6-7 6-3 0-4-1-6-4l-4-6a2 2 0 0 1 3-2l2 3"/>',
+  leftPanel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M6 7v10"/>',
+  rightPanel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18m3-14v10"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+  unlock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7-3m-3 10v3"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff:'<path d="m3 3 18 18M10 5c6-1 10 5 12 7a20 20 0 0 1-4 5M6 6a24 24 0 0 0-4 6s4 7 10 7a12 12 0 0 0 4-1M10 10a3 3 0 0 0 4 4"/>',
+};
+const icon=name=>iconPaths[name]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`:interfaceIcon(name);
+const textMeasure=document.createElement('canvas').getContext('2d');
+const editBar=document.createElement('div');editBar.id='tTextEditBar';editBar.className='t-text-edit-bar';editBar.hidden=true;
+editBar.innerHTML='<span>Editing text · Ctrl/⌘ + Enter to finish</span><button type="button" id="tTextHighlight">Emphasize selection</button><button type="button" id="tTextDone">Done</button><button type="button" id="tTextCancel">Cancel</button>';
+$('#tStage').before(editBar);
+let mapFrame='';try{mapFrame=sessionStorage.getItem('frameflow-thumbnail-map-frame')||'';}catch{}
+if(!/^data:image\/(png|jpeg|webp);base64,/i.test(mapFrame)||mapFrame.length>3e6)mapFrame='';
+const current=()=>project.layers.find(l=>l.id===selected);
+function toast(message){$('#tToast').textContent=message;$('#tToast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#tToast').hidden=true,3500);}
+function checkpoint(keepEditor=false){if(editing&&!keepEditor)finishTextEditing(true);history.push(copyThumbnailProject(project));if(history.length>40)history.shift();future=[];}
+function updateHistory(){$('#tUndo').disabled=!history.length;$('#tRedo').disabled=!future.length;}
+function openStore(){return new Promise((resolve,reject)=>{const request=indexedDB.open('frameflow-thumbnail-v1',1);request.onupgradeneeded=()=>request.result.createObjectStore('projects');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+function readProject(){return new Promise((resolve,reject)=>{const request=store.transaction('projects').objectStore('projects').get('latest');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+async function persist(){
+  const version=revision,snapshot=copyThumbnailProject(project);
+  try{
+    if(!store)throw Error('Browser storage is unavailable.');
+    await new Promise((resolve,reject)=>{const tx=store.transaction('projects','readwrite');tx.objectStore('projects').put(snapshot,'latest');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    if(version===revision)$('#tSaveState').textContent='Saved on this device';
+  }catch{if(version===revision)$('#tSaveState').textContent='Use Save project to keep a backup';}
+}
+function changed({inspector=true}={}){
+  revision++;$('#tSaveState').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);
+  draw();renderLayers();updateHistory();if(inspector)renderInspector();
+}
+function select(id){if(editing)finishTextEditing(true);selected=id;if(id)setPanelVisibility('properties',true);renderLayers();renderInspector();drawOverlay();}
+function fitPreview(){
+  viewport?.update();
+}
+function draw(){
+  for(const c of [canvas,overlay]){if(c.width!==project.width)c.width=project.width;if(c.height!==project.height)c.height=project.height;}
+  drawThumbnail(ctx,editing?{...project,layers:project.layers.map(l=>l.id===editing.id?{...l,visible:false}:l)}:project);fitPreview();drawOverlay();
+  const small=$('#tSmallPreview');small.height=Math.round(small.width*project.height/project.width);const sc=small.getContext('2d');
+  if(editing){sc.save();sc.scale(small.width/project.width,small.height/project.height);drawThumbnail(sc,project);sc.restore();}else sc.drawImage(canvas,0,0,small.width,small.height);
+}
+function drawOverlay(){
+  oc.clearRect(0,0,overlay.width,overlay.height);const l=current();if(!l||!l.visible||l.locked)return;
+  const b=thumbnailLayerBox(project,l),u=project.width/Math.max(1,overlay.getBoundingClientRect().width);
+  oc.save();oc.translate(b.x,b.y);oc.rotate(l.rotation*Math.PI/180);oc.strokeStyle='#b6f36e';oc.fillStyle='#19251b';oc.lineWidth=1.5*u;oc.setLineDash([5*u,4*u]);oc.strokeRect(-b.w/2,-b.h/2,b.w,b.h);oc.setLineDash([]);
+  for(const x of [-b.w/2,b.w/2])for(const y of [-b.h/2,b.h/2]){oc.fillRect(x-4*u,y-4*u,8*u,8*u);oc.strokeRect(x-4*u,y-4*u,8*u,8*u);}
+  oc.restore();
+  if(drag?.guideX||drag?.guideY){oc.save();oc.strokeStyle='#b6f36e99';oc.lineWidth=u;oc.beginPath();if(drag.guideX){oc.moveTo(project.width/2,0);oc.lineTo(project.width/2,project.height);}if(drag.guideY){oc.moveTo(0,project.height/2);oc.lineTo(project.width,project.height/2);}oc.stroke();oc.restore();}
+}
+function updateTextEditor(){
+  if(!editing)return;const l=project.layers.find(l=>l.id===editing.id);if(!l)return;
+  const b=thumbnailLayerBox(project,l),unit=project.width/1280,k=canvas.getBoundingClientRect().width/project.width,layout=layoutThumbnailText(textMeasure,l,b.w,b.h,unit),s=editing.input.style;
+  Object.assign(editing.element.style,{left:l.x+'%',top:l.y+'%',width:l.w+'%',height:l.h+'%',transform:`translate(-50%,-50%) rotate(${l.rotation}deg)`});
+  Object.assign(s,{fontFamily:fontStack(l.font),fontWeight:String(l.weight),fontStyle:l.italic?'italic':'normal',fontSize:layout.fontSize*k+'px',lineHeight:layout.lineHeight*k+'px',letterSpacing:(l.letterSpacing??0)*unit*k+'px',textAlign:l.align,color:l.color,textTransform:l.textCase==='upper'?'uppercase':l.textCase==='lower'?'lowercase':'none',paddingLeft:layout.padding*k+'px',paddingRight:layout.padding*k+'px',paddingTop:Math.max(0,(layout.firstY+b.h/2-layout.lineHeight/2)*k)+'px',opacity:String(l.opacity)});
+}
+function startTextEditing(l){
+  if(!l||l.type!=='text')return;if(editing)finishTextEditing(true);select(l.id);
+  const element=document.createElement('div');element.className='t-inline-text';
+  const input=document.createElement('textarea');input.id='tInlineText';input.maxLength=500;input.spellcheck=false;input.setAttribute('aria-label','Edit text on canvas');input.value=l.text;element.append(input);canvas.parentElement.append(element);
+  const session={id:l.id,element,input,snapshot:copyThumbnailProject(project),history:[...history],future:[...future],changed:false};editing=session;editBar.hidden=false;
+  input.oninput=()=>{
+    if(editing!==session)return;
+    if(!session.changed){checkpoint(true);session.changed=true;}
+    l.text=input.value;const field=$('#tInspector [data-field="text"]');if(field)field.value=l.text;changed({inspector:false});
+  };
+  input.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finishTextEditing(false);overlay.focus();}
+    else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();e.stopPropagation();finishTextEditing(true);overlay.focus();}
+    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();finishTextEditing(true);saveProject();}
+  };
+  draw();input.focus({preventScroll:true});input.select();
+}
+function finishTextEditing(save=true){
+  const session=editing;if(!session)return;editing=null;session.element.remove();editBar.hidden=true;
+  if(!save){project=session.snapshot;history=session.history;future=session.future;selected=session.id;}
+  if(session.changed||!save)changed();else{draw();renderInspector();}
+}
+$('#tTextDone').onclick=()=>{finishTextEditing(true);overlay.focus();};$('#tTextCancel').onclick=()=>{finishTextEditing(false);overlay.focus();};
+$('#tTextHighlight').onmousedown=e=>e.preventDefault();
+$('#tTextHighlight').onclick=()=>{
+  if(!editing)return;const session=editing,l=current(),selection=session.input.value.slice(session.input.selectionStart,session.input.selectionEnd).trim();
+  if(!selection){toast('Select the words you want to emphasize first.');return;}
+  const phrases=[...new Set([...(l.highlightText||'').split('|'),...selection.split(/\r?\n/)].map(s=>s.trim()).filter(Boolean))].join(' | ');
+  if(phrases.length>150){toast('Use shorter emphasis phrases, or clear the existing phrases first.');return;}
+  if(!session.changed){checkpoint(true);session.changed=true;}l.highlightText=phrases;changed({inspector:false});renderInspector();toast('Selected words emphasized. Click Done to preview.');session.input.focus({preventScroll:true});
+};
+overlay.ondblclick=e=>{const p=point(e),l=hitThumbnailLayer(project,p.x,p.y);if(l?.type==='text'){e.preventDefault();startTextEditing(l);}};
+function renderLayers(){
+  $('#tLayerCount').textContent=project.layers.length;
+  $('#tLayers').innerHTML=project.layers.length?[...project.layers].reverse().map(l=>`<div class="t-layer ${l.id===selected?'selected':''} ${l.visible?'':'is-hidden'}"><button type="button" data-select="${esc(l.id)}" title="${esc(l.name)}" aria-pressed="${l.id===selected}"><span class="t-layer-icon">${icon({text:'text',image:'snapshot',texture:'texture'}[l.type]||'shape')}</span><span class="t-layer-name">${esc(l.name)}</span></button><button type="button" data-lock="${esc(l.id)}" aria-label="${l.locked?'Unlock':'Lock'} ${esc(l.name)}" aria-pressed="${!!l.locked}" title="${l.locked?'Unlock':'Lock'} layer">${icon(l.locked?'lock':'unlock')}</button><button type="button" data-visible="${esc(l.id)}" aria-label="${l.visible?'Hide':'Show'} ${esc(l.name)}" aria-pressed="${l.visible}" title="${l.visible?'Hide':'Show'} layer">${icon(l.visible?'eye':'eyeOff')}</button></div>`).join(''):'<p class="t-help">Your layers will appear here. Add text, a photo, or an element to begin.</p>';
+  $$('#tLayers [data-select]').forEach(button=>button.onclick=()=>select(button.dataset.select));
+  $$('#tLayers [data-lock]').forEach(button=>button.onclick=()=>{checkpoint();const l=project.layers.find(l=>l.id===button.dataset.lock);l.locked=!l.locked;changed();});
+  $$('[data-visible]').forEach(button=>button.onclick=()=>{checkpoint();const l=project.layers.find(l=>l.id===button.dataset.visible);l.visible=!l.visible;changed();});
+}
+const number=(field,title,value,min,max,step=1)=>`<label>${title}<input data-field="${field}" type="number" value="${Number(value.toFixed(2))}" min="${min}" max="${max}" step="${step}"></label>`;
+const color=(field,title,value)=>`<label>${title}<input data-field="${field}" type="color" value="${value}"></label>`;
+const check=(field,title,value)=>`<label class="t-chk"><input data-field="${field}" type="checkbox" ${value?'checked':''}>${title}</label>`;
+const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+function elementFields(l){
+  const spec=THUMBNAIL_ELEMENTS[l.element],texture=l.type==='texture',organic=spec.group==='brush'||['rough-circle','burst','grain','paper','dust','scratches','linen'].includes(l.element);
+  let html=options('element',texture?'Texture style':'Element style',l.element,Object.entries(THUMBNAIL_ELEMENTS).filter(([,s])=>s.group===spec.group).map(([key,s])=>[key,s.name]))+color('fill',texture?'Texture color':'Ink color',l.fill);
+  if(texture)html+=number('opacity','Intensity',l.opacity,0,1,.05)+options('blendMode','Blend with photograph',l.blendMode,Object.entries(THUMBNAIL_BLEND_MODES))+'<div class="t-two">'+number('textureScale','Texture scale',l.textureScale,.25,4,.1)+number('textureDensity','Density',l.textureDensity,.05,1,.05)+'</div><p class="t-help">Textures start locked. Select them in Layers to edit; unlock to move or resize.</p>';
+  else{
+    if(!['question','exclamation','sparkle','swoosh-arrow'].includes(l.element))html+=number('elementWeight','Stroke weight',l.elementWeight,.4,3,.1);
+    if(organic||l.element.includes('underline'))html+=number('roughness','Hand-drawn character',l.roughness,0,1,.05);
+    html+='<div class="t-two">'+check('flipX','Flip horizontally',l.flipX)+check('flipY','Flip vertically',l.flipY)+'</div>';
+  }
+  if(organic)html+='<button type="button" data-element-variation class="t-full">Try another variation</button>';
+  return html;
+}
+function photoFields(photo,prefix=''){
+  return '<h2>Photo crop</h2><div class="t-two">'+number(prefix+'focusX','Horizontal crop',photo.focusX??50,0,100)+number(prefix+'focusY','Vertical crop',photo.focusY??50,0,100)+'</div>'
+    +number(prefix+'zoom','Photo zoom',photo.zoom??1,1,4,.05)
+    +'<h2>Image adjustments</h2>'+number(prefix+'brightness','Brightness',photo.brightness??1,.25,2,.05)+number(prefix+'contrast','Contrast',photo.contrast??1,.25,2,.05)+number(prefix+'saturation','Saturation (0 = B&W)',photo.saturation??1,0,2,.05);
+}
+function textFields(l){
+  const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${n}</option>`).join('')}</select></label>`;
+  return '<button type="button" data-edit-canvas class="t-full">Edit text on canvas</button><p class="t-help">Double-click the text in your design to type directly.</p>'
+    +'<div class="t-text-presets" role="group" aria-label="Text styles">'+Object.entries(THUMBNAIL_TEXT_PRESETS).map(([key,p])=>`<button type="button" data-text-preset="${key}">${p.name}</button>`).join('')+'</div>'
+    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label><h2>Typography</h2>`+fontPickerHtml('tFont','Font',l.font)
+    +'<div class="t-two">'+number('fontSize','Text size',l.fontSize,8,400)+color('color','Text color',l.color)+'</div>'
+    +'<div class="t-two">'+options('weight','Weight',String(l.weight),[[400,'Regular'],[600,'Semibold'],[700,'Bold'],[800,'Extra bold']].map(([v,n])=>[String(v),n]))+options('align','Alignment',l.align,[['left','Left'],['center','Center'],['right','Right']])+'</div>'
+    +'<div class="t-two">'+options('verticalAlign','Vertical alignment',l.verticalAlign||'middle',[['top','Top'],['middle','Middle'],['bottom','Bottom']])+options('textCase','Letter case',l.textCase||'none',[['none','As typed'],['upper','UPPERCASE'],['lower','lowercase']])+'</div>'
+    +'<div class="t-two">'+number('lineHeight','Line spacing',l.lineHeight??1.1,.7,2.5,.05)+number('letterSpacing','Letter spacing',l.letterSpacing??0,-5,30,.25)+'</div>'
+    +check('autoFit','Fit text to its frame',l.autoFit!==false)+check('italic','Italic',l.italic)+check('underline','Underline',!!l.underline)
+    +'<h2>Emphasize words</h2>'+`<label>Words or phrases<input data-field="highlightText" value="${esc(l.highlightText||'')}" maxlength="150" placeholder="e.g. important | new discovery"></label>`
+    +'<div class="t-two">'+options('highlightMode','Emphasis',l.highlightMode||'color',[['color','Text color'],['marker','Background marker']])+color('highlightColor','Accent color',l.highlightColor||'#ffd166')+'</div>'
+    +'<p class="t-help">Emphasizes every matching phrase. Separate phrases with |.</p>'
+    +'<h2>Text background</h2>'+check('box','Background behind the text',!!l.box)
+    +(l.box?color('boxColor','Background color',l.boxColor||'#111111')+'<div class="t-two">'+number('boxOpacity','Opacity',l.boxOpacity??.7,0,1,.05)+number('boxPadding','Padding',l.boxPadding??12,0,60)+'</div>':'')
+    +'<h2>Text shadow</h2>'+check('shadow','Text shadow',l.shadow)
+    +(l.shadow?color('shadowColor','Shadow color',l.shadowColor||'#000000')+'<div class="t-two">'+number('shadowOpacity','Opacity',l.shadowOpacity??.6,0,1,.05)+number('shadowBlur','Softness',l.shadowBlur??8,0,80)+'</div><div class="t-two">'+number('shadowX','Horizontal offset',l.shadowX??0,-80,80)+number('shadowY','Vertical offset',l.shadowY??2,-80,80)+'</div>':'')
+    +'<h2>Place on canvas</h2><div class="t-text-placement" role="group" aria-label="Place text on canvas">'+[['top-left','Top left'],['top-center','Top center'],['top-right','Top right'],['middle-left','Middle left'],['middle-center','Center'],['middle-right','Middle right'],['bottom-left','Bottom left'],['bottom-center','Bottom center'],['bottom-right','Bottom right']].map(([value,title])=>`<button type="button" data-text-place="${value}">${title}</button>`).join('')+'</div>';
+}
+function renderInspector(){
+  const l=current(),box=$('#tInspector'),scroll=box.dataset.layer===(l?.id||'canvas')?box.scrollTop:0;box.dataset.layer=l?.id||'canvas';$('#tInspectorTitle').textContent=l?({text:'Text',image:'Image',element:'Element',texture:'Texture'}[l.type]||'Shape'):'Design settings';$('#tDeselect').hidden=!l;
+  if(!l){
+    box.innerHTML='<p class="t-help">Use a real photo or screenshot as the background. Keep the headline short and let the image tell the story.</p>'
+      +'<button type="button" data-background-image class="t-full">Choose your photograph</button>'
+      +(project.background.source?photoFields(project.background,'background.')
+        +'<h2>Headline readability</h2><label>Soft shading<select data-field="background.scrim">'+[['none','None'],['bottom','Along the bottom'],['left','Along the left']].map(([v,n])=>`<option value="${v}" ${v===(project.background.scrim||'none')?'selected':''}>${n}</option>`).join('')+'</select></label>'
+        +number('background.scrimOpacity','Shading strength',project.background.scrimOpacity??.65,0,1,.05)+number('background.dim','Overall darkness',project.background.dim,0,.9,.05)+'<button type="button" data-remove-background class="t-full">Remove background image</button>'
+        :color('background.color','Canvas color',project.background.color)+check('background.gradient','Gradient',project.background.gradient)+(project.background.gradient?color('background.endColor','Second color',project.background.endColor):''))
+      +'<p class="t-help">Projects save automatically on this device. Save project downloads a backup with your uploaded images embedded.</p>';
+    box.querySelector('[data-background-image]').onclick=()=>{imageTarget='background';$('#tImageFile').click();};
+    const remove=box.querySelector('[data-remove-background]');if(remove)remove.onclick=()=>{checkpoint();project.background.source='';changed();};
+  }else{
+    let html=`<label>Layer name<input data-field="name" value="${esc(l.name)}" maxlength="100"></label>`;
+    if(l.type==='text')html+=textFields(l);
+    else if(l.type==='image')html+=`<button type="button" data-replace-image class="t-full">Replace photograph</button><label>Image fit<select data-field="fit"><option value="cover" ${l.fit==='cover'?'selected':''}>Fill frame (crop)</option><option value="contain" ${l.fit==='contain'?'selected':''}>Show whole image</option></select></label>`+photoFields(l);
+    else if(l.type==='element'||l.type==='texture')html+=elementFields(l);
+    else html+=color('fill','Shape color',l.fill==='transparent'?'#b6f36e':l.fill)+`<label class="t-chk"><input data-no-fill type="checkbox" ${l.fill==='transparent'?'checked':''}>Outline only</label>`;
+    if(!['element','texture'].includes(l.type))html+='<h2>Outline</h2><div class="t-two">'+color('stroke','Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
+    html+='<h2>Position & size</h2><div class="t-two">'+number('x','Horizontal (%)',l.x,-100,200,.1)+number('y','Vertical (%)',l.y,-100,200,.1)+number('w','Width (%)',l.w,1,300,.1)+number('h','Height (%)',l.h,1,300,.1)+'</div>'
+      +number('rotation','Rotation',l.rotation,-180,180)+(l.type==='texture'?'':number('opacity','Opacity',l.opacity,0,1,.05))+check('locked','Lock layer on canvas',!!l.locked)
+      +'<div class="t-actions"><button type="button" data-layer-action="front">To front</button><button type="button" data-layer-action="back">To back</button><button type="button" data-layer-action="duplicate">Duplicate</button><button type="button" data-layer-action="delete" class="t-danger">Delete</button></div>'
+      +'<p class="t-help">Hold Shift while resizing to keep proportions. Use To back to put a brush mark behind your text.</p>';
+    box.innerHTML=html;
+    const variation=box.querySelector('[data-element-variation]');if(variation)variation.onclick=()=>{checkpoint();l.seed=(l.seed+7919)%1000000000;changed();};
+    if(l.type==='text'){
+      bindFontPicker('tFont',font=>{checkpoint();l.font=font;loadFont(font).then(draw);changed();});
+      box.querySelector('[data-edit-canvas]').onclick=()=>startTextEditing(l);
+      box.querySelectorAll('[data-text-preset]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();});
+      box.querySelectorAll('[data-text-place]').forEach(button=>button.onclick=()=>{
+        checkpoint();const [vertical,horizontal]=button.dataset.textPlace.split('-'),angle=l.rotation*Math.PI/180,b=thumbnailLayerBox(project,l);
+        const width=(Math.abs(Math.cos(angle))*b.w+Math.abs(Math.sin(angle))*b.h)/project.width*100,height=(Math.abs(Math.sin(angle))*b.w+Math.abs(Math.cos(angle))*b.h)/project.height*100;
+        l.x=width>92?50:horizontal==='left'?4+width/2:horizontal==='right'?96-width/2:50;
+        l.y=height>92?50:vertical==='top'?4+height/2:vertical==='bottom'?96-height/2:50;changed();
+      });
+    }
+    const replace=box.querySelector('[data-replace-image]');if(replace)replace.onclick=()=>{imageTarget=l.id;$('#tImageFile').click();};
+    const noFill=box.querySelector('[data-no-fill]');if(noFill)noFill.onchange=()=>{checkpoint();l.fill=noFill.checked?'transparent':'#b6f36e';changed();};
+    box.querySelectorAll('[data-layer-action]').forEach(button=>button.onclick=()=>layerAction(button.dataset.layerAction));
+  }
+  box.querySelectorAll('[data-field]').forEach(input=>{
+    let editing=false;
+    const update=commit=>{
+      const key=input.dataset.field,background=key.startsWith('background.'),object=background?project.background:l,field=background?key.split('.')[1]:key;
+      if(!object)return;
+      if(!editing){checkpoint();editing=true;}
+      let value=input.type==='checkbox'?input.checked:['number','range'].includes(input.type)?clamp(Number(input.value)||0,Number(input.min),Number(input.max)):input.value;
+      if(field==='weight')value=Number(value);
+      if(field==='element'&&object.name===THUMBNAIL_ELEMENTS[object.element]?.name)object.name=THUMBNAIL_ELEMENTS[value].name;
+      object[field]=value;
+      if(commit){editing=false;changed();}else{draw();renderLayers();updateHistory();revision++;$('#tSaveState').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
+    };
+    if(['text','color','range','textarea'].includes(input.type)||input.tagName==='TEXTAREA')input.oninput=()=>update(false);
+    input.onchange=()=>update(true);
+  });
+  groupInspectorSections(box);box.scrollTop=scroll;
+}
+function groupInspectorSections(box){
+  let body=null;
+  for(const child of [...box.children]){
+    if(child.tagName==='H2'){
+      const title=child.textContent,key=(current()?.type||'canvas')+':'+title,section=document.createElement('details'),summary=document.createElement('summary');
+      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Typography','Photo crop','Headline readability'].includes(title);summary.textContent=title;
+      body=document.createElement('div');body.className='t-inspector-section-body';section.append(summary,body);child.replaceWith(section);
+      section.ontoggle=()=>{if(section.isConnected)inspectorSections.set(key,section.open);};
+    }else if(child.classList.contains('t-actions'))body=null;
+    else if(body)body.append(child);
+  }
+}
+function layerAction(action){
+  const l=current();if(!l)return;
+  if(action==='duplicate'&&project.layers.length>=60){toast('A thumbnail supports up to 60 layers.');return;}
+  checkpoint();const index=project.layers.indexOf(l);
+  if(action==='delete'){project.layers.splice(index,1);selected=null;}
+  else if(action==='duplicate'){const copy={...l,id:crypto.randomUUID(),name:(l.name+' copy').slice(0,100),x:l.type==='texture'?l.x:clamp(l.x+3,-100,200),y:l.type==='texture'?l.y:clamp(l.y+3,-100,200)};project.layers.splice(index+1,0,copy);selected=copy.id;}
+  else{project.layers.splice(index,1);action==='front'?project.layers.push(l):project.layers.unshift(l);}
+  changed();
+}
+function addLayer(type,extra={}){if(project.layers.length>=60){toast('A thumbnail supports up to 60 layers.');return;}checkpoint();const l=thumbnailLayer(type,extra);project.layers.push(l);selected=l.id;setPanelVisibility('properties',true);changed();}
+function applyTemplate(id){
+  checkpoint();const next=newThumbnailProject(id);next.width=project.width;next.height=project.height;next.name=project.name;
+  if(project.background.source.startsWith('data:')){
+    next.background={...next.background,source:project.background.source,dim:project.background.dim};
+    const photo=next.layers.find(l=>l.type==='image');if(photo)photo.source=project.background.source;
+  }
+  project=next;generation++;selected=null;changed();prepareThumbnailImages(project).then(draw).catch(()=>toast('A sample photo could not load. Choose your own photograph.'));loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);toast('Photo layout applied. Replace the sample with your own photograph.');
+}
+function undo(redo=false){if(editing)finishTextEditing(true);const from=redo?future:history,to=redo?history:future;if(!from.length)return;to.push(copyThumbnailProject(project));project=from.pop();generation++;selected=null;syncProject();changed();prepareThumbnailImages(project).then(draw).catch(()=>toast('An image could not be restored.'));}
+function syncProject(){
+  $('#tName').value=project.name;const format=`${project.width},${project.height}`;
+  if(![...$('#tFormat').options].some(o=>o.value===format))$('#tFormat').add(new Option(`Custom · ${project.width} × ${project.height}`,format));
+  $('#tFormat').value=format;document.title=project.name+' — Thumbnail Studio';
+}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+const filename=()=>project.name.replace(/[^a-z\d _-]/gi,'').trim()||'thumbnail';
+function saveProject(){if(editing)finishTextEditing(true);validateThumbnailProject(project);download(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),filename()+'.framethumb.json');toast('Project backup downloaded.');}
+async function exportImage(){
+  if(editing)finishTextEditing(true);
+  const button=$('#tExport');button.disabled=true;button.textContent='Exporting…';
+  try{
+    const snapshot=copyThumbnailProject(project);validateThumbnailProject(snapshot);
+    await prepareThumbnailImages(snapshot);await loadFonts(snapshot.layers.filter(l=>l.type==='text').map(l=>l.font));
+    const output=document.createElement('canvas');output.width=snapshot.width;output.height=snapshot.height;drawThumbnail(output.getContext('2d'),snapshot);
+    const type=$('#tExportType').value,blob=await new Promise(resolve=>output.toBlob(resolve,type,.94));if(!blob)throw Error('Image export failed.');
+    download(blob,(snapshot.name.replace(/[^a-z\d _-]/gi,'').trim()||'thumbnail')+(type==='image/jpeg'?'.jpg':'.png'));toast(`Exported ${snapshot.width} × ${snapshot.height} ${type==='image/jpeg'?'JPEG':'PNG'}.`);
+  }catch(error){toast(error.message);}finally{button.disabled=false;button.textContent='Export image';}
+}
+const point=e=>{const r=overlay.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*project.width,y:(e.clientY-r.top)/r.height*project.height};};
+function resizeCorner(l,p){
+  if(!l?.visible||l.locked)return null;
+  const b=thumbnailLayerBox(project,l),a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),tolerance=10*project.width/Math.max(1,overlay.clientWidth);
+  for(const sx of [-1,1])for(const sy of [-1,1]){
+    const x=sx*b.w/2,y=sy*b.h/2,q={x:b.x+x*c-y*s,y:b.y+x*s+y*c};
+    if(Math.hypot(p.x-q.x,p.y-q.y)<tolerance)return{sx,sy,anchor:{x:b.x-x*c+y*s,y:b.y-x*s-y*c}};
+  }
+  return null;
+}
+overlay.onpointerdown=e=>{
+  if(e.button!==0)return;
+  const p=point(e),corner=resizeCorner(current(),p),l=corner?current():hitThumbnailLayer(project,p.x,p.y);
+  select(l?.id||null);if(!l)return;
+  e.preventDefault();overlay.focus({preventScroll:true});drag={id:l.id,pointer:e.pointerId,start:p,original:{...l},corner,changed:false};overlay.setPointerCapture(e.pointerId);
+};
+overlay.onpointermove=e=>{
+  const p=point(e);
+  if(!drag){overlay.style.cursor=resizeCorner(current(),p)?'nwse-resize':hitThumbnailLayer(project,p.x,p.y)?'grab':'default';return;}
+  if(e.pointerId!==drag.pointer)return;
+  const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(!drag.changed&&Math.hypot(dx,dy)<3*project.width/Math.max(1,overlay.clientWidth))return;
+  if(!drag.changed){checkpoint();drag.changed=true;}
+  const l=current(),o=drag.original;if(!l)return;
+  if(drag.corner){
+    const {sx,sy,anchor}=drag.corner,a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),X=p.x-anchor.x,Y=p.y-anchor.y;
+    let w=clamp(sx*(X*c+Y*s),project.width*.01,project.width*3),h=clamp(sy*(-X*s+Y*c),project.height*.01,project.height*3);
+    if(e.shiftKey){const ratio=o.w*project.width/(o.h*project.height);h=w/ratio;h=clamp(h,project.height*.01,project.height*3);w=h*ratio;}
+    l.w=clamp(w/project.width*100,1,300);l.h=clamp(h/project.height*100,1,300);l.x=clamp((anchor.x+sx*w/2*c-sy*h/2*s)/project.width*100,-100,200);l.y=clamp((anchor.y+sx*w/2*s+sy*h/2*c)/project.height*100,-100,200);
+    if(l.type==='text')l.fontSize=clamp(o.fontSize*Math.min(l.w/o.w,l.h/o.h),8,400);
+  }else{
+    l.x=clamp(o.x+dx/project.width*100,-100,200);l.y=clamp(o.y+dy/project.height*100,-100,200);
+    const tolerance=8*project.width/Math.max(1,overlay.clientWidth);drag.guideX=Math.abs(l.x-50)*project.width/100<tolerance;drag.guideY=Math.abs(l.y-50)*project.height/100<tolerance;
+    if(drag.guideX)l.x=50;if(drag.guideY)l.y=50;
+  }
+  draw();
+};
+const finishDrag=e=>{if(!drag||e.pointerId!==drag.pointer)return;const moved=drag.changed;drag=null;if(overlay.hasPointerCapture(e.pointerId))overlay.releasePointerCapture(e.pointerId);if(moved)changed();else drawOverlay();};
+overlay.onpointerup=finishDrag;overlay.onpointercancel=finishDrag;
+
+$('#tUndo').onclick=()=>undo();$('#tRedo').onclick=()=>undo(true);$('#tDeselect').onclick=()=>select(null);
+$('#tName').onchange=e=>{checkpoint();project.name=e.target.value.trim().slice(0,100)||'Untitled thumbnail';syncProject();changed({inspector:false});};
+$('#tFormat').innerHTML=THUMBNAIL_FORMATS.map(([value,title])=>`<option value="${value}">${title}</option>`).join('');
+$('#tFormat').onchange=e=>{checkpoint();[project.width,project.height]=e.target.value.split(',').map(Number);changed();};
+const addText=preset=>{const p=THUMBNAIL_TEXT_PRESETS[preset];addLayer('text',{...p.style,text:p.sample,name:p.name,w:64,h:preset==='headline'?28:preset==='subtitle'?18:12});};
+$('#tAddText').textContent='Headline';$('#tAddText').onclick=()=>addText('headline');
+$('#tAddSubtitle').onclick=()=>addText('subtitle');$('#tAddCaption').onclick=()=>addText('caption');
+$('#tTextStyles').innerHTML=['editorial','kicker'].map(key=>`<button type="button" data-add-text-style="${key}" style="font-family:${THUMBNAIL_TEXT_PRESETS[key].style.font};${key==='editorial'?'font-size:20px':'letter-spacing:2px;font-size:11px'}">${key==='editorial'?'Editorial title':'SMALL LABEL'}</button>`).join('');
+$$('[data-add-text-style]').forEach(button=>button.onclick=()=>addText(button.dataset.addTextStyle));
+$('#tAddRect').onclick=()=>addLayer('rect',{w:48,h:30});$('#tAddCircle').onclick=()=>addLayer('circle',{w:30,h:53.33,fill:'transparent',stroke:'#ffd166',strokeWidth:10});$('#tAddArrow').onclick=()=>addLayer('arrow',{w:32,h:14,fill:'#ffd166'});
+$('#tAddImage').onclick=()=>{imageTarget='layer';$('#tImageFile').click();};
+$('#tPhotoStart').onclick=()=>{imageTarget='background';$('#tImageFile').click();};
+$('#tElementCategory').innerHTML='<option value="">All elements</option>'+Object.entries(THUMBNAIL_ELEMENT_GROUPS).filter(([key])=>key!=='textures').map(([key,name])=>`<option value="${key}">${name}</option>`).join('');
+function renderElementLibrary(texture=false){
+  const search=$(texture?'#tTextureSearch':'#tElementSearch').value.trim().toLowerCase(),category=texture?'textures':$('#tElementCategory').value,grid=$(texture?'#tTextures':'#tElements');
+  const entries=Object.entries(THUMBNAIL_ELEMENTS).filter(([key,s])=>(s.group==='textures')===texture&&(!category||category===s.group)&&(!search||`${key} ${s.name} ${THUMBNAIL_ELEMENT_GROUPS[s.group]}`.toLowerCase().includes(search)));
+  grid.innerHTML=entries.length?entries.map(([key,s])=>`<button type="button" data-add-element="${key}" title="Add ${s.name}"><canvas width="160" height="${texture?120:90}" aria-hidden="true"></canvas><span>${s.name}</span></button>`).join(''):`<p class="t-help">No matching ${texture?'textures':'elements'}. Try another search.</p>`;
+  grid.querySelectorAll('[data-add-element]').forEach(button=>{
+    const key=button.dataset.addElement,spec=THUMBNAIL_ELEMENTS[key],c=button.querySelector('canvas'),context=c.getContext('2d'),l=thumbnailLayer(spec.group==='textures'?'texture':'element',thumbnailElementDefaults(key));
+    const gradient=context.createLinearGradient(0,0,160,c.height);gradient.addColorStop(0,texture?'#686b69':'#30343a');gradient.addColorStop(1,texture?'#303435':'#25282d');context.fillStyle=gradient;context.fillRect(0,0,160,c.height);context.translate(80,c.height/2);
+    if(l.type==='texture'){context.globalAlpha=.65;drawThumbnailTexture(context,{...l,blendMode:'overlay'}, {w:160,h:c.height},1);}
+    else{
+      const k=Math.min(138/(spec.w*1.6),68/(spec.h*.9));context.globalAlpha=l.opacity;drawThumbnailElement(context,l,{w:spec.w*1.6*k,h:spec.h*.9*k});
+    }
+    button.onclick=()=>addLayer(l.type,thumbnailElementDefaults(key));
+  });
+}
+$('#tElementSearch').oninput=()=>renderElementLibrary();$('#tElementCategory').onchange=()=>renderElementLibrary();$('#tTextureSearch').oninput=()=>renderElementLibrary(true);
+function setPanelVisibility(name,visible){
+  $('.t-workspace').classList.toggle(name+'-collapsed',!visible);
+  const button=$(name==='library'?'#tToggleLibrary':'#tToggleProperties'),label=(visible?(name==='library'?'Collapse':'Hide'):(name==='library'?'Expand':'Show'))+' '+(name==='library'?'library':'properties');
+  button.setAttribute('aria-expanded',String(visible));button.setAttribute('aria-label',label);button.title=label;
+}
+function openLibrary(tab,focus=false){
+  libraryScroll.set(libraryTab,$('.t-library-body').scrollTop);libraryTab=tab;setPanelVisibility('library',true);
+  $$('[data-library-tab]').forEach(button=>{const active=button.dataset.libraryTab===tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;if(active&&focus)button.focus({preventScroll:true});});
+  $$('[data-library-panel]').forEach(panel=>panel.hidden=panel.dataset.libraryPanel!==tab);
+  $('.t-library-body').scrollTop=libraryScroll.get(tab)||0;
+  if(tab==='elements'||tab==='textures')renderElementLibrary(tab==='textures');
+}
+const tabIcons={design:'scene',text:'text',photos:'snapshot',elements:'shape',textures:'texture',layers:'layers'};
+$$('[data-library-tab]').forEach(button=>{
+  button.insertAdjacentHTML('afterbegin',icon(tabIcons[button.dataset.libraryTab]));button.onclick=()=>openLibrary(button.dataset.libraryTab);
+  button.onkeydown=e=>{
+    const tabs=$$('[data-library-tab]'),index=tabs.indexOf(button),move=['ArrowDown','ArrowRight'].includes(e.key)?1:['ArrowUp','ArrowLeft'].includes(e.key)?-1:0;
+    if(move||['Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();openLibrary(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+move+tabs.length)%tabs.length].dataset.libraryTab,true);}
+  };
+});
+for(const [id,name] of [['tUndo','undo'],['tRedo','redo'],['tSelectTool','select'],['tHandTool','hand'],['tToggleLibrary','leftPanel'],['tToggleProperties','rightPanel']])$('#'+id).innerHTML=icon(name);
+$('#tToggleLibrary').onclick=()=>setPanelVisibility('library',$('.t-workspace').classList.contains('library-collapsed'));
+$('#tToggleProperties').onclick=()=>setPanelVisibility('properties',$('.t-workspace').classList.contains('properties-collapsed'));
+$('#tSamplePhotos').innerHTML=Object.entries(THUMBNAIL_PHOTOS).map(([key,source])=>`<button type="button" data-sample-photo="${key}"><img src="${source}" alt="" loading="lazy"><span>${{city:'San Francisco',archive:'From the archive',earthrise:'Earthrise'}[key]}</span></button>`).join('');
+$$('[data-sample-photo]').forEach(button=>button.onclick=async()=>{
+  const source=THUMBNAIL_PHOTOS[button.dataset.samplePhoto],version=generation;
+  try{await thumbnailImage(source).decode();if(version!==generation)return;checkpoint();project.background={...newThumbnailProject().background,source};selected=null;setPanelVisibility('properties',true);changed();}catch{toast('That photograph could not load. Choose your own image.');}
+});
+$('#tImageFile').onchange=async e=>{
+  const file=e.target.files?.[0],target=imageTarget,version=generation;e.target.value='';if(!file)return;
+  try{
+    const source=await importObjectImage(file,1536);await thumbnailImage(source).decode();if(version!==generation)return;
+    if(target==='background'){checkpoint();project.background.source=source;selected=null;changed();}
+    else if(target==='layer'){
+      const image=thumbnailImage(source),scale=Math.min(project.width*.55/image.naturalWidth,project.height*.65/image.naturalHeight);
+      addLayer('image',{source,name:file.name.slice(0,100),fit:'contain',w:Math.max(1,image.naturalWidth*scale/project.width*100),h:Math.max(1,image.naturalHeight*scale/project.height*100)});
+    }
+    else{const l=project.layers.find(l=>l.id===target);if(l){checkpoint();l.source=source;changed();}}
+  }catch(error){toast(error.message);}
+};
+$('#tUseMap').disabled=!mapFrame;
+$('#tUseMap').onclick=async()=>{try{await thumbnailImage(mapFrame).decode();checkpoint();project.background.source=mapFrame;project.background.dim=0;selected=null;changed();toast('Map frame added as the background.');}catch{toast('The map frame could not be read. Open this studio from Map Studio again.');}};
+$('#tNew').onclick=()=>{checkpoint();project=newThumbnailProject('blank');generation++;selected=null;syncProject();changed();};
+$('#tSave').onclick=saveProject;$('#tExport').onclick=exportImage;$('#tOpen').onclick=()=>$('#tProjectFile').click();
+$('#tProjectFile').onchange=async e=>{
+  const file=e.target.files?.[0];e.target.value='';if(!file)return;
+  try{if(file.size>50e6)throw Error('That project is larger than 50 MB.');const next=validateThumbnailProject(JSON.parse(await file.text()));await prepareThumbnailImages(next);checkpoint();project=next;generation++;selected=null;syncProject();loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);changed();toast('Thumbnail project opened.');}catch(error){toast(error.message);}
+};
+$('#tTemplates').innerHTML=THUMBNAIL_TEMPLATES.map(t=>`<button type="button" data-template="${t.id}" title="${esc(t.hint)}"><canvas width="240" height="135" aria-hidden="true"></canvas><span>${esc(t.name)}</span></button>`).join('');
+$$('[data-template]').forEach(button=>{
+  const p=newThumbnailProject(button.dataset.template),c=button.querySelector('canvas'),cctx=c.getContext('2d');cctx.scale(c.width/p.width,c.height/p.height);drawThumbnail(cctx,p);prepareThumbnailImages(p).then(()=>{drawThumbnail(cctx,p);button.dataset.previewReady='true';}).catch(()=>{button.dataset.previewReady='error';});button.onclick=()=>applyTemplate(button.dataset.template);
+});
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
+  const control=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+  if(control&&key==='z'){e.preventDefault();undo(e.shiftKey);return;}
+  if(control&&key==='y'){e.preventDefault();undo(true);return;}
+  if(control&&key==='s'){e.preventDefault();saveProject();return;}
+  if(control&&key==='d'){e.preventDefault();layerAction('duplicate');return;}
+  if(e.key==='Escape'){select(null);return;}
+  const l=current();if(!l)return;
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();layerAction('delete');return;}
+  if(e.key.startsWith('Arrow')&&!l.locked){
+    e.preventDefault();checkpoint();const amount=e.shiftKey?10:1;
+    if(e.key==='ArrowLeft')l.x=clamp(l.x-amount/project.width*100,-100,200);if(e.key==='ArrowRight')l.x=clamp(l.x+amount/project.width*100,-100,200);if(e.key==='ArrowUp')l.y=clamp(l.y-amount/project.height*100,-100,200);if(e.key==='ArrowDown')l.y=clamp(l.y+amount/project.height*100,-100,200);changed();
+  }
+});
+viewport=installThumbnailViewport({stage:$('#tStage'),canvas,overlay,onChange:()=>{updateTextEditor();drawOverlay();}});
+try{store=await openStore();const saved=await readProject();if(saved)project=validateThumbnailProject(saved);await prepareThumbnailImages(project);}catch{toast('Start a new design, or open a saved project backup.');}
+syncProject();renderLayers();renderInspector();updateHistory();draw();loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);$('#tSaveState').textContent=store?'Saved on this device':'Use Save project to keep a backup';document.body.dataset.thumbnailReady='true';

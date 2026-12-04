@@ -383,14 +383,14 @@ try {
   assert.equal(await evaluate(`document.querySelector('#mInspector [data-mf="enter"]').closest('details').open`),false,'collapsed preferences survive property edits');
   await evaluate(`document.querySelector('.ff-inspector-group-heading button').click()`);
   assert.ok(await evaluate(`[...document.querySelectorAll('#mInspector [data-priority="advanced"]')].every(el=>el.open)`),'Expand all reveals advanced controls');
-  const components=await evaluate(`(()=>{const css=selector=>getComputedStyle(document.querySelector(selector));return {primary:css('#mExport').backgroundColor,secondary:css('#mSave').backgroundColor,icon:css('#mAddGrid b').color,heading:css('.ff-left-summary').color,radius:css('#mExport').borderRadius,selected:css('#mItems .selected').boxShadow};})()`);
-  assert.equal(components.primary,'rgb(182, 243, 110)','lime identifies the primary export action');
+  const components=await evaluate(`(()=>{const css=selector=>getComputedStyle(document.querySelector(selector)),body=css('body'),probe=document.createElement('span');probe.style.color='var(--ff-accent)';document.body.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return {accent,themeRadius:body.getPropertyValue('--ff-radius').trim(),primary:css('#mExport').backgroundColor,secondary:css('#mSave').backgroundColor,icon:css('#mAddGrid b').color,heading:css('.ff-left-summary').color,radius:css('#mExport').borderRadius,selected:css('#mItems .selected').boxShadow};})()`);
+  assert.equal(components.primary,components.accent,'the theme accent identifies the primary export action');
   assert.notEqual(components.secondary,components.primary,'secondary controls have neutral surfaces');
-  assert.notEqual(components.icon,'rgb(182, 243, 110)','unselected tool icons are neutral');
-  assert.notEqual(components.heading,'rgb(182, 243, 110)','panel headings are neutral');
+  assert.notEqual(components.icon,components.accent,'unselected tool icons are neutral');
+  assert.notEqual(components.heading,components.accent,'panel headings are neutral');
   assert.ok(await evaluate(`[...document.querySelectorAll('#mAddGrid b,#mPresets b')].every(el=>el.querySelector('svg.ff-icon'))`),'tools and camera presets share stroke icons');
-  assert.equal(components.radius,'6px','controls use the shared radius');
-  assert.ok(components.selected.includes('182, 243, 110'),'selected layers have a lime edge');
+  assert.equal(components.radius,components.themeRadius,'controls use the shared radius');
+  assert.ok(components.selected.includes(components.accent),'selected layers have an accent edge');
   const sidebars=await evaluate(`(()=>{
     const compare=(left,right,fields)=>{const a=getComputedStyle(document.querySelector(left)),b=getComputedStyle(document.querySelector(right));return fields.every(field=>a[field]===b[field]);};
     const base='#mapStudio .workspace > ';
@@ -430,14 +430,14 @@ try {
   assert.equal(await evaluate(`document.querySelector('#mTheme').closest('label').nextElementSibling.querySelector('[data-value="paper"]').getAttribute('aria-pressed')`),'true','selected preview is accessible');
   await writeFile(join(tmpdir(),'frameflow-style-preview-settings.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   assert.ok(await evaluate(`!document.querySelector('#mTheme').closest('[role=tabpanel]').hidden&&document.querySelector('#mSize').closest('[role=tabpanel]').hidden&&document.querySelector('#mTexture').offsetParent!==null`),'appearance controls are revealed without expanding a section');
-  assert.equal(await evaluate(`document.querySelectorAll('#mSettingsPanel details').length`),0,'settings contain no collapsed subsections');
+  assert.equal(await evaluate(`document.querySelectorAll('#mSettingsPanel details:not([data-base-label-appearance])').length`),0,'main settings are expanded; advanced base-label appearance has its own disclosure');
   assert.equal(await evaluate(`!!document.querySelector('#mRegion,#mStartZoom,#mStartPitch,#mStartBearing')`),false,'starting-view controls are removed');
   await evaluate(`document.querySelector('#mSettingsTab2').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);
   assert.equal(await evaluate(`document.activeElement.id`),'mSettingsTab3','category navigation supports the keyboard');
   assert.ok(await evaluate(`!document.querySelector('#mLabelStyle').closest('[role=tabpanel]').hidden`),'label controls have their own category');
   assert.ok(await evaluate(`document.querySelector('#mAtlasLabels [data-atlas=countries]').offsetParent!==null&&document.querySelector('#mLabelStyle [data-ls=size]').offsetParent!==null`),'country labels and label style are both revealed');
   await change('#mAtlasLabels [data-atlas=countries]',false);
-  assert.equal(await evaluate(`document.querySelectorAll('#mSettingsPanel details').length`),0,'editing settings preserves the expanded layout');
+  assert.equal(await evaluate(`document.querySelectorAll('#mSettingsPanel details:not([data-base-label-appearance])').length`),0,'editing settings preserves the expanded layout');
   await writeFile(join(tmpdir(),'frameflow-organized-settings.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await cdp('Emulation.setDeviceMetricsOverride',{width:480,height:800,deviceScaleFactor:1,mobile:false});
   assert.ok(await evaluate(`(()=>{const p=document.querySelector('#mSettingsPanel'),r=p.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&p.scrollWidth<=p.clientWidth+1;})()`),'settings fit narrow windows without horizontal overflow');
@@ -451,7 +451,7 @@ try {
   const magnetStates=await evaluate(`(async()=>{
     const button=document.querySelector('#mapStudio .ff-magnet-toggle');
     const state=()=>({label:button.textContent,pressed:button.getAttribute('aria-pressed'),enabled:button.closest('.timeline').dataset.magnetic,background:getComputedStyle(button).backgroundColor,color:getComputedStyle(button).color,width:button.getBoundingClientRect().width});
-    const settle=()=>new Promise(resolve=>setTimeout(resolve,200));
+    const settle=async()=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await Promise.all(button.getAnimations().map(animation=>animation.finished.catch(()=>{})));};
     const on=state();button.click();await settle();const off=state();button.click();await settle();return {on,off,restored:state()};
   })()`);
   assert.ok(await evaluate(`(()=>{
@@ -496,6 +496,10 @@ try {
   assert.equal(audioPaste.length,2,'audio layers support copy and paste');assert.equal(audioPaste[1].start,2);assert.equal(audioPaste[1].duration,audioPaste[0].duration);assert.notEqual(audioPaste[1].id,audioPaste[0].id);
   await shortcut('z');
   assert.equal(await evaluate(`(async()=>{const {getAudioSnapshot}=await import('./audio-reference.mjs?v=add-submenu-1');return getAudioSnapshot('map').layers.length;})()`),1,'audio paste is one undo step');
+  const sharedChrome=await evaluate(`(()=>{const css=s=>getComputedStyle(document.querySelector(s)),body=css('body');return{tokens:Object.fromEntries(['bg','panel','surface','control','surface-hover','border','border-strong','text','muted','subtle','accent','selection','selection-border'].map(key=>[key,body.getPropertyValue('--ff-'+key).trim()])),panel:css('#mapStudio .workspace>.left').backgroundColor,header:css('body>header').backgroundColor,button:css('#mAddGrid button').backgroundColor,input:css('#mFrame').backgroundColor,primary:css('#mExport').backgroundColor,radius:css('#mExport').borderRadius};})()`);
+  await cdp('Page.navigate',{url:`http://127.0.0.1:${port}/thumbnail.html`});await waitFor(`document.body.dataset.thumbnailReady==='true'`);
+  const thumbnailChrome=await evaluate(`(()=>{const css=s=>getComputedStyle(document.querySelector(s)),body=css('body');return{tokens:Object.fromEntries(['bg','panel','surface','control','surface-hover','border','border-strong','text','muted','subtle','accent','selection','selection-border'].map(key=>[key,body.getPropertyValue('--ff-'+key).trim()])),panel:css('.t-library').backgroundColor,header:css('.t-header').backgroundColor,button:css('#tAddText').backgroundColor,input:css('#tElementSearch').backgroundColor,primary:css('#tExport').backgroundColor,radius:css('#tExport').borderRadius};})()`);
+  assert.deepEqual(sharedChrome,thumbnailChrome,'Map and Thumbnail studios share their palette, panels and button styling');
   assert.deepEqual(errors,[]);
   console.log('Editor consistency: spatial layer selection, dragging, shared controls and context actions, mixed Shift-selection, batch actions, undo and pinned overlays passed');
 } finally {

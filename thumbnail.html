@@ -1,0 +1,91 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Thumbnail Studio — FrameFlow</title>
+  <meta name="description" content="Create photographic thumbnails with editable text, elements, and textures.">
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css">
+</head>
+<body class="thumbnail-studio">
+  <header class="t-header">
+    <a class="t-brand" href="index.html#home"><span aria-hidden="true">◈</span> FrameFlow</a>
+    <nav class="t-studios" aria-label="Studio"><a href="index.html#map">Map Studio</a><a href="thumbnail.html" aria-current="page">Thumbnail Studio</a></nav>
+    <input id="tName" aria-label="Thumbnail name" maxlength="100" value="Untitled thumbnail">
+    <div class="t-history" role="group" aria-label="Edit history"><button id="tUndo" title="Undo (Ctrl Z)" aria-label="Undo"></button><button id="tRedo" title="Redo (Ctrl Shift Z)" aria-label="Redo"></button></div>
+    <div class="t-file-actions"><button id="tOpen">Open</button><button id="tSave">Save project</button><button id="tExport" class="primary">Export image</button></div>
+  </header>
+  <main class="t-workspace">
+    <aside class="t-library" aria-label="Design library">
+      <nav class="t-library-tabs" role="tablist" aria-label="Design tools" aria-orientation="vertical">
+        <button id="tDesignButton" role="tab" data-library-tab="design" aria-controls="tDesignPanel" aria-selected="true">Design</button>
+        <button id="tTextButton" role="tab" data-library-tab="text" aria-controls="tTextPanel" aria-selected="false" tabindex="-1">Text</button>
+        <button id="tPhotosButton" role="tab" data-library-tab="photos" aria-controls="tPhotosPanel" aria-selected="false" tabindex="-1">Photos</button>
+        <button id="tElementsButton" role="tab" data-library-tab="elements" aria-controls="tElementLibrary" aria-selected="false" tabindex="-1">Elements</button>
+        <button id="tTexturesButton" role="tab" data-library-tab="textures" aria-controls="tTextureLibrary" aria-selected="false" tabindex="-1">Textures</button>
+        <button id="tLayersButton" role="tab" data-library-tab="layers" aria-controls="tLayersPanel" aria-selected="false" tabindex="-1">Layers <span id="tLayerCount" class="t-count">0</span></button>
+      </nav>
+      <div class="t-library-body">
+        <section id="tDesignPanel" role="tabpanel" aria-labelledby="tDesignButton" data-library-panel="design" tabindex="0">
+          <div class="t-panel-heading"><span class="t-eyebrow">Start your design</span><h1>Photo layouts</h1><p>Real photographs. Clear typography. Make them your own.</p></div>
+          <div id="tTemplates" class="t-templates"></div>
+          <details class="t-photo-credits"><summary>Sample photo credits</summary><p>San Francisco: <a href="https://commons.wikimedia.org/wiki/File:San_Francisco_city_skyline.jpg" target="_blank" rel="noopener">Lisafern · CC0</a></p><p>Earthrise: <a href="https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg" target="_blank" rel="noopener">NASA / Bill Anders · public domain</a></p><p>Migrant Mother: <a href="https://www.loc.gov/resource/fsa.8b29516/" target="_blank" rel="noopener">Dorothea Lange · Library of Congress</a></p></details>
+        </section>
+        <section id="tTextPanel" role="tabpanel" aria-labelledby="tTextButton" data-library-panel="text" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">Tell your story</span><h1>Text</h1><p>Add text, then double-click it on the canvas to edit.</p></div>
+          <div class="t-text-starters"><button id="tAddText">Headline</button><button id="tAddSubtitle">Subtitle</button><button id="tAddCaption">Caption</button></div>
+          <h2>More text styles</h2><div id="tTextStyles" class="t-style-library"></div>
+          <p class="t-help">Select a text layer for fonts, word highlights, backgrounds, and shadows in Properties.</p>
+        </section>
+        <section id="tPhotosPanel" role="tabpanel" aria-labelledby="tPhotosButton" data-library-panel="photos" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">Use your own images</span><h1>Photos</h1><p>Start with a photograph, screenshot, or a frame from Map Studio.</p></div>
+          <button id="tPhotoStart" class="primary t-full">Upload background</button>
+          <div class="t-add"><button id="tAddImage">Add photo layer</button><button id="tUseMap" disabled title="Open Thumbnail Studio from Map Studio to bring a map frame">Use map frame</button></div>
+          <h2>Sample photographs</h2><div id="tSamplePhotos" class="t-sample-photos"></div>
+          <p class="t-help">Samples set the background. Your text and other layers stay in place.</p>
+        </section>
+        <section id="tElementLibrary" role="tabpanel" aria-labelledby="tElementsButton" data-library-panel="elements" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">Point. Mark. Highlight.</span><h1>Elements</h1><p>Brush marks, arrows, highlights, and symbols.</p></div>
+          <label class="t-search-label"><span class="t-sr-only">Find an element</span><input id="tElementSearch" type="search" placeholder="Search elements"></label>
+          <label class="t-sr-only" for="tElementCategory">Element category</label><select id="tElementCategory"></select>
+          <div id="tElements" class="t-element-grid"></div>
+          <details class="t-annotations"><summary>Basic shapes</summary><div class="t-add"><button id="tAddRect">Panel</button><button id="tAddCircle">Circle</button><button id="tAddArrow">Arrow</button></div></details>
+        </section>
+        <section id="tTextureLibrary" role="tabpanel" aria-labelledby="tTexturesButton" data-library-panel="textures" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">Surface &amp; atmosphere</span><h1>Textures</h1><p>Add grain, paper, or a worn film finish over your photograph.</p></div>
+          <label class="t-search-label"><span class="t-sr-only">Find a texture</span><input id="tTextureSearch" type="search" placeholder="Search textures"></label>
+          <div id="tTextures" class="t-element-grid t-texture-grid"></div>
+          <p class="t-help">Textures cover the canvas and start locked. Adjust intensity, blending, scale, and density in Properties.</p>
+        </section>
+        <section id="tLayersPanel" role="tabpanel" aria-labelledby="tLayersButton" data-library-panel="layers" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">Your composition</span><h1>Layers</h1><p>Top layers appear in front. Select a layer to edit its properties.</p></div>
+          <div id="tLayers" class="t-layers"></div>
+        </section>
+      </div>
+      <div class="t-library-footer"><button id="tNew" class="t-full">New blank thumbnail</button></div>
+    </aside>
+    <section class="t-preview" aria-label="Thumbnail preview">
+      <div class="t-toolbar">
+        <button id="tToggleLibrary" class="t-icon-button" aria-label="Collapse library" aria-expanded="true" title="Collapse library"></button>
+        <label class="t-format"><span class="t-sr-only">Canvas format</span><select id="tFormat" aria-label="Canvas format"></select></label>
+        <span id="tSaveState" role="status">Opening workspace…</span>
+        <button id="tToggleProperties" class="t-icon-button" aria-label="Hide properties" aria-expanded="true" title="Hide properties"></button>
+      </div>
+      <div class="t-stage" id="tStage" data-tool="select"><div class="t-stage-surface"><div class="t-canvas-wrap"><canvas id="tCanvas" width="1280" height="720" aria-label="Thumbnail canvas"></canvas><canvas id="tOverlay" width="1280" height="720" aria-label="Select, move, or resize a layer" tabindex="0"></canvas></div></div></div>
+      <div class="t-preview-footer">
+        <div class="t-view-tools" role="group" aria-label="Canvas tools"><button id="tSelectTool" class="t-icon-button" data-viewport-tool="select" aria-label="Select tool (V)" aria-pressed="true" title="Select (V)"></button><button id="tHandTool" class="t-icon-button" data-viewport-tool="hand" aria-label="Hand tool (H)" aria-pressed="false" title="Pan (H or hold Space)"></button></div>
+        <div class="t-zoom" role="group" aria-label="Canvas zoom"><button id="tZoomOut" aria-label="Zoom out" title="Zoom out">−</button><label class="t-zoom-value"><input id="tZoomValue" aria-label="Canvas zoom percentage" type="number" min="10" max="400" step="5" value="100"><span>%</span></label><button id="tZoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="tZoomFit" aria-pressed="true" title="Fit canvas (Ctrl/Cmd 0)">Fit</button><button id="tZoomActual" title="Actual size (Ctrl/Cmd 1)">100%</button></div>
+        <label class="t-export-format"><span class="t-sr-only">Export format</span><select id="tExportType" aria-label="Export format"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select></label>
+      </div>
+      <div class="t-canvas-status"><span id="tCanvasDimensions">1280 × 720 px</span><span>Ctrl/⌘ + scroll to zoom · Space + drag to pan</span></div>
+      <details class="t-phone-preview"><summary>Small preview <span>Check headline readability</span></summary><div class="t-small-preview-body"><canvas id="tSmallPreview" width="320" height="180" aria-label="Small thumbnail preview"></canvas><p>Double-click text to edit. Drag a layer to move it; use its corners to resize.</p></div></details>
+    </section>
+    <aside class="t-properties" aria-label="Properties">
+      <div class="t-properties-heading"><div><span class="t-eyebrow">Properties</span><h2 id="tInspectorTitle">Design settings</h2></div><button id="tDeselect" hidden title="Edit canvas settings">Canvas</button></div>
+      <div id="tInspector"></div>
+    </aside>
+  </main>
+  <div id="tToast" role="status" hidden></div>
+  <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden>
+  <script type="module" src="thumbnail-studio.mjs"></script>
+</body>
+</html>

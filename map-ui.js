@@ -2073,6 +2073,15 @@ function bindToolbar() {
 }
 
 // ------------------------------------------------------------------ mode switch + shortcuts
+$('#mThumbnailLink')?.addEventListener('click',()=>{
+  if(!geo||exporting)return;
+  try{
+    const k=Math.min(1,1280/Math.max(proj.width,proj.height)),c=document.createElement('canvas');
+    c.width=Math.round(proj.width*k);c.height=Math.round(proj.height*k);
+    drawMap(c.getContext('2d'),c.width,c.height,proj,frame,geo,previewCamera);
+    sessionStorage.setItem('frameflow-thumbnail-map-frame',c.toDataURL('image/jpeg',.92));
+  }catch{try{sessionStorage.removeItem('frameflow-thumbnail-map-frame');}catch{}}
+});
 function setMode(m) {
   document.body.classList.toggle('mode-map', m === 'map');
   $$('.modes [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));

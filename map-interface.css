@@ -1,0 +1,136 @@
+/* Map Studio uses the same charcoal chrome as Thumbnail Studio.
+   Keep these selectors on interface elements, away from map artwork and clip colors. */
+body.mode-map.ff-unified{background:var(--ff-bg);color:var(--ff-text)}
+body.mode-map.ff-unified :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--ff-focus);outline-offset:3px}
+body.mode-map.ff-unified button:where(:not(.ff-color-chip,.m-key,.diamond)){font-family:var(--ff-font-body);border-radius:var(--ff-radius)}
+body.mode-map.ff-unified button:where(:not(.ff-color-chip,.m-key,.diamond,.m-hit-menu-item)){background:var(--ff-surface);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified button:where(:not(.ff-color-chip,.m-key,.diamond,.m-hit-menu-item)):hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
+body.mode-map.ff-unified button:disabled{opacity:.38}
+body.mode-map.ff-unified button.primary{background:var(--ff-accent);border-color:var(--ff-accent);color:var(--ff-on-accent);font-weight:700}
+body.mode-map.ff-unified button.primary:hover{background:var(--ff-primary-hover);border-color:var(--ff-primary-hover)}
+body.mode-map.ff-unified :is(input,select,textarea){background:var(--ff-control);border-color:var(--ff-border);color:var(--ff-text);border-radius:6px}
+body.mode-map.ff-unified :is(input,select,textarea):hover{border-color:var(--ff-border-strong)}
+body.mode-map.ff-unified :is(input,textarea)::placeholder{color:var(--ff-subtle)}
+body.mode-map.ff-unified :is(input[type=range],input[type=checkbox],progress){accent-color:var(--ff-accent)}
+body.mode-map.ff-unified #mapStudio :is(input[type=range],input[type=checkbox]){accent-color:var(--ff-accent)}
+body.mode-map.ff-unified label{color:var(--ff-muted)}
+
+/* Project header, studio switcher, and quiet icon actions. */
+body.mode-map.ff-unified>header{background:var(--ff-panel);border-color:var(--ff-border)}
+body.mode-map.ff-unified>header .brand{font:750 19px var(--ff-font-heading);letter-spacing:-.4px}
+body.mode-map.ff-unified>header .brand small{color:var(--ff-subtle)}
+body.mode-map.ff-unified>header .ff-app-version{background:var(--ff-surface);border-color:var(--ff-border);color:var(--ff-muted)}
+body.mode-map.ff-unified>header #mProjectName{background:transparent;border-color:transparent;font-size:13px}
+body.mode-map.ff-unified>header #mProjectName:is(:hover,:focus){background:var(--ff-control);border-color:var(--ff-border)}
+body.mode-map.ff-unified>header #mSaveState{color:var(--ff-muted)}
+body.mode-map.ff-unified>header button.ff-icon-button:where(:not(.primary)){background:transparent}
+body.mode-map.ff-unified>header button.ff-icon-button:where(:not(.primary)):hover{background:var(--ff-surface-hover)}
+body.mode-map.ff-unified .modes{background:transparent;border-color:var(--ff-border);border-radius:8px;gap:2px}
+body.mode-map.ff-unified .modes :is(button,.studio-link){background:transparent;border:0;min-height:32px;border-radius:5px;padding:7px 9px;color:var(--ff-muted);font-size:11px}
+body.mode-map.ff-unified .modes :is(button,.studio-link):hover{background:var(--ff-surface);color:var(--ff-text)}
+body.mode-map.ff-unified .modes button.on{background:var(--ff-surface-hover);color:var(--ff-text);box-shadow:none}
+
+/* Sidebars and disclosures use clean separators rather than nested colored cards. */
+body.mode-map.ff-unified #mapStudio .workspace>:is(.left,.right){background:var(--ff-panel);border-color:var(--ff-border);scrollbar-color:var(--ff-border-strong) transparent}
+body.mode-map.ff-unified #mapStudio .ff-sidebar-header{background:var(--ff-panel);border-color:var(--ff-border);padding:15px 16px}
+body.mode-map.ff-unified #mapStudio .ff-sidebar-header b{font-size:13px;font-weight:650}
+body.mode-map.ff-unified #mapStudio .ff-sidebar-header>span{color:var(--ff-subtle);font-size:9px}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-section,.ff-inspector-section){background:transparent;border:0;border-top:1px solid var(--ff-border);border-radius:0;overflow:visible}
+body.mode-map.ff-unified #mapStudio .workspace>.left>.ff-left-section{margin:0 14px 8px;width:calc(100% - 28px)}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-summary,.ff-inspector-summary){padding:13px 2px;min-height:42px;font-size:11px;font-weight:600;letter-spacing:0;border-radius:0;color:var(--ff-text)}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-section,.ff-inspector-section)[open]>:is(.ff-left-summary,.ff-inspector-summary){background:transparent;border-bottom:0;border-radius:0;color:var(--ff-text)}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-summary,.ff-inspector-summary):hover{background:var(--ff-surface)}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-content,.ff-inspector-content){padding:2px 0 13px}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-chevron,.ff-inspector-chevron){display:none}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-summary,.ff-inspector-summary)::after{content:'+';flex:none;font-size:16px;font-weight:400;color:var(--ff-subtle);margin-right:4px}
+body.mode-map.ff-unified #mapStudio :is(.ff-left-section,.ff-inspector-section)[open]>:is(.ff-left-summary,.ff-inspector-summary)::after{content:'−'}
+body.mode-map.ff-unified #mInspector.ff-inspector-accordion{padding:16px!important}
+body.mode-map.ff-unified #mInspector :is(.inspector-title,.ff-inspector-group-heading){border-color:var(--ff-border);color:var(--ff-muted)}
+body.mode-map.ff-unified #mInspector .inspector-title{color:var(--ff-text);font-size:14px}
+body.mode-map.ff-unified #mInspector .ff-inspector-group-heading{font-size:10px;letter-spacing:.08em}
+body.mode-map.ff-unified #mInspector .ff-inspector-group-heading button{color:var(--ff-muted);background:transparent}
+body.mode-map.ff-unified #mInspector label{color:var(--ff-muted);font-size:11px;line-height:1.5}
+body.mode-map.ff-unified #mInspector .mini-label{color:var(--ff-subtle);line-height:1.6}
+body.mode-map.ff-unified #mInspector .m-val{color:var(--ff-text)}
+body.mode-map.ff-unified #mInspector .m-wps li:hover{background:var(--ff-surface)}
+body.mode-map.ff-unified #mInspector .m-wps li b{background:var(--ff-surface);border-color:var(--ff-border);color:var(--ff-accent)}
+body.mode-map.ff-unified #mInspector .m-wps li span{color:var(--ff-muted)}
+body.mode-map.ff-unified #mapStudio :is(.add-grid,.m-presets) button{background:var(--ff-surface);border-color:var(--ff-border);border-radius:7px;font-size:11px;line-height:1.4}
+body.mode-map.ff-unified #mapStudio :is(.add-grid,.m-presets) button:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
+body.mode-map.ff-unified #mapStudio :is(.add-grid,.m-presets) b{color:var(--ff-muted)}
+body.mode-map.ff-unified #mapStudio :is(.m-item,.track-label):is(.selected,.multi-selected){background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-text);box-shadow:inset 2px 0 var(--ff-accent)}
+body.mode-map.ff-unified #mapStudio .m-item:hover{background:var(--ff-surface)}
+body.mode-map.ff-unified #mapStudio .ff-row-actions>button{background:transparent;border:0;color:var(--ff-muted);border-radius:4px}
+body.mode-map.ff-unified #mapStudio .ff-row-actions>button:hover{background:var(--ff-surface-hover);color:var(--ff-text)}
+body.mode-map.ff-unified #mapStudio .ff-row-actions>button[aria-pressed=true]{color:var(--ff-accent)}
+body.mode-map.ff-unified #mapStudio .ff-row-actions>button[data-row-action=delete]:hover{color:var(--ff-danger)}
+body.mode-map.ff-unified #mapStudio .m-object-thumb{background:var(--ff-surface)}
+
+/* The preview surround and timeline furniture match the thumbnail canvas. */
+body.mode-map.ff-unified #mapStudio .stage-area{background-color:var(--ff-canvas);background-image:radial-gradient(var(--ff-canvas-dot) .7px,transparent .7px);background-size:16px 16px}
+body.mode-map.ff-unified #mapStudio :is(.transport,.timeline-head,.stagebar){background:var(--ff-toolbar);border-color:var(--ff-border)}
+body.mode-map.ff-unified #mapStudio :is(.timeline,.timeline footer,.timeline-labels){background:var(--ff-panel);border-color:var(--ff-border)}
+body.mode-map.ff-unified #mapStudio :is(.m-ruler,.ruler-label,.ff-timeline-resize){background:var(--ff-toolbar);border-color:var(--ff-border);color:var(--ff-subtle)}
+body.mode-map.ff-unified #mapStudio .ff-timeline-resize:is(:hover,:focus-visible){background:var(--ff-surface-hover);color:var(--ff-accent)}
+body.mode-map.ff-unified #mapStudio :is(.tracks-scroll,.track-row,.track-label){border-color:var(--ff-border);scrollbar-color:var(--ff-border-strong) var(--ff-bg)}
+body.mode-map.ff-unified #mapStudio .track-row.selected{background-color:var(--ff-selection)}
+body.mode-map.ff-unified #mapStudio .timeline .pill{background:var(--ff-surface);color:var(--ff-muted)}
+body.mode-map.ff-unified #mapStudio .timeline footer{color:var(--ff-subtle)}
+body.mode-map.ff-unified #mapStudio :is(.ff-preview-actions,.timeline-tools,.play-controls) button{background:transparent}
+body.mode-map.ff-unified #mapStudio :is(.ff-preview-actions,.timeline-tools,.play-controls) button:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
+body.mode-map.ff-unified #mapStudio :is(.ff-preview-actions,.timeline-tools,.play-controls) button:is(.active,[aria-pressed=true]){background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent);box-shadow:none}
+body.mode-map.ff-unified #mapStudio #mPlay{background:var(--ff-accent);border-color:var(--ff-accent);color:var(--ff-on-accent)}
+body.mode-map.ff-unified #mapStudio #mPlay:hover{background:var(--ff-primary-hover)}
+body.mode-map.ff-unified #mapStudio :is(#mCaptureView,#mResetView){background:var(--ff-panel);border-color:var(--ff-border);border-radius:7px;color:var(--ff-text)}
+body.mode-map.ff-unified #mapStudio .stage-hint{color:var(--ff-muted)}
+
+/* Text and object libraries retain the colors inside their artwork previews. */
+body.mode-map.ff-unified #mapStudio .m-text-picker{background:var(--ff-panel);border-color:var(--ff-border);border-radius:8px}
+body.mode-map.ff-unified #mapStudio .m-text-picker>p{color:var(--ff-muted)}
+body.mode-map.ff-unified #mapStudio :is(.m-text-styles,.m-text-categories)>button{background:var(--ff-surface);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified #mapStudio :is(.m-text-styles,.m-text-categories)>button:hover{background:var(--ff-surface-hover);border-color:var(--ff-border-strong)}
+body.mode-map.ff-unified #mapStudio .m-text-categories>button[aria-selected=true]{background:var(--ff-selection);color:var(--ff-accent);border-color:var(--ff-selection-border)}
+body.mode-map.ff-unified #mInspector :is(.m-object-picker summary,.m-shape-picker details){background:var(--ff-control);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified :is(.m-object-library,.m-object-options,.m-object-cascade){background:var(--ff-panel);border-color:var(--ff-border);border-radius:8px;color:var(--ff-text);scrollbar-color:var(--ff-border-strong) transparent}
+body.mode-map.ff-unified :is(.m-object-library,.m-object-options,.m-object-cascade) h4{background:var(--ff-toolbar);color:var(--ff-muted)}
+body.mode-map.ff-unified .m-object-cascade .m-object-types{background:var(--ff-rail)}
+body.mode-map.ff-unified :is(.m-object-cascade,.m-object-options) button,body.mode-map.ff-unified #mInspector .m-object-choice{background:transparent;border-color:var(--ff-border);color:var(--ff-text);border-radius:5px}
+body.mode-map.ff-unified :is(.m-object-cascade,.m-object-options) button:hover,body.mode-map.ff-unified #mInspector .m-object-choice:hover{background:var(--ff-surface-hover)}
+body.mode-map.ff-unified :is(.m-object-cascade,.m-object-options) :is([aria-expanded=true],[aria-selected=true]),body.mode-map.ff-unified #mInspector .m-object-choice[aria-pressed=true]{background:var(--ff-selection);color:var(--ff-accent)}
+body.mode-map.ff-unified #mInspector [data-shape-choice]{background:transparent}
+body.mode-map.ff-unified #mInspector [data-shape-choice]:hover{background:var(--ff-surface-hover)}
+body.mode-map.ff-unified #mInspector [data-shape-choice][aria-pressed=true]{background:var(--ff-selection);border-color:var(--ff-selection-border)}
+body.mode-map.ff-unified #mInspector :is(.m-path-actions button,.m-loc button):is(.active,[aria-pressed=true]){background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent)}
+body.mode-map.ff-unified #mInspector :is(.m-object-key-buttons,.m-path-key-actions) button.current{background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent)}
+body.mode-map.ff-unified #mInspector :is([data-camera-delete],.danger){color:var(--ff-danger)}
+
+/* Floating context menus include those mounted on document.body. */
+body.mode-map.ff-unified :is(.m-map-add-context,.m-map-submenu-panel){background:var(--ff-panel);border-color:var(--ff-border);border-radius:8px;box-shadow:0 8px 30px #0008;padding:5px}
+body.mode-map.ff-unified :is(.m-map-add-context,.m-map-submenu-panel) button{background:transparent;border-color:transparent;color:var(--ff-text);border-radius:5px;line-height:1.4}
+body.mode-map.ff-unified :is(.m-map-add-context,.m-map-submenu-panel) button:is(:hover,:focus-visible){background:var(--ff-surface-hover);border-color:transparent;outline-color:var(--ff-accent);outline-offset:-2px}
+body.mode-map.ff-unified :is(.m-map-add-context,.m-map-submenu-panel) [data-direct-context-delete]{color:var(--ff-danger)}
+body.mode-map.ff-unified #mMapContext :is(input,select,.m-object-picker summary){background:var(--ff-control);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified #mMapContext .m-object-options :is(.m-object-choice:hover,[aria-selected=true]){background:var(--ff-selection)}
+
+/* Settings, confirmation, export and storyboard dialogs share the panel palette. */
+body.mode-map.ff-unified dialog.ff-dialog{background:var(--ff-panel);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified dialog.ff-dialog::backdrop{background:#080a0db3}
+body.mode-map.ff-unified dialog.ff-dialog :is(p,li,label,.mini-label){color:var(--ff-muted)}
+body.mode-map.ff-unified dialog.ff-dialog :is(input,select,textarea){background:var(--ff-control);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings{background:var(--ff-panel);border-color:var(--ff-border)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings>.section-title,body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-settings-footer{background:var(--ff-toolbar);border-color:var(--ff-border)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-settings-nav{background:var(--ff-rail)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-settings-nav button{background:transparent;border-radius:7px;color:var(--ff-muted)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-settings-nav button:hover{background:var(--ff-surface-hover);color:var(--ff-text)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-settings-nav button[aria-selected=true]{background:var(--ff-selection);border-color:var(--ff-selection-border);color:var(--ff-accent);box-shadow:none}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings :is(.ff-settings-section>h3,.ff-settings-section>summary){color:var(--ff-text)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings :is(#mTextureSection,#mLabelStyle details,#mTerrainBox,#mAtlasLabels details,#mAreaBox,.m-dc){background:var(--ff-panel);border-color:var(--ff-border);border-radius:7px}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-setting-choices button{background:var(--ff-surface);border-color:var(--ff-border);border-radius:7px;color:var(--ff-text)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-setting-choices button:hover{border-color:var(--ff-border-strong);background:var(--ff-surface-hover)}
+body.mode-map.ff-unified dialog#mSettingsPanel.ff-settings .ff-setting-choices button[aria-pressed=true]{background:var(--ff-selection);border-color:var(--ff-selection-border);box-shadow:inset 0 0 0 1px var(--ff-selection-border)}
+body.mode-map.ff-unified dialog#mSettingsPanel .ff-format-demo{background:var(--ff-canvas)}
+body.mode-map.ff-unified dialog#mSettingsPanel .ff-format-demo i{background:var(--ff-surface-hover);border-color:var(--ff-border-strong);color:var(--ff-text)}
+body.mode-map.ff-unified dialog.ff-dialog [data-copy-storyboard-ai]{background:var(--ff-accent);border-color:var(--ff-accent);color:var(--ff-on-accent)}
+body.mode-map.ff-unified dialog.ff-dialog [data-storyboard-ai-manual]{background:var(--ff-bg);border-color:var(--ff-border);color:var(--ff-text)}
+body.mode-map.ff-unified #toast{background:#e1e7dc;color:#252e20;border:1px solid #b9c4af;border-radius:9px;font-size:12px}
+@media(prefers-reduced-motion:no-preference){body.mode-map.ff-unified :is(button,input,select){transition:background-color .12s,border-color .12s,color .12s}}

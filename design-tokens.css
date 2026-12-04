@@ -12,3 +12,16 @@
   --ff-font-body:'DM Sans',Arial,Helvetica,sans-serif;--ff-font-heading:Manrope,Arial,Helvetica,sans-serif;
   --bg:var(--ff-bg);--panel:var(--ff-panel);--line:var(--ff-border);--text:var(--ff-text);--muted:var(--ff-muted);--accent:var(--ff-accent);
 }
+/* Editor chrome shared by Map Studio and Thumbnail Studio. Artwork keeps its own palette. */
+body:is(.mode-map,.thumbnail-studio){
+  --ff-bg:#121416;--ff-panel:#1c1e21;--ff-surface:#25282c;--ff-control:#272a2f;
+  --ff-surface-hover:#30343a;--ff-border:#373b42;--ff-border-strong:#555d68;
+  --ff-text:#eceef1;--ff-muted:#a7adb7;--ff-subtle:#818996;--ff-accent:#b9e879;
+  --ff-on-accent:#1b2810;--ff-selection:#b9e87912;--ff-selection-border:#88a965;
+  --ff-focus:var(--ff-accent);--ff-danger:#efa59e;--ff-primary-hover:#caf297;
+  --ff-toolbar:#202226;--ff-rail:#181a1d;--ff-canvas:#131518;--ff-canvas-dot:#34383e;
+  --ff-radius:7px;--ff-control-height:34px;
+  --bg:var(--ff-bg);--panel:var(--ff-panel);--line:var(--ff-border);
+  --text:var(--ff-text);--muted:var(--ff-muted);--accent:var(--ff-accent);
+  color-scheme:dark;
+}

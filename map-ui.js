@@ -405,12 +405,13 @@ function buildStaticUI() {
     const st={...DEFAULT_LABEL_STYLE,...LABEL_PRESETS[key].style},font=esc(fontStack(st.font)),color=st.useTheme?'#edf3e7':st.text,bg=key==='antique'?'#d6c79c':st.shape==='none'?'transparent':st.useTheme?'#24343a':st.bg;
     const content=key==='curved'?'<svg viewBox="0 0 120 44" aria-hidden="true"><defs><path id="mTextArc" d="M10 38 Q60 -8 110 38"/></defs><text text-anchor="middle" fill="currentColor" font-size="15"><textPath href="#mTextArc" startOffset="50%">MAP NAME</textPath></text></svg>':esc(sample);
     const decoration=['marker','underline','bracket'].includes(st.shape);
-    return `<button type="button" data-mtext-style="${key}" data-text-category="${category}" aria-label="Add ${esc(title)} text"><span class="m-text-sample m-text-${st.shape}" style="font-family:${font};font-size:${sample.length>7?14:18}px;font-weight:${st.weight};font-style:${st.italic?'italic':'normal'};color:${color};background:${decoration?'transparent':bg};--text-accent:${bg};${st.shape==='pill'?'border-radius:20px;':''}">${content}</span><span>${esc(title)}</span></button>`;
+    return `<button type="button" data-mtext-style="${key}" data-text-category="${category}" aria-label="Add ${esc(title)} text"><span class="m-text-sample m-text-${st.shape}" style="font-family:${font};font-size:${sample.length>7?14:18}px;font-size:min(${sample.length>7?14:18}px,calc((100cqi - 14px) * 1.4 / ${Math.max(1,sample.length)}));font-weight:${st.weight};font-style:${st.italic?'italic':'normal'};color:${color};background:${decoration?'transparent':bg};--text-accent:${bg};${st.shape==='pill'?'border-radius:20px;':''}">${content}</span><span>${esc(title)}</span></button>`;
   }).join('');
   const selectTextCategory=category=>{
     textCategory=category;
     $$('[data-mtext-category]').forEach(tab=>{const active=tab.dataset.mtextCategory===category;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;});
     $$('[data-mtext-style]').forEach(card=>card.hidden=card.dataset.textCategory!==category);
+    $('#mTextStyles').scrollTop=0;
     $('#mTextPickerHint').textContent={labels:'Name a place or region. Choose a style, then click the map.',explain:'Tell the story with notes, captions and callouts. Click the map to place one.',highlight:'Emphasize a key detail. Choose a style, then click the map.'}[category];
     if(!picker.hidden)loadFonts(TEXT_STYLES.filter(s=>s[3]===category).map(([key])=>LABEL_PRESETS[key].style.font||DEFAULT_LABEL_STYLE.font));
   };

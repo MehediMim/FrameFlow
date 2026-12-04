@@ -8,6 +8,7 @@ import {lightingAt} from '../map-lighting-keys.mjs';
 import {groupPoseAt} from '../map-object-groups.mjs';
 import {pathAt} from '../map-path-animation.mjs';
 import {buildStoryboardAIPrompt,storyboardGuideText} from '../storyboard-ai-prompt.mjs';
+import {TEXT_ANIMATIONS,textAnimationAt} from '../map-text-animation.mjs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const geo=buildGeo(JSON.parse(read('map-data/countries-50m.json'))),base=newMapProject();
 const full=compileStoryboard(read('examples/storyboard-full-control.json'),base,geo).project;
@@ -49,6 +50,26 @@ assert.ok(prompt.includes('MY STORY BRIEF'));assert.ok(prompt.includes('Native l
 for(const field of LAYER_OPTION_FIELDS)assert.ok(prompt.includes(JSON.stringify(field)),`${field} is included in the copied AI reference`);
 for(const item of [...reference.enums.objects,...reference.enums.effects,...reference.enums.cameraPresets])assert.ok(prompt.includes(JSON.stringify(item.id)),`${item.id} is included in the copied AI reference`);
 assert.ok(reference.enums.objects.length>150);assert.equal(reference.enums.cameraPresets.length,Object.keys(PRESETS).length);
+assert.deepEqual(reference.enums.textAnimations.map(item=>item.id),Object.keys(TEXT_ANIMATIONS),'AI catalogue exposes the real animation enum');
+const textTools=reference.textTools,menuStyles=[...read('map-ui.js').match(/const TEXT_STYLES = \[([\s\S]*?)\n\];/)[1].matchAll(/\['([^']+)'/g)].map(match=>match[1]);
+assert.deepEqual(textTools.categories.map(group=>group.styles.length),[8,8,9]);
+assert.deepEqual(textTools.categories.flatMap(group=>group.styles.map(style=>style.id)),menuStyles,'documented Text styles match the menu exactly');
+const compileText=action=>compileStoryboard({duration:10,motion:'none',scenes:[{start:0,end:10,panel:false,actions:[action]}]},base,geo).project.actions[0];
+for(const group of textTools.categories)for(const style of group.styles){
+  const action=compileText({type:'pin',place:'Paris',options:{showIcon:false,showLabel:true,label:'Paris',labelPlacement:'map',offsetX:0,offsetY:0,labelStyle:style.labelStyle}});
+  assert.deepEqual(action.labelStyle,style.labelStyle,style.id+' style is executable as documented');
+}
+for(const example of Object.values(textTools.examples))validateMapProject(compileStoryboard({duration:10,scenes:[{start:0,end:10,panel:false,actions:[example]}]},base,geo).project);
+const tag=compileText(textTools.examples.anchoredText);assert.equal(tag.showIcon,false);assert.equal(tag.label,'Paris');assert.equal(tag.labelStyle.shape,'tag');assert.equal(tag.labelPlacement,'map');
+assert.deepEqual([tag.place.lon,tag.place.lat,tag.offsetX,tag.offsetY],[2.3522,48.8566,80,-60],'compiler preserves the documented anchor and independent offsets');
+const animatedCounter=compileText(textTools.examples.counter);assert.equal(animatedCounter.animStart,60);assert.equal(animatedCounter.animEnd,120);assert.equal(animatedCounter.dur,300);
+assert.equal(textAnimationAt(animatedCounter,60,'100').text,'0%');assert.equal(textAnimationAt(animatedCounter,120,'100').text,'100%');assert.equal(textAnimationAt(animatedCounter,240,'100').text,'100%','counter holds its end value through the action');
+const humanTextExamples=[...read('storyboard-guide.html').matchAll(/<pre data-text-example="([^"]+)"><code>([\s\S]*?)<\/code><\/pre>/g)];assert.equal(humanTextExamples.length,2);
+for(const [,name,json] of humanTextExamples){assert.ok(compileText(JSON.parse(json)),name+' guide snippet imports');}
+const textDemo=compileStoryboard(read(textTools.demo),base,geo).project;validateMapProject(textDemo);assert.equal(textDemo.actions.filter(action=>action.type==='pin').length,4);
+assert.deepEqual(withoutPlan(compileStoryboard(storyboardFromProject(textDemo),base,geo).project),withoutPlan(textDemo),'Text demonstration survives a native roundtrip');
+assert.match(instructions.authoringRules.join(' '),/never invent action type text/);assert.match(instructions.mapAnimationPrompt,/place stays fixed/);assert.match(instructions.storyBrief.additionalText,/Explicitly list/);
+assert.match(instructions.instructionPriority,/By default only location names/);assert.match(instructions.instructionPriority,/brief explicitly requests/);
 const point={kind:'point',name:'Test',lat:50,lon:10};
 for(const preset of Object.keys(PRESETS).filter(p=>p!=='keyframed')){
   const raw={duration:10,motion:'none',scenes:[{start:0,end:10,panel:false,camera:{preset,target:'France',object:'traveler',options:{autoFit:true}},actions:[{id:'traveler',type:'object',unit:'tank',from:'Paris',to:'Berlin'}]}]};

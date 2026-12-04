@@ -13,6 +13,7 @@ export const THUMBNAIL_TEMPLATES=[
   {id:'blank',name:'Blank canvas',hint:'Start with your own layout'},
 ];
 import { thumbnailElementDefaults,validateThumbnailElement } from './thumbnail-elements.mjs';
+import { validateThumbnailTextEffects } from './thumbnail-text-effects.mjs';
 const uid=()=>globalThis.crypto.randomUUID();
 export function thumbnailLayer(type,extra={}){
   const base={id:uid(),type,name:{text:'Text',image:'Image',rect:'Panel',circle:'Circle',arrow:'Arrow',element:'Element',texture:'Texture'}[type],x:50,y:50,w:60,h:24,rotation:0,opacity:1,visible:true};
@@ -90,6 +91,7 @@ export function validateThumbnailProject(p){
     if(!number(l.x,-100,200)||!number(l.y,-100,200)||!number(l.w,1,300)||!number(l.h,1,300)||!number(l.rotation,-180,180)||!number(l.opacity,0,1)||typeof l.visible!=='boolean')throw Error('Invalid layer position or size.');
     if(!color(l.stroke)||!number(l.strokeWidth,0,30))throw Error('Invalid layer outline.');
     if(l.type==='text'){
+      validateThumbnailTextEffects(l);
       if(typeof l.text!=='string'||l.text.length>500||typeof l.font!=='string'||l.font.length>60||!number(l.fontSize,8,400)||![400,600,700,800].includes(l.weight)||!color(l.color)||!['left','center','right'].includes(l.align)||typeof l.shadow!=='boolean'||typeof l.italic!=='boolean')throw Error('Invalid thumbnail text.');
       for(const [key,min,max] of [['lineHeight',.7,2.5],['letterSpacing',-5,30],['shadowOpacity',0,1],['shadowBlur',0,80],['shadowX',-80,80],['shadowY',-80,80],['boxOpacity',0,1],['boxPadding',0,60]])if(l[key]!==undefined&&!number(l[key],min,max))throw Error('Invalid text spacing or effect.');
       for(const key of ['highlightColor','shadowColor','boxColor'])if(l[key]!==undefined&&!color(l[key]))throw Error('Invalid text effect color.');

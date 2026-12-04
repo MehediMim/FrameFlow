@@ -1,4 +1,5 @@
 import { fontStack } from './fonts.mjs';
+import { hasThumbnailTextEffects,drawThumbnailTextEffects,thumbnailTextFill } from './thumbnail-text-effects.mjs';
 
 export const THUMBNAIL_TEXT_PRESETS={
   headline:{name:'Headline',sample:'Your headline',style:{font:'Arial',fontSize:86,weight:800,italic:false,align:'left',color:'#ffffff',lineHeight:1.05,letterSpacing:0,strokeWidth:0,shadow:true,box:false,textCase:'none',underline:false}},
@@ -60,6 +61,10 @@ export function layoutThumbnailText(ctx,l,width,height,unit=1){
   return {text,lines:result.lines,font:ctx.font,fontSize:result.size,lineHeight,firstY,padding,contentHeight:result.height,overflow:result.height>height-padding*2+.1};
 }
 export function drawThumbnailText(ctx,l,b,unit){
+  if(hasThumbnailTextEffects(l)){drawThumbnailTextEffects(ctx,l,b,unit,drawFlatThumbnailText);return;}
+  return drawFlatThumbnailText(ctx,l,b,unit);
+}
+function drawFlatThumbnailText(ctx,l,b,unit){
   const layout=layoutThumbnailText(ctx,l,b.w,b.h,unit),{lines,fontSize:fs,lineHeight,firstY,padding}=layout;
   const tx=l.align==='left'?-b.w/2+padding:l.align==='right'?b.w/2-padding:0;
   const widths=lines.map(line=>ctx.measureText(line.text).width);
@@ -75,16 +80,31 @@ export function drawThumbnailText(ctx,l,b,unit){
       return {x:left+before,width:ctx.measureText(line.text.slice(0,end)).width-before};
     });
   });
-  if(marker){ctx.save();ctx.fillStyle=accent;fragments.forEach((parts,i)=>parts.forEach(part=>ctx.fillRect(part.x-2*unit,firstY+i*lineHeight-fs*.49,part.width+4*unit,fs*1.02)));ctx.restore();}
-  ctx.textAlign=l.align;ctx.textBaseline='middle';ctx.fillStyle=l.color;
-  if(l.shadow){
+  ctx.textAlign=l.align;ctx.textBaseline='middle';
+  const maxWidth=Math.max(1,...widths),left=l.align==='left'?tx:l.align==='right'?tx-maxWidth:-maxWidth/2;
+  const fill=thumbnailTextFill(ctx,l,{x:left,y:firstY-fs*.5,w:maxWidth,h:(lines.length-1)*lineHeight+fs}),depth=l.depth3d?(l.depth??18)*unit:0,angle=(l.depthAngle??45)*Math.PI/180;
+  const shadow=()=>{
+    if(!l.shadow)return;
     const hex=l.shadowColor||'#000000',opacity=l.shadowOpacity??.6,alpha=Math.round(opacity*255).toString(16).padStart(2,'0');
     ctx.shadowColor=hex+alpha;ctx.shadowBlur=(l.shadowBlur??8)*unit;ctx.shadowOffsetX=(l.shadowX??0)*unit;ctx.shadowOffsetY=(l.shadowY??2)*unit;
+  };
+  if(depth>0){
+    const base=l.depthColor||'#253047',rgb=base.match(/[a-f\d]{2}/gi).map(n=>parseInt(n,16)),steps=Math.min(80,Math.ceil(depth));
+    ctx.save();
+    for(let step=steps;step>=1;step--){
+      const fraction=step/steps,shade=l.depthShade===false?1:1-fraction*.42,ink='#'+rgb.map(n=>Math.round(n*shade).toString(16).padStart(2,'0')).join(''),dx=Math.cos(angle)*depth*fraction,dy=Math.sin(angle)*depth*fraction;
+      if(step===steps)shadow();else ctx.shadowColor='transparent';
+      ctx.fillStyle=ink;ctx.strokeStyle=ink;
+      lines.forEach((line,i)=>{const y=firstY+i*lineHeight+dy;if(l.strokeWidth)ctx.strokeText(line.text,tx+dx,y);ctx.fillText(line.text,tx+dx,y);if(l.underline){const x=l.align==='left'?tx:l.align==='right'?tx-widths[i]:tx-widths[i]/2;ctx.fillRect(x+dx,y+fs*.43,widths[i],Math.max(1.5*unit,fs*.035));}});
+    }
+    ctx.restore();
   }
+  if(marker){ctx.save();ctx.fillStyle=accent;fragments.forEach((parts,i)=>parts.forEach(part=>ctx.fillRect(part.x-2*unit,firstY+i*lineHeight-fs*.49,part.width+4*unit,fs*1.02)));ctx.restore();}
+  ctx.fillStyle=fill;if(depth<=0)shadow();
   lines.forEach((line,i)=>{
     const y=firstY+i*lineHeight;
     if(l.strokeWidth)ctx.strokeText(line.text,tx,y);ctx.fillText(line.text,tx,y);
-    if(l.underline){ctx.save();ctx.shadowColor='transparent';ctx.fillStyle=l.color;const left=l.align==='left'?tx:l.align==='right'?tx-widths[i]:tx-widths[i]/2;ctx.fillRect(left,y+fs*.43,widths[i],Math.max(1.5*unit,fs*.035));ctx.restore();}
+    if(l.underline){ctx.save();ctx.shadowColor='transparent';ctx.fillStyle=fill;const left=l.align==='left'?tx:l.align==='right'?tx-widths[i]:tx-widths[i]/2;ctx.fillRect(left,y+fs*.43,widths[i],Math.max(1.5*unit,fs*.035));ctx.restore();}
     for(const part of fragments[i]){
       ctx.save();ctx.beginPath();ctx.rect(part.x,y-lineHeight/2,part.width,lineHeight);ctx.clip();ctx.shadowColor='transparent';ctx.fillStyle=marker?thumbnailContrastColor(accent):accent;ctx.fillText(line.text,tx,y);ctx.restore();
     }

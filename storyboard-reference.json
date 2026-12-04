@@ -284,6 +284,12 @@
     "clipStart",
     "color",
     "count",
+    "counterDecimals",
+    "counterFrom",
+    "counterGrouping",
+    "counterPrefix",
+    "counterSuffix",
+    "counterTo",
     "countries",
     "country",
     "countryRefs",
@@ -443,6 +449,7 @@
     "terrainScale",
     "terrainSeed",
     "text",
+    "textAnimation",
     "textColor",
     "textScale",
     "timestamp",
@@ -514,6 +521,12 @@
     "borderTo",
     "color",
     "count",
+    "counterDecimals",
+    "counterFrom",
+    "counterGrouping",
+    "counterPrefix",
+    "counterSuffix",
+    "counterTo",
     "curve",
     "damageState",
     "degrees",
@@ -604,6 +617,7 @@
     "terrainScale",
     "terrainSeed",
     "text",
+    "textAnimation",
     "textColor",
     "textScale",
     "to",
@@ -840,6 +854,950 @@
     "borderW": 0,
     "halo": false,
     "shadow": false
+  },
+  "textTools": {
+    "menu": "Text → Labels / Explain / Highlight",
+    "mapping": "The Text tool creates type pin with showIcon:false and showLabel:true. Put its content in options.label. There is no storyboard action type text. Native type label is still supported and uses action.text.",
+    "categories": [
+      {
+        "id": "labels",
+        "label": "Labels",
+        "styles": [
+          {
+            "id": "clean",
+            "label": "Clean",
+            "sample": "Place",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 700,
+              "italic": false,
+              "size": 17,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          },
+          {
+            "id": "atlasGround",
+            "label": "Atlas",
+            "sample": "ATLAS",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Libre Baskerville",
+              "weight": 700,
+              "italic": false,
+              "size": 48,
+              "caps": false,
+              "spacing": 8,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "map",
+              "useTheme": false,
+              "text": "#d5e3df",
+              "bg": "#172c30",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false,
+              "scaleMode": "fixed",
+              "haloWidth": 0.08
+            }
+          },
+          {
+            "id": "atlas",
+            "label": "Capitals",
+            "sample": "REGION",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Cinzel",
+              "weight": 700,
+              "italic": false,
+              "size": 15,
+              "caps": true,
+              "spacing": 14,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          },
+          {
+            "id": "curved",
+            "label": "Curved",
+            "sample": "MAP NAME",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Libre Baskerville",
+              "weight": 600,
+              "italic": false,
+              "size": 36,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "arc",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "map",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          },
+          {
+            "id": "antique",
+            "label": "Antique",
+            "sample": "HISTORY",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Georgia",
+              "weight": 400,
+              "italic": false,
+              "size": 22,
+              "caps": true,
+              "spacing": 5,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "map",
+              "useTheme": false,
+              "text": "#30291e",
+              "bg": "#e5d3a7",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false,
+              "scaleMode": "fixed",
+              "haloWidth": 0.025
+            }
+          },
+          {
+            "id": "bangla",
+            "label": "Bangla",
+            "sample": "বাংলা",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Hind Siliguri",
+              "weight": 600,
+              "italic": false,
+              "size": 17,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "pill",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false
+            }
+          },
+          {
+            "id": "placard",
+            "label": "Place badge",
+            "sample": "Location",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 700,
+              "italic": false,
+              "size": 18,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "pill",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e8f5ff",
+              "bg": "#205879",
+              "bgAlpha": 1,
+              "border": "#92d4ed",
+              "borderW": 1,
+              "halo": false,
+              "shadow": false
+            }
+          },
+          {
+            "id": "outlined",
+            "label": "Outline",
+            "sample": "Place",
+            "category": "labels",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 600,
+              "italic": false,
+              "size": 18,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#14232b",
+              "bgAlpha": 0.35,
+              "border": "#ffffff",
+              "borderW": 1.5,
+              "halo": true,
+              "shadow": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "explain",
+        "label": "Explain",
+        "styles": [
+          {
+            "id": "note",
+            "label": "Paper note",
+            "sample": "A note",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Georgia",
+              "weight": 400,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#3f3527",
+              "bg": "#f5e6bd",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true,
+              "wrapWidth": 300
+            }
+          },
+          {
+            "id": "infoCard",
+            "label": "Info card",
+            "sample": "Details",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 600,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e6f4ff",
+              "bg": "#173d59",
+              "bgAlpha": 0.96,
+              "border": "#65bce8",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false,
+              "wrapWidth": 300
+            }
+          },
+          {
+            "id": "darkCard",
+            "label": "Dark note",
+            "sample": "Context",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 400,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#f3f4ec",
+              "bg": "#182322",
+              "bgAlpha": 0.96,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true,
+              "wrapWidth": 300
+            }
+          },
+          {
+            "id": "caption",
+            "label": "Caption",
+            "sample": "The story",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 400,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#0c1015",
+              "bgAlpha": 0.85,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false,
+              "wrapWidth": 380
+            }
+          },
+          {
+            "id": "quote",
+            "label": "Quotation",
+            "sample": "“A story”",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Georgia",
+              "weight": 400,
+              "italic": true,
+              "size": 26,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#fff2d7",
+              "bg": "#26302b",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": true,
+              "wrapWidth": 320
+            }
+          },
+          {
+            "id": "callout",
+            "label": "Callout",
+            "sample": "Look here",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 600,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "tag",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#172c36",
+              "bg": "#f3f8f5",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true,
+              "wrapWidth": 280
+            }
+          },
+          {
+            "id": "tag",
+            "label": "Yellow tag",
+            "sample": "Place",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Poppins",
+              "weight": 700,
+              "italic": false,
+              "size": 15,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "tag",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#1b1b1b",
+              "bg": "#ffd166",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true
+            }
+          },
+          {
+            "id": "hand",
+            "label": "Handwritten",
+            "sample": "Hello",
+            "category": "explain",
+            "labelStyle": {
+              "font": "Caveat",
+              "weight": 700,
+              "italic": false,
+              "size": 24,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "highlight",
+        "label": "Highlight",
+        "styles": [
+          {
+            "id": "highlightMarker",
+            "label": "Marker",
+            "sample": "Important",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 700,
+              "italic": false,
+              "size": 26,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "marker",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#292719",
+              "bg": "#ffe25b",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false
+            }
+          },
+          {
+            "id": "underline",
+            "label": "Underline",
+            "sample": "Key detail",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 800,
+              "italic": false,
+              "size": 26,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "underline",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#ffd166",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          },
+          {
+            "id": "bracket",
+            "label": "Brackets",
+            "sample": "Focus",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 700,
+              "italic": false,
+              "size": 26,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "bracket",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e8fff1",
+              "bg": "#8fe8ad",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          },
+          {
+            "id": "warning",
+            "label": "Warning",
+            "sample": "CAUTION",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Oswald",
+              "weight": 700,
+              "italic": false,
+              "size": 24,
+              "caps": true,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#251e0e",
+              "bg": "#f5b83d",
+              "bgAlpha": 1,
+              "border": "#ffe5a7",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false
+            }
+          },
+          {
+            "id": "alert",
+            "label": "Alert",
+            "sample": "Attention",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 800,
+              "italic": false,
+              "size": 22,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "tag",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#ba3346",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true
+            }
+          },
+          {
+            "id": "news",
+            "label": "News banner",
+            "sample": "NEWS",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Oswald",
+              "weight": 700,
+              "italic": false,
+              "size": 16,
+              "caps": true,
+              "spacing": 6,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#e63946",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true
+            }
+          },
+          {
+            "id": "chapter",
+            "label": "Title",
+            "sample": "CHAPTER",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Impact",
+              "weight": 700,
+              "italic": false,
+              "size": 40,
+              "caps": true,
+              "spacing": 5,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#f8f0dd",
+              "bg": "#1c302d",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false
+            }
+          },
+          {
+            "id": "stat",
+            "label": "Key fact",
+            "sample": "42%",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Inter",
+              "weight": 800,
+              "italic": false,
+              "size": 32,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#14382d",
+              "bg": "#c0edce",
+              "bgAlpha": 1,
+              "border": "#7cc49a",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false,
+              "wrapWidth": 280
+            }
+          },
+          {
+            "id": "counter",
+            "label": "Number counter",
+            "sample": "0 → 100",
+            "category": "highlight",
+            "labelStyle": {
+              "font": "Roboto Mono",
+              "weight": 700,
+              "italic": false,
+              "size": 36,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e0f6ff",
+              "bg": "#193447",
+              "bgAlpha": 0.95,
+              "border": "#75b8d7",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false
+            }
+          }
+        ]
+      }
+    ],
+    "styles": "Copy the chosen labelStyle object into options.labelStyle. A preset ID alone is not an options field. Layer labelPlacement controls geographic versus canvas anchoring; labelStyle.placement independently controls upright screen rendering versus rendering along the map surface.",
+    "anchors": {
+      "position": "place is the geographic anchor. Picking or dragging the anchor changes place. Moving the text changes offsetX / offsetY and keeps place fixed. Do not replace place just to avoid a text collision.",
+      "offsets": "offsetX and offsetY are native editor display units, scaled by view.unit (output width / 1280), not coordinates or canvas percentages. For upright text positive X goes right and positive Y goes down; map-surface text follows its local projected axes. Text-only map pins start at 0,0. A visible pin also adds its built-in label clearance, so its offsets adjust that clearance.",
+      "connector": "The renderer connects displaced map text to its anchor automatically. A geographic tag labelStyle.shape:tag has its pointed tip at the exact geographic point, including rotated or tilted map views. No connector, anchorX, pointerTarget or pointerLength action option is needed.",
+      "screen": "For stationary text-only pin layers, labelPlacement:screen uses x/y percentages (0–100) and has no geographic connector. The pin model still requires a valid place in stored data, even though screen positioning ignores it. Explicitly choose mode:stay. Moving/path pins stay linked to their own position or route."
+    },
+    "animation": {
+      "field": "options.textAnimation",
+      "values": {
+        "none": "No animation",
+        "fade": "Fade in",
+        "slide": "Slide up",
+        "pop": "Pop in",
+        "typewriter": "Typewriter",
+        "counter": "Number counter"
+      },
+      "timing": "Use action animateFor in seconds, or action.animation with absolute video start/end times. Native options.animStart/animEnd/animDur use frames. The text remains until action.end after its entrance or count completes.",
+      "counterFields": {
+        "counterFrom": 0,
+        "counterTo": 100,
+        "counterDecimals": 0,
+        "counterPrefix": "",
+        "counterSuffix": "%",
+        "counterGrouping": true
+      },
+      "limits": "Counter values are within ±1e12; decimals are integers 0–6; prefix and suffix are at most 40 characters."
+    },
+    "scope": "Map Text styles, animations and counters are supported by storyboard JSON. Thumbnail Studio warp, gradient and 3D text effects belong to the separate thumbnail project model; do not add those fields to Map storyboard options.",
+    "examples": {
+      "anchoredPin": {
+        "id": "city-pin",
+        "type": "pin",
+        "start": 0,
+        "end": 10,
+        "animateFor": 1,
+        "place": {
+          "name": "Paris",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        "options": {
+          "pinStyle": "dot",
+          "showIcon": true,
+          "showLabel": true,
+          "label": "Paris",
+          "offsetX": 60,
+          "offsetY": -40,
+          "labelStyle": {
+            "font": "Arial",
+            "weight": 700,
+            "italic": false,
+            "size": 17,
+            "caps": false,
+            "spacing": 0,
+            "textPath": "straight",
+            "curveAngle": 90,
+            "shape": "none",
+            "placement": "screen",
+            "useTheme": true,
+            "text": "#ffffff",
+            "bg": "#0c1c28",
+            "bgAlpha": 0.9,
+            "border": "#ffffff",
+            "borderW": 0,
+            "halo": true,
+            "shadow": false
+          }
+        }
+      },
+      "anchoredText": {
+        "id": "city-text",
+        "type": "pin",
+        "start": 0,
+        "end": 10,
+        "animateFor": 1,
+        "place": {
+          "name": "Paris",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        "options": {
+          "showIcon": false,
+          "showLabel": true,
+          "mode": "stay",
+          "labelPlacement": "map",
+          "offsetX": 80,
+          "offsetY": -60,
+          "label": "Paris",
+          "textAnimation": "fade",
+          "labelStyle": {
+            "font": "Poppins",
+            "weight": 700,
+            "italic": false,
+            "size": 15,
+            "caps": false,
+            "spacing": 0,
+            "textPath": "straight",
+            "curveAngle": 90,
+            "shape": "tag",
+            "placement": "screen",
+            "useTheme": false,
+            "text": "#1b1b1b",
+            "bg": "#ffd166",
+            "bgAlpha": 1,
+            "border": "#ffffff",
+            "borderW": 0,
+            "halo": false,
+            "shadow": true
+          }
+        }
+      },
+      "mapSurfaceText": {
+        "id": "surface-text",
+        "type": "pin",
+        "start": 0,
+        "end": 10,
+        "animateFor": 1,
+        "place": {
+          "name": "Paris",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        "options": {
+          "showIcon": false,
+          "showLabel": true,
+          "mode": "stay",
+          "labelPlacement": "map",
+          "offsetX": 0,
+          "offsetY": 0,
+          "label": "Paris",
+          "labelStyle": {
+            "font": "Libre Baskerville",
+            "weight": 700,
+            "italic": false,
+            "size": 48,
+            "caps": false,
+            "spacing": 8,
+            "textPath": "straight",
+            "curveAngle": 90,
+            "shape": "none",
+            "placement": "map",
+            "useTheme": false,
+            "text": "#d5e3df",
+            "bg": "#172c30",
+            "bgAlpha": 0.9,
+            "border": "#ffffff",
+            "borderW": 0,
+            "halo": true,
+            "shadow": false,
+            "scaleMode": "fixed",
+            "haloWidth": 0.08
+          }
+        }
+      },
+      "screenText": {
+        "id": "requested-explanation",
+        "type": "pin",
+        "start": 0,
+        "end": 10,
+        "place": {
+          "name": "Paris",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        "animation": {
+          "start": 1,
+          "end": 2
+        },
+        "options": {
+          "showIcon": false,
+          "showLabel": true,
+          "mode": "stay",
+          "labelPlacement": "screen",
+          "offsetX": 0,
+          "offsetY": 0,
+          "x": 50,
+          "y": 18,
+          "label": "Text tools demonstration",
+          "textAnimation": "typewriter",
+          "labelStyle": {
+            "font": "Arial",
+            "weight": 400,
+            "italic": false,
+            "size": 20,
+            "caps": false,
+            "spacing": 0,
+            "textPath": "straight",
+            "curveAngle": 90,
+            "shape": "square",
+            "placement": "screen",
+            "useTheme": false,
+            "text": "#ffffff",
+            "bg": "#0c1015",
+            "bgAlpha": 0.85,
+            "border": "#ffffff",
+            "borderW": 0,
+            "halo": false,
+            "shadow": false,
+            "wrapWidth": 380
+          }
+        }
+      },
+      "counter": {
+        "id": "requested-counter",
+        "type": "pin",
+        "start": 0,
+        "end": 10,
+        "place": {
+          "name": "Paris",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        "animation": {
+          "start": 2,
+          "end": 4
+        },
+        "options": {
+          "showIcon": false,
+          "showLabel": true,
+          "mode": "stay",
+          "labelPlacement": "screen",
+          "offsetX": 0,
+          "offsetY": 0,
+          "x": 75,
+          "y": 80,
+          "label": "100",
+          "textAnimation": "counter",
+          "counterFrom": 0,
+          "counterTo": 100,
+          "counterDecimals": 0,
+          "counterPrefix": "",
+          "counterSuffix": "%",
+          "counterGrouping": true,
+          "labelStyle": {
+            "font": "Roboto Mono",
+            "weight": 700,
+            "italic": false,
+            "size": 36,
+            "caps": false,
+            "spacing": 0,
+            "textPath": "straight",
+            "curveAngle": 90,
+            "shape": "rounded",
+            "placement": "screen",
+            "useTheme": false,
+            "text": "#e0f6ff",
+            "bg": "#193447",
+            "bgAlpha": 0.95,
+            "border": "#75b8d7",
+            "borderW": 1.5,
+            "halo": false,
+            "shadow": false
+          }
+        }
+      }
+    },
+    "examplePolicy": "Each action example is independent. Screen explanation and counter examples demonstrate technical syntax; use non-place text only when explicitly requested in the brief. Never duplicate a place label by combining the pin and text examples for that place. Dates still use the scene panel.",
+    "demo": "examples/storyboard-text-anchors.json"
   },
   "keyframes": {
     "object": {
@@ -2033,6 +2991,18 @@
         "label": "Tag with pointer"
       },
       {
+        "id": "marker",
+        "label": "Marker highlight"
+      },
+      {
+        "id": "underline",
+        "label": "Underline"
+      },
+      {
+        "id": "bracket",
+        "label": "Side brackets"
+      },
+      {
         "id": "none",
         "label": "Text only"
       }
@@ -2231,6 +3201,258 @@
           "font": "Hind Siliguri",
           "weight": 600,
           "size": 17
+        }
+      },
+      "placard": {
+        "label": "Place badge",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 18,
+          "weight": 700,
+          "shape": "pill",
+          "useTheme": false,
+          "text": "#e8f5ff",
+          "bg": "#205879",
+          "bgAlpha": 1,
+          "border": "#92d4ed",
+          "borderW": 1
+        }
+      },
+      "outlined": {
+        "label": "Outline label",
+        "style": {
+          "placement": "screen",
+          "font": "Arial",
+          "size": 18,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#ffffff",
+          "bg": "#14232b",
+          "bgAlpha": 0.35,
+          "border": "#ffffff",
+          "borderW": 1.5,
+          "halo": true
+        }
+      },
+      "note": {
+        "label": "Paper note",
+        "style": {
+          "placement": "screen",
+          "font": "Georgia",
+          "size": 20,
+          "weight": 400,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#3f3527",
+          "bg": "#f5e6bd",
+          "bgAlpha": 1,
+          "shadow": true,
+          "wrapWidth": 300
+        }
+      },
+      "infoCard": {
+        "label": "Information card",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 20,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#e6f4ff",
+          "bg": "#173d59",
+          "bgAlpha": 0.96,
+          "border": "#65bce8",
+          "borderW": 1.5,
+          "wrapWidth": 300
+        }
+      },
+      "darkCard": {
+        "label": "Dark note",
+        "style": {
+          "placement": "screen",
+          "font": "Arial",
+          "size": 20,
+          "weight": 400,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#f3f4ec",
+          "bg": "#182322",
+          "bgAlpha": 0.96,
+          "shadow": true,
+          "wrapWidth": 300
+        }
+      },
+      "caption": {
+        "label": "Documentary caption",
+        "style": {
+          "placement": "screen",
+          "font": "Arial",
+          "size": 20,
+          "weight": 400,
+          "shape": "square",
+          "useTheme": false,
+          "text": "#ffffff",
+          "bg": "#0c1015",
+          "bgAlpha": 0.85,
+          "wrapWidth": 380
+        }
+      },
+      "quote": {
+        "label": "Quotation",
+        "style": {
+          "placement": "screen",
+          "font": "Georgia",
+          "size": 26,
+          "weight": 400,
+          "italic": true,
+          "shape": "none",
+          "useTheme": false,
+          "text": "#fff2d7",
+          "bg": "#26302b",
+          "halo": true,
+          "shadow": true,
+          "wrapWidth": 320
+        }
+      },
+      "callout": {
+        "label": "Pointed callout",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 20,
+          "shape": "tag",
+          "useTheme": false,
+          "text": "#172c36",
+          "bg": "#f3f8f5",
+          "bgAlpha": 1,
+          "shadow": true,
+          "wrapWidth": 280
+        }
+      },
+      "highlightMarker": {
+        "label": "Yellow marker",
+        "style": {
+          "placement": "screen",
+          "font": "Arial",
+          "size": 26,
+          "weight": 700,
+          "shape": "marker",
+          "useTheme": false,
+          "text": "#292719",
+          "bg": "#ffe25b",
+          "bgAlpha": 0.9
+        }
+      },
+      "underline": {
+        "label": "Emphasis underline",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 26,
+          "weight": 800,
+          "shape": "underline",
+          "useTheme": false,
+          "text": "#ffffff",
+          "bg": "#ffd166",
+          "bgAlpha": 1,
+          "halo": true
+        }
+      },
+      "bracket": {
+        "label": "Focus brackets",
+        "style": {
+          "placement": "screen",
+          "font": "Arial",
+          "size": 26,
+          "weight": 700,
+          "shape": "bracket",
+          "useTheme": false,
+          "text": "#e8fff1",
+          "bg": "#8fe8ad",
+          "bgAlpha": 1,
+          "halo": true
+        }
+      },
+      "warning": {
+        "label": "Warning",
+        "style": {
+          "placement": "screen",
+          "font": "Oswald",
+          "size": 24,
+          "weight": 700,
+          "caps": true,
+          "shape": "square",
+          "useTheme": false,
+          "text": "#251e0e",
+          "bg": "#f5b83d",
+          "bgAlpha": 1,
+          "border": "#ffe5a7",
+          "borderW": 1.5
+        }
+      },
+      "alert": {
+        "label": "Alert callout",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 22,
+          "weight": 800,
+          "shape": "tag",
+          "useTheme": false,
+          "text": "#ffffff",
+          "bg": "#ba3346",
+          "bgAlpha": 1,
+          "shadow": true
+        }
+      },
+      "chapter": {
+        "label": "Section title",
+        "style": {
+          "placement": "screen",
+          "font": "Impact",
+          "size": 40,
+          "weight": 700,
+          "caps": true,
+          "spacing": 5,
+          "shape": "square",
+          "useTheme": false,
+          "text": "#f8f0dd",
+          "bg": "#1c302d",
+          "bgAlpha": 1
+        }
+      },
+      "stat": {
+        "label": "Key fact",
+        "style": {
+          "placement": "screen",
+          "font": "Inter",
+          "size": 32,
+          "weight": 800,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#14382d",
+          "bg": "#c0edce",
+          "bgAlpha": 1,
+          "border": "#7cc49a",
+          "borderW": 1.5,
+          "wrapWidth": 280
+        }
+      },
+      "counter": {
+        "label": "Number counter",
+        "style": {
+          "placement": "screen",
+          "font": "Roboto Mono",
+          "size": 36,
+          "weight": 700,
+          "shape": "rounded",
+          "useTheme": false,
+          "text": "#e0f6ff",
+          "bg": "#193447",
+          "bgAlpha": 0.95,
+          "border": "#75b8d7",
+          "borderW": 1.5
         }
       }
     },
@@ -4031,7 +5253,33 @@
           }
         ]
       }
-    }
+    },
+    "textAnimations": [
+      {
+        "id": "none",
+        "label": "No animation"
+      },
+      {
+        "id": "fade",
+        "label": "Fade in"
+      },
+      {
+        "id": "slide",
+        "label": "Slide up"
+      },
+      {
+        "id": "pop",
+        "label": "Pop in"
+      },
+      {
+        "id": "typewriter",
+        "label": "Typewriter"
+      },
+      {
+        "id": "counter",
+        "label": "Number counter"
+      }
+    ]
   },
   "audio": {
     "file": "voiceover.wav",

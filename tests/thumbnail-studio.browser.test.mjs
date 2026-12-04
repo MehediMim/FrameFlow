@@ -154,6 +154,32 @@ try {
   const corner=await layerPoint(true);await drag(corner,{x:corner.x+25,y:corner.y+15});
   const resized=(await stored()).layers.find(l=>l.id===textId);assert.ok(resized.w>moved.w&&resized.h>moved.h,'corner drag resizes a text frame');
   await change('[data-field="rotation"]',12);await settle();assert.equal((await stored()).layers.find(l=>l.id===textId).rotation,12);
+  const rotationProject=await stored();
+  const rotatePoints=delta=>evaluate(`(async()=>{const M=await import('./thumbnail-project.mjs'),p=${JSON.stringify(rotationProject)},l=p.layers.find(l=>l.id==='${textId}'),b=M.thumbnailLayerBox(p,l),r=document.querySelector('#tOverlay').getBoundingClientRect(),u=p.width/r.width,d=b.h/2+24*u,at=angle=>({x:r.left+(b.x+d*Math.sin(angle*Math.PI/180))/p.width*r.width,y:r.top+(b.y-d*Math.cos(angle*Math.PI/180))/p.height*r.height});return{start:at(l.rotation),end:at(l.rotation+${delta})};})()`);
+  const rotationPoints=await rotatePoints(52);await drag(rotationPoints.start,rotationPoints.end);let rotated=(await stored()).layers.find(l=>l.id===textId);assert.ok(Math.abs(rotated.rotation-64)<1,'round handle rotates text directly');assert.equal(rotated.x,resized.x);assert.equal(rotated.y,resized.y);
+  await click('#tUndo');await settle();assert.deepEqual(await stored(),rotationProject,'rotation handle is one undo action');await click(`[data-select="${textId}"]`);
+  const snapPoints=await rotatePoints(20);await mouse('mousePressed',snapPoints.start);await mouse('mouseMoved',{...snapPoints.end,modifiers:8});await mouse('mouseReleased',{...snapPoints.end,modifiers:8});await settle();assert.equal((await stored()).layers.find(l=>l.id===textId).rotation%15,0,'Shift snaps rotation to 15 degrees');
+  await click('#tUndo');await settle();await click(`[data-select="${textId}"]`);
+  await click('[data-text-effect="sunset"]');await settle();assert.equal((await stored()).layers.find(l=>l.id===textId).textFill,'linear');assert.equal((await stored()).layers.find(l=>l.id===textId).text,rotationProject.layers.find(l=>l.id===textId).text,'effect presets preserve editable wording');
+  await click('[data-open-text-section="Text fill"]');await change('[data-field="textFill"]','radial');await change('[data-field="gradientStart"]','#fff3a2');await change('[data-field="gradientEnd"]','#e63883');await change('[data-field="gradientMiddle"]',true);await change('[data-field="gradientMid"]','#ff9f43');
+  await click('[data-open-text-section="Warp & rotation"]');await change('[data-field="warp"]','flag');await change('[data-field="warpAmount"]',55);await change('[data-field="skewX"]',12);await change('[data-field="skewY"]',-6);await change('[data-field="flipX"]',true);
+  await click('[data-open-text-section="3D depth"]');await change('[data-field="depth3d"]',true);await change('[data-field="depth"]',28);await change('[data-field="depthAngle"]',35);await change('[data-field="depthColor"]','#283950');await settle();
+  const effectsProject=await stored(),effectText=effectsProject.layers.find(l=>l.id===textId);assert.equal(effectText.warp,'flag');assert.equal(effectText.depth,28);assert.equal(effectText.skewX,12);assert.equal(effectText.gradientMiddle,true);
+  await click('[data-edit-canvas]');assert.ok(await evaluate(`document.querySelector('#tTextEditHint').textContent.includes('effects')`),'source text remains directly editable while effects are active');await click('#tTextCancel');await settle();assert.deepEqual(await stored(),effectsProject);
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-text-effects-ui.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  const effectRendering=await evaluate(`(async()=>{
+    const M=await import('./thumbnail-project.mjs'),T=await import('./thumbnail-text.mjs');
+    const render=extra=>{const c=document.createElement('canvas');c.width=640;c.height=300;const ctx=c.getContext('2d');ctx.translate(320,150);ctx.globalAlpha=extra.opacity??1;const l=M.thumbnailLayer('text',{text:'বাংলা TYPE',font:'Arial',fontSize:76,align:'center',shadow:false,...extra});ctx.strokeStyle=l.stroke;ctx.lineWidth=l.strokeWidth;T.drawThumbnailText(ctx,l,{w:580,h:230},1);return c;};
+    const pixels=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const flat=render({}).toDataURL(),keys=['arc','wave','flag','bulge','pinch'],warps=keys.map(warp=>{const c=render({warp,warpAmount:85,strokeWidth:2});let outside=0,ink=0;const d=pixels(c);for(let y=0;y<300;y++)for(let x=0;x<640;x++)if(d[(y*640+x)*4+3]){ink++;if(x<28||x>612||y<33||y>267)outside++;}return{warp,changed:c.toDataURL()!==flat,stable:c.toDataURL()===render({warp,warpAmount:85,strokeWidth:2}).toDataURL(),ink,outside};});
+    const gradient=pixels(render({text:'GRADIENT',textFill:'linear',gradientStart:'#ff0000',gradientEnd:'#0000ff',gradientAngle:0}));let red=0,blue=0;for(let i=0;i<gradient.length;i+=4)if(gradient[i+3]>100){if(gradient[i]>gradient[i+2]*1.5)red++;if(gradient[i+2]>gradient[i]*1.5)blue++;}
+    const depth=pixels(render({text:'DEPTH',depth3d:true,depth:30,depthColor:'#ff0000',depthShade:false}));let sides=0;for(let i=0;i<depth.length;i+=4)if(depth[i]>150&&depth[i+1]<50&&depth[i+2]<50&&depth[i+3]>100)sides++;
+    const opacity=pixels(render({warp:'arc',depth3d:true,depth:24,opacity:.25})).every((n,i)=>i%4!==3||n<=64);
+    const variants=[['Arc',{warp:'arc',warpAmount:80}],['Wave',{warp:'wave',warpAmount:65}],['Flag',{warp:'flag',warpAmount:65}],['Bulge',{warp:'bulge',warpAmount:90}],['Pinch',{warp:'pinch',warpAmount:90}],['Gradient',{textFill:'linear',gradientStart:'#ffe699',gradientEnd:'#ff527e',gradientAngle:90}],['3D depth',{depth3d:true,depth:30,depthColor:'#364d74'}],['Warp + gradient + 3D',{warp:'arc',warpAmount:60,textFill:'linear',gradientStart:'#bcecff',gradientEnd:'#4c8fff',depth3d:true,depth:20,depthColor:'#20365a',skewX:12}]],sheet=document.createElement('canvas');sheet.width=960;sheet.height=800;const sc=sheet.getContext('2d');sc.fillStyle='#1c1e21';sc.fillRect(0,0,960,800);variants.forEach(([name,style],i)=>{const x=i%2*480,y=Math.floor(i/2)*200;sc.drawImage(render({text:'WARP & TYPE',...style}),x,y,480,175);sc.fillStyle='#a7adb7';sc.font='13px Arial';sc.fillText(name,x+22,y+190);});
+    return{warps,red,blue,sides,opacity,sheet:sheet.toDataURL()};
+  })()`);
+  assert.ok(effectRendering.warps.every(w=>w.changed&&w.stable&&w.ink>300&&w.outside===0),JSON.stringify(effectRendering.warps));assert.ok(effectRendering.red>300&&effectRendering.blue>300,'gradient paints both colors into the actual glyphs');assert.ok(effectRendering.sides>100,'3D depth creates visible colored sides');assert.ok(effectRendering.opacity,'combined effects composite once at the layer opacity');
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-text-effects.png'),Buffer.from(effectRendering.sheet.split(',')[1],'base64'));
   await click('[data-layer-action="duplicate"]');await settle();const duplicated=await stored();assert.equal(duplicated.layers.length,3);
   await click('#tUndo');await settle();assert.equal((await stored()).layers.length,2);await click('#tRedo');await settle();assert.deepEqual(await stored(),duplicated,'duplicate supports undo and redo');
   const fixture=join(profile,'subject.svg');await writeFile(fixture,'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#25634b"/><circle cx="300" cy="200" r="140" fill="#ffd166"/></svg>');
@@ -230,7 +256,7 @@ try {
     await writeFile(join(tmpdir(),`frameflow-thumbnail-${width}.png`),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   }
   assert.deepEqual(errors,[],'thumbnail editing has no runtime errors');
-  console.log('Thumbnail Studio: separate library tabs, neutral panels, zoom/pan, zoomed text editing, responsive layout, layer locks, undo, persistence and exact PNG/JPEG exports passed');
+  console.log('Thumbnail Studio: text warps, gradients, 3D depth, rotation handle and snapping, zoomed editing, responsive layout, undo, persistence and exact PNG/JPEG exports passed');
 } finally {
   ws?.close(); chrome.kill(); server.closeAllConnections(); server.close();
   await new Promise(r => chrome.exitCode !== null ? r() : chrome.once('exit', r));

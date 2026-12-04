@@ -3,6 +3,7 @@ import { drawThumbnail,prepareThumbnailImages,thumbnailImage } from './thumbnail
 import { importObjectImage } from './map-object-images.mjs';
 import { loadFont,loadFonts,fontStack,fontPickerHtml,bindFontPicker } from './fonts.mjs';
 import { THUMBNAIL_TEXT_PRESETS,layoutThumbnailText } from './thumbnail-text.mjs';
+import { THUMBNAIL_TEXT_WARPS,THUMBNAIL_TEXT_EFFECT_PRESETS,hasThumbnailTextEffects } from './thumbnail-text-effects.mjs';
 import { THUMBNAIL_ELEMENTS,THUMBNAIL_ELEMENT_GROUPS,THUMBNAIL_BLEND_MODES,thumbnailElementDefaults,drawThumbnailElement,drawThumbnailTexture } from './thumbnail-elements.mjs';
 import { installThumbnailViewport } from './thumbnail-viewport.mjs';
 import { interfaceIcon } from './interface-icons.mjs';
@@ -28,7 +29,7 @@ const iconPaths={
 const icon=name=>iconPaths[name]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`:interfaceIcon(name);
 const textMeasure=document.createElement('canvas').getContext('2d');
 const editBar=document.createElement('div');editBar.id='tTextEditBar';editBar.className='t-text-edit-bar';editBar.hidden=true;
-editBar.innerHTML='<span>Editing text · Ctrl/⌘ + Enter to finish</span><button type="button" id="tTextHighlight">Emphasize selection</button><button type="button" id="tTextDone">Done</button><button type="button" id="tTextCancel">Cancel</button>';
+editBar.innerHTML='<span id="tTextEditHint">Editing text · Ctrl/⌘ + Enter to finish</span><button type="button" id="tTextHighlight">Emphasize selection</button><button type="button" id="tTextDone">Done</button><button type="button" id="tTextCancel">Cancel</button>';
 $('#tStage').before(editBar);
 let mapFrame='';try{mapFrame=sessionStorage.getItem('frameflow-thumbnail-map-frame')||'';}catch{}
 if(!/^data:image\/(png|jpeg|webp);base64,/i.test(mapFrame)||mapFrame.length>3e6)mapFrame='';
@@ -65,6 +66,9 @@ function drawOverlay(){
   const b=thumbnailLayerBox(project,l),u=project.width/Math.max(1,overlay.getBoundingClientRect().width);
   oc.save();oc.translate(b.x,b.y);oc.rotate(l.rotation*Math.PI/180);oc.strokeStyle='#b6f36e';oc.fillStyle='#19251b';oc.lineWidth=1.5*u;oc.setLineDash([5*u,4*u]);oc.strokeRect(-b.w/2,-b.h/2,b.w,b.h);oc.setLineDash([]);
   for(const x of [-b.w/2,b.w/2])for(const y of [-b.h/2,b.h/2]){oc.fillRect(x-4*u,y-4*u,8*u,8*u);oc.strokeRect(x-4*u,y-4*u,8*u,8*u);}
+  if(l.type==='text'){
+    oc.beginPath();oc.moveTo(0,-b.h/2);oc.lineTo(0,-b.h/2-24*u);oc.stroke();oc.beginPath();oc.arc(0,-b.h/2-24*u,5*u,0,Math.PI*2);oc.fill();oc.stroke();
+  }
   oc.restore();
   if(drag?.guideX||drag?.guideY){oc.save();oc.strokeStyle='#b6f36e99';oc.lineWidth=u;oc.beginPath();if(drag.guideX){oc.moveTo(project.width/2,0);oc.lineTo(project.width/2,project.height);}if(drag.guideY){oc.moveTo(0,project.height/2);oc.lineTo(project.width,project.height/2);}oc.stroke();oc.restore();}
 }
@@ -79,6 +83,7 @@ function startTextEditing(l){
   const element=document.createElement('div');element.className='t-inline-text';
   const input=document.createElement('textarea');input.id='tInlineText';input.maxLength=500;input.spellcheck=false;input.setAttribute('aria-label','Edit text on canvas');input.value=l.text;element.append(input);canvas.parentElement.append(element);
   const session={id:l.id,element,input,snapshot:copyThumbnailProject(project),history:[...history],future:[...future],changed:false};editing=session;editBar.hidden=false;
+  $('#tTextEditHint').textContent=hasThumbnailTextEffects(l)?'Edit text · Click Done to preview your effects':'Editing text · Ctrl/⌘ + Enter to finish';
   input.oninput=()=>{
     if(editing!==session)return;
     if(!session.changed){checkpoint(true);session.changed=true;}
@@ -116,7 +121,25 @@ function renderLayers(){
 const number=(field,title,value,min,max,step=1)=>`<label>${title}<input data-field="${field}" type="number" value="${Number(value.toFixed(2))}" min="${min}" max="${max}" step="${step}"></label>`;
 const color=(field,title,value)=>`<label>${title}<input data-field="${field}" type="color" value="${value}"></label>`;
 const check=(field,title,value)=>`<label class="t-chk"><input data-field="${field}" type="checkbox" ${value?'checked':''}>${title}</label>`;
+const slider=(field,title,value,min,max,unit='')=>`<label class="t-slider-label">${title}<output>${value}${unit}</output><input data-field="${field}" type="range" value="${value}" min="${min}" max="${max}" step="1" data-unit="${unit}"></label>`;
 const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+function textEffectFields(l){
+  const warp=l.warp||'none',fill=l.textFill||'solid';
+  return '<div class="t-effect-links" role="group" aria-label="Text effect controls">'+[['Warp & rotation','Warp'],['Text fill','Gradient'],['3D depth','3D']].map(([section,name])=>`<button type="button" data-open-text-section="${section}">${name}</button>`).join('')+'</div>'
+    +'<h2>Text effects</h2><div class="t-effect-presets">'+Object.entries(THUMBNAIL_TEXT_EFFECT_PRESETS).map(([key,p])=>`<button type="button" data-text-effect="${key}"><span class="t-effect-sample t-effect-sample-${key}" aria-hidden="true">Aa</span>${p.name}</button>`).join('')+'</div>'
+    +'<h2>Warp & rotation</h2>'+options('warp','Warp shape',warp,Object.entries(THUMBNAIL_TEXT_WARPS))
+    +(warp!=='none'?slider('warpAmount','Bend',l.warpAmount??35,-100,100,'%'):'')
+    +number('rotation','Rotation (degrees)',l.rotation,-180,180)
+    +'<div class="t-rotation-buttons" role="group" aria-label="Rotate text"><button type="button" data-text-rotate="-15">−15°</button><button type="button" data-text-rotate="0">Straighten</button><button type="button" data-text-rotate="15">+15°</button></div>'
+    +'<div class="t-two">'+number('skewX','Skew horizontally',l.skewX??0,-45,45)+number('skewY','Skew vertically',l.skewY??0,-30,30)+'</div>'
+    +check('flipX','Flip horizontally',!!l.flipX)+check('flipY','Flip vertically',!!l.flipY)
+    +'<p class="t-help">Drag the round handle above the text to rotate. Hold Shift to snap to 15°.</p>'
+    +'<h2>Text fill</h2>'+options('textFill','Fill style',fill,[['solid','Solid color'],['linear','Linear gradient'],['radial','Radial gradient']])
+    +(fill!=='solid'?'<div class="t-two">'+color('gradientStart','Start color',l.gradientStart||l.color)+color('gradientEnd','End color',l.gradientEnd||'#ff8c69')+'</div>'+check('gradientMiddle','Add a middle color',!!l.gradientMiddle)+(l.gradientMiddle?color('gradientMid','Middle color',l.gradientMid||'#ffffff'):'')+(fill==='linear'?slider('gradientAngle','Gradient angle',l.gradientAngle??90,-180,180,'°'):''):'<p class="t-help">Set the solid text color in Typography.</p>')
+    +'<h2>3D depth</h2>'+check('depth3d','Extruded 3D text',!!l.depth3d)
+    +(l.depth3d?slider('depth','Depth',l.depth??18,0,80)+'<div class="t-two">'+number('depthAngle','Depth direction',l.depthAngle??45,-180,180)+color('depthColor','Side color',l.depthColor||'#253047')+'</div>'+check('depthShade','Shade the sides',l.depthShade!==false):'')
+    +'<p class="t-help">Effects stay editable. Combine gradients, warp, outline, and depth.</p>';
+}
 function elementFields(l){
   const spec=THUMBNAIL_ELEMENTS[l.element],texture=l.type==='texture',organic=spec.group==='brush'||['rough-circle','burst','grain','paper','dust','scratches','linen'].includes(l.element);
   let html=options('element',texture?'Texture style':'Element style',l.element,Object.entries(THUMBNAIL_ELEMENTS).filter(([,s])=>s.group===spec.group).map(([key,s])=>[key,s.name]))+color('fill',texture?'Texture color':'Ink color',l.fill);
@@ -138,7 +161,7 @@ function textFields(l){
   const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${n}</option>`).join('')}</select></label>`;
   return '<button type="button" data-edit-canvas class="t-full">Edit text on canvas</button><p class="t-help">Double-click the text in your design to type directly.</p>'
     +'<div class="t-text-presets" role="group" aria-label="Text styles">'+Object.entries(THUMBNAIL_TEXT_PRESETS).map(([key,p])=>`<button type="button" data-text-preset="${key}">${p.name}</button>`).join('')+'</div>'
-    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label><h2>Typography</h2>`+fontPickerHtml('tFont','Font',l.font)
+    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label>`+textEffectFields(l)+'<h2>Typography</h2>'+fontPickerHtml('tFont','Font',l.font)
     +'<div class="t-two">'+number('fontSize','Text size',l.fontSize,8,400)+color('color','Text color',l.color)+'</div>'
     +'<div class="t-two">'+options('weight','Weight',String(l.weight),[[400,'Regular'],[600,'Semibold'],[700,'Bold'],[800,'Extra bold']].map(([v,n])=>[String(v),n]))+options('align','Alignment',l.align,[['left','Left'],['center','Center'],['right','Right']])+'</div>'
     +'<div class="t-two">'+options('verticalAlign','Vertical alignment',l.verticalAlign||'middle',[['top','Top'],['middle','Middle'],['bottom','Bottom']])+options('textCase','Letter case',l.textCase||'none',[['none','As typed'],['upper','UPPERCASE'],['lower','lowercase']])+'</div>'
@@ -173,7 +196,7 @@ function renderInspector(){
     else html+=color('fill','Shape color',l.fill==='transparent'?'#b6f36e':l.fill)+`<label class="t-chk"><input data-no-fill type="checkbox" ${l.fill==='transparent'?'checked':''}>Outline only</label>`;
     if(!['element','texture'].includes(l.type))html+='<h2>Outline</h2><div class="t-two">'+color('stroke','Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
     html+='<h2>Position & size</h2><div class="t-two">'+number('x','Horizontal (%)',l.x,-100,200,.1)+number('y','Vertical (%)',l.y,-100,200,.1)+number('w','Width (%)',l.w,1,300,.1)+number('h','Height (%)',l.h,1,300,.1)+'</div>'
-      +number('rotation','Rotation',l.rotation,-180,180)+(l.type==='texture'?'':number('opacity','Opacity',l.opacity,0,1,.05))+check('locked','Lock layer on canvas',!!l.locked)
+      +(l.type==='text'?'':number('rotation','Rotation',l.rotation,-180,180))+(l.type==='texture'?'':number('opacity','Opacity',l.opacity,0,1,.05))+check('locked','Lock layer on canvas',!!l.locked)
       +'<div class="t-actions"><button type="button" data-layer-action="front">To front</button><button type="button" data-layer-action="back">To back</button><button type="button" data-layer-action="duplicate">Duplicate</button><button type="button" data-layer-action="delete" class="t-danger">Delete</button></div>'
       +'<p class="t-help">Hold Shift while resizing to keep proportions. Use To back to put a brush mark behind your text.</p>';
     box.innerHTML=html;
@@ -181,6 +204,11 @@ function renderInspector(){
     if(l.type==='text'){
       bindFontPicker('tFont',font=>{checkpoint();l.font=font;loadFont(font).then(draw);changed();});
       box.querySelector('[data-edit-canvas]').onclick=()=>startTextEditing(l);
+      box.querySelectorAll('[data-text-effect]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_EFFECT_PRESETS[button.dataset.textEffect].style);changed();});
+      box.querySelectorAll('[data-open-text-section]').forEach(button=>button.onclick=()=>{
+        const section=[...box.querySelectorAll('.t-inspector-section')].find(section=>section.querySelector('summary')?.textContent===button.dataset.openTextSection);if(section){section.open=true;section.scrollIntoView({block:'nearest',behavior:'instant'});section.querySelector('input,select')?.focus({preventScroll:true});}
+      });
+      box.querySelectorAll('[data-text-rotate]').forEach(button=>button.onclick=()=>{checkpoint();const angle=Number(button.dataset.textRotate);l.rotation=angle?clamp(l.rotation+angle,-180,180):0;changed();});
       box.querySelectorAll('[data-text-preset]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();});
       box.querySelectorAll('[data-text-place]').forEach(button=>button.onclick=()=>{
         checkpoint();const [vertical,horizontal]=button.dataset.textPlace.split('-'),angle=l.rotation*Math.PI/180,b=thumbnailLayerBox(project,l);
@@ -203,6 +231,7 @@ function renderInspector(){
       if(field==='weight')value=Number(value);
       if(field==='element'&&object.name===THUMBNAIL_ELEMENTS[object.element]?.name)object.name=THUMBNAIL_ELEMENTS[value].name;
       object[field]=value;
+      if(input.type==='range'){const output=input.closest('label')?.querySelector('output');if(output)output.value=value+(input.dataset.unit||'');}
       if(commit){editing=false;changed();}else{draw();renderLayers();updateHistory();revision++;$('#tSaveState').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
     };
     if(['text','color','range','textarea'].includes(input.type)||input.tagName==='TEXTAREA')input.oninput=()=>update(false);
@@ -215,7 +244,7 @@ function groupInspectorSections(box){
   for(const child of [...box.children]){
     if(child.tagName==='H2'){
       const title=child.textContent,key=(current()?.type||'canvas')+':'+title,section=document.createElement('details'),summary=document.createElement('summary');
-      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Typography','Photo crop','Headline readability'].includes(title);summary.textContent=title;
+      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text effects','Typography','Photo crop','Headline readability'].includes(title);summary.textContent=title;
       body=document.createElement('div');body.className='t-inspector-section-body';section.append(summary,body);child.replaceWith(section);
       section.ontoggle=()=>{if(section.isConnected)inspectorSections.set(key,section.open);};
     }else if(child.classList.contains('t-actions'))body=null;
@@ -270,20 +299,28 @@ function resizeCorner(l,p){
   }
   return null;
 }
+function rotationHandle(l,p){
+  if(!l||l.type!=='text'||!l.visible||l.locked)return false;
+  const b=thumbnailLayerBox(project,l),u=project.width/Math.max(1,overlay.clientWidth),angle=l.rotation*Math.PI/180,y=-b.h/2-24*u;
+  return Math.hypot(p.x-b.x+y*Math.sin(angle),p.y-b.y-y*Math.cos(angle))<=10*u;
+}
 overlay.onpointerdown=e=>{
   if(e.button!==0)return;
-  const p=point(e),corner=resizeCorner(current(),p),l=corner?current():hitThumbnailLayer(project,p.x,p.y);
+  const p=point(e),rotate=rotationHandle(current(),p),corner=rotate?null:resizeCorner(current(),p),l=rotate||corner?current():hitThumbnailLayer(project,p.x,p.y);
   select(l?.id||null);if(!l)return;
-  e.preventDefault();overlay.focus({preventScroll:true});drag={id:l.id,pointer:e.pointerId,start:p,original:{...l},corner,changed:false};overlay.setPointerCapture(e.pointerId);
+  e.preventDefault();overlay.focus({preventScroll:true});drag={id:l.id,pointer:e.pointerId,start:p,original:{...l},corner,rotate,changed:false};overlay.setPointerCapture(e.pointerId);
 };
 overlay.onpointermove=e=>{
   const p=point(e);
-  if(!drag){overlay.style.cursor=resizeCorner(current(),p)?'nwse-resize':hitThumbnailLayer(project,p.x,p.y)?'grab':'default';return;}
+  if(!drag){overlay.style.cursor=rotationHandle(current(),p)?'grab':resizeCorner(current(),p)?'nwse-resize':hitThumbnailLayer(project,p.x,p.y)?'grab':'default';return;}
   if(e.pointerId!==drag.pointer)return;
   const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(!drag.changed&&Math.hypot(dx,dy)<3*project.width/Math.max(1,overlay.clientWidth))return;
   if(!drag.changed){checkpoint();drag.changed=true;}
   const l=current(),o=drag.original;if(!l)return;
-  if(drag.corner){
+  if(drag.rotate){
+    const b=thumbnailLayerBox(project,o),start=Math.atan2(drag.start.y-b.y,drag.start.x-b.x),end=Math.atan2(p.y-b.y,p.x-b.x),angle=o.rotation+(end-start)*180/Math.PI;
+    l.rotation=((angle+540)%360)-180;if(e.shiftKey)l.rotation=Math.round(l.rotation/15)*15;
+  }else if(drag.corner){
     const {sx,sy,anchor}=drag.corner,a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),X=p.x-anchor.x,Y=p.y-anchor.y;
     let w=clamp(sx*(X*c+Y*s),project.width*.01,project.width*3),h=clamp(sy*(-X*s+Y*c),project.height*.01,project.height*3);
     if(e.shiftKey){const ratio=o.w*project.width/(o.h*project.height);h=w/ratio;h=clamp(h,project.height*.01,project.height*3);w=h*ratio;}
@@ -308,6 +345,10 @@ $('#tAddText').textContent='Headline';$('#tAddText').onclick=()=>addText('headli
 $('#tAddSubtitle').onclick=()=>addText('subtitle');$('#tAddCaption').onclick=()=>addText('caption');
 $('#tTextStyles').innerHTML=['editorial','kicker'].map(key=>`<button type="button" data-add-text-style="${key}" style="font-family:${THUMBNAIL_TEXT_PRESETS[key].style.font};${key==='editorial'?'font-size:20px':'letter-spacing:2px;font-size:11px'}">${key==='editorial'?'Editorial title':'SMALL LABEL'}</button>`).join('');
 $$('[data-add-text-style]').forEach(button=>button.onclick=()=>addText(button.dataset.addTextStyle));
+$('#tTextStyles').insertAdjacentHTML('afterend','<h2>Creative text</h2><div class="t-effect-presets">'+['arc','wave','sunset','depth','chrome'].map(key=>`<button type="button" data-add-text-effect="${key}"><span class="t-effect-sample t-effect-sample-${key}" aria-hidden="true">Aa</span>${THUMBNAIL_TEXT_EFFECT_PRESETS[key].name}</button>`).join('')+'</div>');
+$$('[data-add-text-effect]').forEach(button=>button.onclick=()=>{
+  const preset=THUMBNAIL_TEXT_EFFECT_PRESETS[button.dataset.addTextEffect];addLayer('text',{...THUMBNAIL_TEXT_PRESETS.headline.style,...preset.style,text:'Your headline',name:preset.name,w:68,h:32,align:'center'});
+});
 $('#tAddRect').onclick=()=>addLayer('rect',{w:48,h:30});$('#tAddCircle').onclick=()=>addLayer('circle',{w:30,h:53.33,fill:'transparent',stroke:'#ffd166',strokeWidth:10});$('#tAddArrow').onclick=()=>addLayer('arrow',{w:32,h:14,fill:'#ffd166'});
 $('#tAddImage').onclick=()=>{imageTarget='layer';$('#tImageFile').click();};
 $('#tPhotoStart').onclick=()=>{imageTarget='background';$('#tImageFile').click();};

@@ -78,6 +78,27 @@ try {
   assert.equal(await evaluate(`document.querySelector('#mAddGrid [data-madd="text"]').textContent.trim()`),'Text');
   const textStyles=await evaluate(`[...document.querySelectorAll('[data-mtext-style]')].map(el=>({style:el.dataset.mtextStyle,category:el.dataset.textCategory}))`);
   assert.equal(textStyles.length,25,'text includes the animated counter preset');
+  for(const [width,height] of [[1600,1000],[1100,760],[980,600]]){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await evaluate(`document.querySelector('#mAddGrid [data-madd="text"]').click();document.querySelector('[data-mtext-category="highlight"]').click()`);
+    const pickerLayout=await evaluate(`(()=>{
+      const picker=document.querySelector('#mTextPicker'),grid=document.querySelector('#mTextStyles'),aside=picker.closest('aside'),header=aside.querySelector('.ff-sidebar-header'),buttons=[...document.querySelectorAll('#mAddGrid>button')],r=picker.getBoundingClientRect(),last=buttons.at(-1).getBoundingClientRect(),g=grid.getBoundingClientRect(),top=header.getBoundingClientRect().bottom,bottom=aside.getBoundingClientRect().bottom,close=picker.querySelector('#mTextPickerClose'),c=close.getBoundingClientRect();
+      return{gap:r.top-last.bottom,width:r.width,scrollWidth:picker.scrollWidth,clientWidth:picker.clientWidth,top:r.top,bottom:r.bottom,viewportTop:top,viewportBottom:bottom,grid:g.height,scrollable:grid.scrollHeight>grid.clientHeight,close:document.elementFromPoint(c.left+c.width/2,c.top+c.height/2)?.closest('button')===close};
+    })()`);
+    assert.ok(pickerLayout.gap>=10,'text picker has a clear gap after the tool buttons: '+JSON.stringify(pickerLayout));
+    assert.ok(pickerLayout.scrollWidth<=pickerLayout.clientWidth+1&&pickerLayout.grid>=76,'text styles fit without horizontal clipping');
+    assert.ok(pickerLayout.top>=pickerLayout.viewportTop&&pickerLayout.bottom<=pickerLayout.viewportBottom+1&&pickerLayout.close,'picker heading, close button and grid stay inside the sidebar: '+JSON.stringify(pickerLayout));
+    assert.equal(pickerLayout.scrollable,true,'long style lists scroll inside their own grid');
+    const gridPoint=await evaluate(`(()=>{const grid=document.querySelector('#mTextStyles'),r=grid.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,top:document.querySelector('.m-text-picker-head').getBoundingClientRect().top,scroll:grid.closest('aside').scrollTop};})()`);
+    await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:gridPoint.x,y:gridPoint.y,deltaY:1200,deltaX:0});await sleep(100);
+    assert.ok(await evaluate(`document.querySelector('#mTextStyles').scrollTop>0`),'style grid scrolls with the pointer');
+    assert.ok(await evaluate(`Math.abs(document.querySelector('.m-text-picker-head').getBoundingClientRect().top-${gridPoint.top})<1&&Math.abs(document.querySelector('#mTextPicker').closest('aside').scrollTop-${gridPoint.scroll})<1`),'scrolling styles keeps the picker header and categories in place');
+    await evaluate(`document.querySelector('[data-mtext-category="labels"]').click()`);assert.equal(await evaluate(`document.querySelector('#mTextStyles').scrollTop`),0,'switching category starts at the first style');
+    await writeFile(join(tmpdir(),`frameflow-text-picker-${width}.png`),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    await evaluate(`document.querySelector('#mTextPickerClose').click()`);
+    assert.equal(await evaluate(`document.activeElement===document.querySelector('#mAddGrid [data-madd="text"]')`),true,'closing returns focus to the Text tool');
+  }
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
   for(const {style,category} of textStyles){
     const count=(await stored()).actions.length;
     await evaluate(`document.querySelector('#mAddGrid [data-madd="text"]').click()`);
@@ -87,6 +108,7 @@ try {
     await evaluate(`document.querySelector('[data-mtext-category="${category}"]').click()`);
     assert.equal(await evaluate(`document.querySelectorAll('[data-mtext-style]:not([hidden])').length`),category==='highlight'?9:8,'purpose filters the styles');
     const card=await evaluate(`(()=>{const el=document.querySelector('[data-mtext-style="${style}"]');el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+    assert.ok(await evaluate(`(()=>{const sample=document.querySelector('[data-mtext-style="${style}"] .m-text-sample');if(sample.querySelector('svg'))return true;const range=document.createRange();range.selectNodeContents(sample);return range.getBoundingClientRect().width<=sample.clientWidth-4;})()`),style+': preview text fits its card');
     assert.equal(await evaluate(`document.elementFromPoint(${card.x},${card.y}).closest('[data-mtext-style]')?.dataset.mtextStyle`),style,'style choice is visible and clickable');
     await mouse('mousePressed',card);await mouse('mouseReleased',card);
     let text=(await stored()).actions.at(-1);

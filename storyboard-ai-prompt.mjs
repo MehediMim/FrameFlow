@@ -16,6 +16,7 @@ Every decision answers three questions: Where should the viewer look right now? 
 - Location-label language and font: [e.g. Bangla with Hind Siliguri, or English with Georgia]
 - Base-map atlas labels: [off, only scripted labels / on]
 - Year display in the scene panel: [yes, years are in the script / no]
+- Additional Text tools: [default: location names only / explicitly list requested explanation, emphasis text, or counter values]
 - Existing map script to preserve: [none]
 - Images: I add them manually. Use object placeholders only, as the package describes.
 
@@ -25,12 +26,14 @@ Every decision answers three questions: Where should the viewer look right now? 
 - Never invent history, territory keys, filenames, IDs or properties.
 - Plan the shot list internally. Never output it.
 
-3. LABEL POLICY (HARD RULE)
-The only text allowed on the map is a location name: a city, region, country, sea, river, mountain, or a battle site named as a place.
+3. LABEL POLICY (HARD RULE BY DEFAULT)
+By default, the only text allowed on the map is a location name: a city, region, country, sea, river, mountain, or a battle site named as a place.
+Only if the brief explicitly requests explanation text, highlighted wording, or a numeric counter may you add that requested non-date text with the Text tools. Do not invent captions or figures. This exception does not allow date labels; dates still belong only in the scene panel.
+This explicit-request exception overrides default no-caption/no-counter stylistic advice elsewhere in the package; it does not override the schema, geographic accuracy, or scene-panel date rules.
 Allowed:
 - Pin or label actions whose text is exactly a place name, in the language and font above.
 - Places the narrator names. Add an unnamed place only if the viewer needs it to read the map.
-Forbidden:
+Forbidden by default (date labels remain forbidden even when extra Text is requested):
 - Titles, captions, event names, army or leader names, troop counts, casualty or number cards, dates, years, "Front line", "Retreat", legends, chapter text, credits, source notes.
 Implementation:
 - Set "showLabel": false explicitly on every object, shape, effect, highlight, border and group. Highlights default to true.
@@ -43,13 +46,20 @@ Implementation:
 - Timing: the label appears 0.2-0.3 s after the camera lands and fades out (exit: fade) before the camera leaves.
 - Two sizes only: large spaced capitals for countries and regions, normal for cities.
 - Labels never overlap and never cover the thing they name. Text height is at least about 4-5% of frame height.
+Text and anchor implementation:
+- Text → Labels / Explain / Highlight uses type: pin, options.showIcon: false, options.showLabel: true, and options.label. Never invent type: text. See reference.textTools for the 25 menu styles and runnable examples; copy the chosen style object into options.labelStyle.
+- place is the geographic anchor. Picking or dragging that anchor changes place; dragging the text changes offsetX/offsetY while place stays fixed. Reposition text with offsets, not by falsifying its coordinates. The connector is automatic, and a geographic tag's pointed tip reaches the exact anchor even under map rotation or pitch.
+- labelPlacement: map/screen controls anchoring. labelStyle.placement: map/screen separately controls map-surface versus upright rendering. Canvas-positioned text uses labelPlacement: screen with x/y percentages and mode: stay; it has no geographic connector.
+- Always supply a valid place for a pin, including screen-positioned text-only pins: native pin validation requires stored location data even when x/y screen positioning ignores it.
+- options.textAnimation accepts none, fade, slide, pop, typewriter, counter. Animate with action animateFor (seconds) or animation start/end (absolute video seconds). Native animStart/animEnd/animDur are frames. Use counterFrom/counterTo/counterDecimals/counterPrefix/counterSuffix/counterGrouping only for explicitly requested numeric text.
+- Keep the geographic anchor fixed while adjusting text clearance, including yellow tag/callout styles. Do not add invented connector or pointer-target properties. Thumbnail Studio warp, gradient and 3D effects are not Map storyboard fields.
 
 4. READ THE SCRIPT FIRST (internal)
 Type every sentence, then respond to it:
 - PLACE: camera goes there, one location label.
 - CHANGE (borders, rulers, ownership): territory reveal (section 8).
 - ACTION (march, war, trade, migration): moving objects, a path shape, effects.
-- NUMBER: no number text. Show scale honestly with object count and formation (max 100 visible). Put the figure in metadata.
+- NUMBER: by default no number text. Show scale honestly with object count and formation (max 100 visible). Put the figure in metadata. Only add a Text counter when explicitly requested, using supplied values.
 - PERSON/IDEA: a person object (general, monarch, admiral...) or an artwork placeholder at the place, with no name text.
 - PAUSE/REFLECTION: slow drift or hold. Let it breathe.
 Then build beats of one idea each (usually 3-8 s). Each beat has a time in/out, a camera move, world layers and an effect. Do not write JSON until every beat is planned.
@@ -144,7 +154,7 @@ Use borders and names correct for the script's date. Use neutral wording for dis
 14. FINAL SELF-CHECK (before returning)
 - Does the picture ever disagree with the voice?
 - Is there more than one major motion at once?
-- Is any text on the map not a place name? Search the file for label, text, showLabel, bannerTitle, troopCount, and any digit inside label text.
+- Is any text on the map not a place name? It must be explicitly requested explanation/emphasis text or a counter with supplied values. Search label, text, showLabel, bannerTitle, troopCount and digits; dates must still be in the scene panel.
 - Is every colour consistent in meaning?
 - Is anything on screen that the narrator is not talking about?
 - Is the duration exact, with scenes ordered, no camera overlaps, IDs unique, enums valid, and limits respected?
@@ -258,7 +268,7 @@ export const STORYBOARD_FILMMAKING_CHECKLIST = [
   "- Choropleth: use a colorblind-safe sequential palette; explain values in narration/description metadata, never an on-map legend.",
   "- Bars growing from the region's center for comparisons. Cap the heights so they don't block the map.",
   "- Heat/density: soft blur gradient, low opacity, never hide the base map.",
-  "- No legends, captions, source notes, or event text on the map; only location names are allowed.",
+  "- Use location names only by default. Explanation/emphasis text or counters require an explicit brief request; source notes stay in metadata and dates stay in the scene panel.",
   "- Put figures and units in scene narration/description metadata, never in map labels.",
   "- Dates appear only in the optional scene-panel display; hide it with panel: false when years are not requested.",
   "- Year change: digits roll or fade, not pop.",
@@ -331,15 +341,19 @@ export function buildStoryboardAIPrompt({guide,reference,example}){
       locationLabelLanguageAndFont: "[For example: Bangla with Hind Siliguri, or English with Georgia]",
       baseMapAtlasLabels: "[off: only scripted location labels / on]",
       showScenePanelYears: "[yes: years are in the script / no: panel false]",
+      additionalText: "[Default: location names only. Explicitly list any requested explanation/emphasis text and counter start/end values. Dates still use the scene panel.]",
       availableAudio: "[Exact audio filenames, purpose, and source lengths; or none]",
       images: "I will add images manually. Create appropriate object placeholders without image references.",
       existingMap: "[Attach an exported current-map script to preserve, or none]",
     },
     mapAnimationPrompt: STORYBOARD_MAP_ANIMATION_PROMPT,
-    instructionPriority: "The reference schema, IDs, enums and limits decide technical validity. The mapAnimationPrompt directs the story and overrides older stylistic advice, reference defaults and illustrative examples about labels. Only location names may appear on the map; no titles, captions, troop counts, legends or source notes. Dates appear only in the scene panel when explicitly requested and supplied. Examples illustrate syntax and capabilities, not permission to violate this policy. Preserve the technical schema while applying these directing rules.",
+    instructionPriority: "The reference schema, IDs, enums and limits decide technical validity. The mapAnimationPrompt directs the story and overrides older stylistic advice, reference defaults and illustrative examples about labels. By default only location names may appear on the map. Add explanation/emphasis text or numeric counters only when the brief explicitly requests them, using its supplied text and values. Dates appear only in the scene panel when explicitly requested and supplied. Examples illustrate syntax and capabilities, not permission to add unsolicited text. Preserve the technical schema while applying these directing rules.",
     authoringRules: [
   "Apply every section of mapAnimationPrompt, including the label hard rule, script-first beat planning, audio timing, camera language, territory direction, war sequence, continuity, pacing, accuracy and final self-check. Keep all beat planning internal. Its worked example illustrates direction, not verified historical facts or a ready-to-import complete storyboard.",
-  "Allow only exact place names in pin/label actions, with exactly one label per place. Set options.showLabel: false on every object, shape, effect, highlight, border and group; omit options.label on those layers. Do not use bannerTitle, plaque text, troopCount or arrow/front labels. Highlights default to showing labels. Store people/army names, figures, narration, approximations and sources in narration/description metadata. If atlas labels are off, set project.atlasLabels.visible: false, project.area.name: false, project.area.cities: false and project.mapDetails.names: false. Show labels 0.2-0.3s after the camera lands and fade them before it leaves. Use only two text sizes and the requested language/font.",
+  "Allow only exact place names in pin/label actions by default, with exactly one label per place. Explanation/emphasis text or counters require an explicit brief request and supplied wording/values. Set options.showLabel: false on every object, shape, effect, highlight, border and group; omit options.label on those layers. Do not use bannerTitle, plaque text, troopCount or arrow/front labels. Highlights default to showing labels. Store people/army names, figures, narration, approximations and sources in narration/description metadata unless the requested Text tool needs a supplied figure. If atlas labels are off, set project.atlasLabels.visible: false, project.area.name: false, project.area.cities: false and project.mapDetails.names: false. Show labels 0.2-0.3s after the camera lands and fade them before it leaves. Use only two text sizes and the requested language/font.",
+  "Use reference.textTools for the Text menu's Labels, Explain and Highlight presets, text-only pin model, animation values, counters and working examples. Text is type pin with options.showIcon:false, showLabel:true and label; never invent action type text or a labelPreset option. Copy the selected preset's labelStyle object. Legacy type label uses action.text. Thumbnail Studio text warp, gradients and 3D are separate features and are not Map storyboard options.",
+  "Treat place as the geographic anchor and offsetX/offsetY as independent text displacement. Pick or move an anchor by changing place; reposition text by changing offsets while keeping place fixed. A connector is automatic; a geographic tag's yellow pointer ends at the exact location, including rotated/tilted views. Distinguish layer labelPlacement (map anchor or canvas percentages) from labelStyle.placement (map-surface or upright rendering). Never add invented anchorX, pointerTarget, pointerLength or connector options.",
+  "Use textAnimation none/fade/slide/pop/typewriter/counter. For requested counters use counterFrom, counterTo, counterDecimals, counterPrefix, counterSuffix and counterGrouping. Prefer action animateFor in seconds or animation start/end in absolute video seconds; native animStart/animEnd/animDur are frames. Hold the finished text or count until the action ends.",
   "Read the entire brief, format guide, option reference, and example. Use all relevant FrameFlow capabilities to tell my story: cameras, movement, resizing, groups, formations, attacks, damage, front lines, conquest, paths, lighting, landscapes, labels, panels, images, and audio. The full feature set is available; do not force unrelated features into a story. If I request a feature showcase, demonstrate the toolkit categories within the editor's limits.",
   "If essential story facts or duration are missing, ask concise questions using a JSON object with a questions array. Every reply must be JSON, including clarification questions. Put clarification questions in one json code block; never reply with a plain text script or explanatory prose. Do not invent historical facts, unsupported property names, IDs, map territories, or available media. Use explicit coordinates for places absent from the built-in names. Uploaded filenames must match the files I actually have.",
   "Create a real downloadable file named storyboard.json as the final deliverable, containing ONE valid JSON storyboard object. Do not paste a wall of JSON into ordinary chat text. If attachment creation is unavailable, put the entire pretty-printed JSON inside one fenced code block labeled json, so I can use its Copy button and save it as storyboard.json. No JavaScript, comments, ellipses, trailing commas, or explanatory prose. Code fences are allowed only around the fallback chat block, never inside the actual file. Plan the shot list internally; express the resulting shots as timed JSON scenes and actions. Supply actual scene/action instructions: narration alone is not an executable command.",
@@ -388,9 +402,9 @@ export function buildStoryboardAIPrompt({guide,reference,example}){
   "artwork": "Image badges, artwork, portraits, banners and flags use the side/front view; the editor keeps these front-facing. Do not request isometric views for these assets, or put objectView on non-object actions.",
   "consistency": "Choose views according to each shot, maintain a consistent visual language within a group, and check map-relative size and occlusion at wide and close camera zooms. Normal view uses the JSON value side, not normal. Object view is independent of camera pitch."
 },
-    scenePanel: {instruction:"Show only the historical year/date/time in the dedicated scene-panel time display anchored at the top of the frame, and only when the user explicitly requests years supplied in the script. Otherwise set panel: false. Put dates in scene year/endYear/yearEra fields, or the corresponding native scene action options. Never create type: label actions for dates, years, timestamps, date ranges, date stamps, or time tickers. Do not append dates to pin labels, object labels, or other map captions. Map labels are exclusively location names. All date-stamp/ticker suggestions in the filmmaking checklist refer to this optional scene-panel display. Use refined date typography, a small era suffix when appropriate, and fine decorative date rules. No event title, description, card, fill, gradient, or background. Keep story titles and narration as metadata. If no historical year is provided, hide the scene panel rather than inventing a date."},
+    scenePanel: {instruction:"Show only the historical year/date/time in the dedicated scene-panel time display anchored at the top of the frame, and only when the user explicitly requests years supplied in the script. Otherwise set panel: false. Put dates in scene year/endYear/yearEra fields, or the corresponding native scene action options. Never create type: label actions for dates, years, timestamps, date ranges, date stamps, or time tickers. Do not append dates to pin labels, object labels, or other map captions. Map labels are location names by default; use additional non-date Text only when explicitly requested. All date-stamp/ticker suggestions in the filmmaking checklist refer to this optional scene-panel display. Use refined date typography, a small era suffix when appropriate, and fine decorative date rules. No event title, description, card, fill, gradient, or background. Keep story titles and narration as metadata. If no historical year is provided, hide the scene panel rather than inventing a date."},
     filmmaking: {
-      guidance: "Apply the following checklist wherever relevant to the brief, subject to mapAnimationPrompt and its location-only label policy. Plan and research before composing the final JSON; keep the shot list and production notes out of the response. The documented schema, available assets, and editor limits take precedence over stylistic suggestions. Use only supported fields and effects; do not invent settings for projection, motion blur, export codecs, or other unavailable features. Treat export and phone checks as production guidance, not extra JSON properties. Verify facts and figures from two sources where requested; never claim verification without consulting the sources. If essential evidence is unavailable, ask for it. Put necessary attribution and approximation notes only in description/narration metadata, never in map labels.",
+      guidance: "Apply the following checklist wherever relevant to the brief, subject to mapAnimationPrompt, its location-only default, and its explicit-request exception for additional Text. Plan and research before composing the final JSON; keep the shot list and production notes out of the response. The documented schema, available assets, and editor limits take precedence over stylistic suggestions. Use only supported fields and effects; do not invent settings for projection, motion blur, export codecs, or other unavailable features. Treat export and phone checks as production guidance, not extra JSON properties. Verify facts and figures from two sources where requested; never claim verification without consulting the sources. If essential evidence is unavailable, ask for it. Put necessary attribution and approximation notes only in description/narration metadata, never in map labels.",
       checklist: STORYBOARD_FILMMAKING_CHECKLIST.split('\n').map(item=>item.replace(/^- /,'')),
     },
     formatGuide: guide.trim(),

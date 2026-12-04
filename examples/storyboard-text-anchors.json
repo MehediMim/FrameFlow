@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "name": "Text tools and independent anchors",
+  "duration": 10,
+  "fps": 30,
+  "motion": "none",
+  "initialView": {
+    "lon": 0,
+    "lat": 49,
+    "zoom": 4,
+    "pitch": 0,
+    "bearing": 0
+  },
+  "project": {
+    "atlasLabels": {
+      "visible": false
+    },
+    "area": {
+      "name": false,
+      "cities": false
+    },
+    "mapDetails": {
+      "names": false
+    }
+  },
+  "scenes": [
+    {
+      "start": 0,
+      "end": 10,
+      "type": "custom",
+      "panel": false,
+      "description": "Technical demonstration with explicitly requested explanatory text and a synthetic 0–100% counter; no historical figures or claims.",
+      "actions": [
+        {
+          "id": "city-pin",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "animateFor": 1,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "options": {
+            "pinStyle": "dot",
+            "showIcon": true,
+            "showLabel": true,
+            "label": "Paris",
+            "offsetX": 60,
+            "offsetY": -40,
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 700,
+              "italic": false,
+              "size": 17,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          }
+        },
+        {
+          "id": "london-text",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "animateFor": 1,
+          "place": {
+            "name": "London",
+            "lat": 51.5072,
+            "lon": -0.1276
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "map",
+            "offsetX": 80,
+            "offsetY": -60,
+            "label": "London",
+            "textAnimation": "fade",
+            "labelStyle": {
+              "font": "Poppins",
+              "weight": 700,
+              "italic": false,
+              "size": 15,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "tag",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#1b1b1b",
+              "bg": "#ffd166",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true
+            }
+          }
+        },
+        {
+          "id": "requested-explanation",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "animation": {
+            "start": 1,
+            "end": 2
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "screen",
+            "offsetX": 0,
+            "offsetY": 0,
+            "x": 50,
+            "y": 18,
+            "label": "Text tools demonstration",
+            "textAnimation": "typewriter",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 400,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#0c1015",
+              "bgAlpha": 0.85,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false,
+              "wrapWidth": 380
+            }
+          }
+        },
+        {
+          "id": "requested-counter",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "animation": {
+            "start": 2,
+            "end": 4
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "screen",
+            "offsetX": 0,
+            "offsetY": 0,
+            "x": 75,
+            "y": 80,
+            "label": "100",
+            "textAnimation": "counter",
+            "counterFrom": 0,
+            "counterTo": 100,
+            "counterDecimals": 0,
+            "counterPrefix": "",
+            "counterSuffix": "%",
+            "counterGrouping": true,
+            "labelStyle": {
+              "font": "Roboto Mono",
+              "weight": 700,
+              "italic": false,
+              "size": 36,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e0f6ff",
+              "bg": "#193447",
+              "bgAlpha": 0.95,
+              "border": "#75b8d7",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

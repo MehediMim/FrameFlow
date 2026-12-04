@@ -28,15 +28,19 @@
     "locationLabelLanguageAndFont": "[For example: Bangla with Hind Siliguri, or English with Georgia]",
     "baseMapAtlasLabels": "[off: only scripted location labels / on]",
     "showScenePanelYears": "[yes: years are in the script / no: panel false]",
+    "additionalText": "[Default: location names only. Explicitly list any requested explanation/emphasis text and counter start/end values. Dates still use the scene panel.]",
     "availableAudio": "[Exact audio filenames, purpose, and source lengths; or none]",
     "images": "I will add images manually. Create appropriate object placeholders without image references.",
     "existingMap": "[Attach an exported current-map script to preserve, or none]"
   },
-  "mapAnimationPrompt": "FRAMEFLOW MAP-ANIMATION PROMPT\n\nUse this together with the FrameFlow JSON instruction package (schema, IDs, limits). The package decides what is technically valid. This prompt decides how the story is directed. If they disagree about labels, this prompt wins.\n\nTHE BIG IDEA\nThe map is a stage, every layer is an actor, and the camera is the narrator's pointing finger. When the voice says a place, the camera must already be moving toward it. When the spotlight moves on, the actors stay on stage until the story removes them.\nEvery decision answers three questions: Where should the viewer look right now? What just changed? What should they remember at the end?\n\n1. MY INPUTS (replace every bracket)\n- Script with timestamps: [paste line by line]\n- Audio files: [exact filenames, purpose (voice/music), source length in seconds]\n- Total duration: [mm:ss] (match it exactly)\n- Canvas and FPS: [e.g. 1920x1080, 30]\n- Map era / source / theme: [e.g. modern, historical1300, documentary]\n- Location-label language and font: [e.g. Bangla with Hind Siliguri, or English with Georgia]\n- Base-map atlas labels: [off, only scripted labels / on]\n- Year display in the scene panel: [yes, years are in the script / no]\n- Existing map script to preserve: [none]\n- Images: I add them manually. Use object placeholders only, as the package describes.\n\n2. OUTPUT CONTRACT\n- Follow the package's output rules exactly: one valid storyboard.json object as a real downloadable file, or, if you cannot attach files, exactly one json code block with no prose.\n- If a fact, coordinate, date or the duration is missing, reply with a JSON object containing a \"questions\" array in one json code block.\n- Never invent history, territory keys, filenames, IDs or properties.\n- Plan the shot list internally. Never output it.\n\n3. LABEL POLICY (HARD RULE)\nThe only text allowed on the map is a location name: a city, region, country, sea, river, mountain, or a battle site named as a place.\nAllowed:\n- Pin or label actions whose text is exactly a place name, in the language and font above.\n- Places the narrator names. Add an unnamed place only if the viewer needs it to read the map.\nForbidden:\n- Titles, captions, event names, army or leader names, troop counts, casualty or number cards, dates, years, \"Front line\", \"Retreat\", legends, chapter text, credits, source notes.\nImplementation:\n- Set \"showLabel\": false explicitly on every object, shape, effect, highlight, border and group. Highlights default to true.\n- Do not set options.label on those layers.\n- No bannerTitle, no plaque text, no troopCount (it draws a count label), no label on arrows or fronts.\n- Exactly one label per place, made by one pin or label action. Never two for the same place.\n- If base-map labels are \"off\": atlasLabels.visible false, area.name false, area.cities false, mapDetails.names false.\n- Years appear only in the scene panel through year / endYear / yearEra, and only if I said yes. Otherwise panel: false. Never make a label for a date.\n- Narration, army sizes, figures and approximation notes go in scene narration/description metadata. They are never drawn.\n- Timing: the label appears 0.2-0.3 s after the camera lands and fades out (exit: fade) before the camera leaves.\n- Two sizes only: large spaced capitals for countries and regions, normal for cities.\n- Labels never overlap and never cover the thing they name. Text height is at least about 4-5% of frame height.\n\n4. READ THE SCRIPT FIRST (internal)\nType every sentence, then respond to it:\n- PLACE: camera goes there, one location label.\n- CHANGE (borders, rulers, ownership): territory reveal (section 8).\n- ACTION (march, war, trade, migration): moving objects, a path shape, effects.\n- NUMBER: no number text. Show scale honestly with object count and formation (max 100 visible). Put the figure in metadata.\n- PERSON/IDEA: a person object (general, monarch, admiral...) or an artwork placeholder at the place, with no name text.\n- PAUSE/REFLECTION: slow drift or hold. Let it breathe.\nThen build beats of one idea each (usually 3-8 s). Each beat has a time in/out, a camera move, world layers and an effect. Do not write JSON until every beat is planned.\n\n5. CLOCKS AND AUDIO\n- Storyboard times are absolute video seconds taken from the script timestamps. Native layers and cameraTracks use frames. Never mix the two.\n- Match the total duration exactly. Scenes cover 0 to the end with no uncovered gap, and the last 1-2 s hold on the final state.\n- The camera starts 0.5-1.0 s before the narrator says the place. The object or territory change lands on the spoken word. The label comes after the camera lands.\n- audio: list only supplied files, with exact filenames, start 0, source 0, and a duration inside the file length. Voice volume 0.8-1.0, music 0.15-0.25.\n- Narration is not voiced automatically. Store each script line in its scene's narration field as metadata.\n\n6. MAP SETUP (decide once, then obey)\n- Flat top-down view (pitch 0) for borders, territory and data. Tilted 2.5D only for terrain and campaign routes. Return to pitch 0 before any territory reveal, because tilt distorts borders.\n- Muted base: the base is the stage and the content is the actor. Pick the theme that matches the era.\n- Colour registry: one colour means one thing for the whole video. One colour per realm, never reused for another power. Attacker warm, defender cool, neutral grey, disputed shown with a dashed border. The same colour is used for that owner's fill, border, objects and arrows.\n- Choose four zoom levels (world, region, country, city) and reuse them.\n- Keep key content inside the central ~90% of the frame. Leave empty space ahead of anything that moves.\n- Period-correct objects and effects only. No cannons or muskets before gunpowder. Use arrowVolley, meleeClash, siegeFire instead. Keep one visual style within a group.\n\n7. CAMERA LANGUAGE (FrameFlow mapping)\n- Establishing wide shot: initialView, then pushIn.\n- Focus on a place: panTo or move with a zoom.\n- Consequence or big picture: pullBack, used right after a local event.\n- Far jump: flyTo or swoop (zoom out, travel, zoom in). It never teleports.\n- A marching force: follow mode. It spans its scene and takes no destination or duration.\n- Terrain and routes: pitch 35-50. Borders and data: pitch 0.\n- Pauses: orbit or a 1-3% slow drift. A frozen frame feels dead.\n- Rotation: only to make travel read left to right, 10-30 degrees.\n- Shock (invasion, betrayal, collapse): one fast short move (0.8 s or less), once or twice per video. Do not invent shake or motion-blur properties.\nRules:\n- Ease-in-out always. Every move has a purpose.\n- Hold 1-2 s after arriving.\n- One major motion at a time. If the camera moves, keep object animation light.\n- Camera moves never overlap. Never combine incompatible camera forms (keys, preset, cameraTracks).\n- Short travel takes 0.8-1.2 s and long travel 1.5-2.5 s.\n- Put the target slightly off-centre.\n\n8. DIRECTING ATTENTION AND TERRITORY\nAttention:\n- At most 3 things highlighted at once.\n- Dim the rest with the highlight dim option. Pulse a key place once or twice, never in a loop.\n- Reveal in the order the narrator speaks. Never show something earlier than it is mentioned.\nTerritory:\n- Prefer the selected map's existing territories (country, region, historical polity). Use a custom polygon only if nothing fits, and note \"approximate\" in metadata.\n- Introduce a realm with a border draw-on (borderAnimation: draw), then a 30-40% fill. Or spread the fill radially from its capital or origin.\n- Ownership change: keep the old owner's fill underneath. Reveal the new owner by a gradual sweep (radial from the point of attack, or a directional wipe) over the exact affected region. Flash the changed area's border, keep a faint ghost of the old border for 1-2 s, and change the year in the panel at the same moment.\n- Rise: small, then outward, with the label after the growth. Peak: pull back and hold a beat. Decline: shrink, desaturate and split. Division: a cut line, then two colours. Merger: two colours settle into one border.\n- Disputed land: dashed border. Never silently pick a side.\n\n9. WAR, CONFLICT, CONQUEST\nEvery war shows cause, then movement, then clash, then result. Never skip one.\n- Movement: objects in a formation travel the real route with objectFacing: path. A matching arrow shape draws along the route in the attacker's colour, tail first, head last.\n- Invasion: the route crosses the border and the border flashes at the crossing.\n- Battle: a linked attack (attackSourceId / attackTargetId) with battleIntensity. Then an impact ring, a 0.5 s pause, damageState keys (intact, damaged, burning, destroyed), lingering smoke, then the territory result. Stagger effect, damage, smoke and aftermath.\n- Siege: a ring that tightens around the city, plus siegeFire. The city object pulses.\n- Naval: ship objects along a water route.\n- Retreat: a retreat shape, thinner and desaturated.\n- Occupation: a partial fill over the original owner's colour.\n- Capital falls: dim the world, spotlight the city, hold about 0.5 s, then fill. Slow down here.\n- Alliance: a thin distance shape between capitals with showMeasurement: false.\n- Rebellion: small effect bursts inside the territory, then it fractures.\n- Ceasefire or treaty: the line turns neutral grey with one calm pulse.\n- Be honest about scale. No arrow bigger than the force it shows. Stay restrained: no gore, no cartoon explosions for serious history.\n\n10. OTHER MOVEMENT AND SPREAD\n- Trade routes: road or river shapes with networkAnimation: flow.\n- Migrations: wide soft arrows.\n- Spread (religion, disease, language): a radial highlight from the origin point, with the panel year running.\n- Rivers, mountains and deserts: show them only while they matter to the story.\n- Cities: a dot pin plus a place label, and a larger marker for a capital. Leaders and people: person objects.\n\n11. CONTINUITY (most important structural rule)\n- One long-lived custom scene (motion none, panel false, camera omitted) holds all persistent actions.\n- Ordered camera scenes overlap it, one per shot, each with its own camera and year.\n- Finish a movement or reveal early with animateFor / movement, but keep the same layer alive afterwards so it holds its final position or captured area.\n- Never recreate an object per shot. Never clear the map when the camera moves.\n- Remove things only when the story ends them, and use exit: fade. Keep damaged or destroyed objects, captured territory and old routes (trails fade to 30-50%).\n- Actions must fit inside their parent scene.\n- Limits: 100 scenes, 200 layers, 100 visible objects. Unique IDs. Real group members.\n\n12. PACING AND SCALE\n- Something changes every 3-6 s. After a heavy beat, give a quiet one.\n- Match speed to emotion: calm narration drifts slowly, conflict moves decisively, collapse moves slow and heavy.\n- The first 3 seconds show the main place or conflict, not a logo.\n- A camera travel is the transition. A chapter break is a lighting dip using sunlight keys, never text.\n- Remove at least one effect from each shot. If nothing is missed, it was noise.\n- Object size: use options {\"sizeMode\":\"map\",\"sizeZoom\":<the reference zoom of that shot>} with a modest base size. Check the widest and closest zooms. Do not add size growth on top of camera zoom.\n\n13. ACCURACY\nUse borders and names correct for the script's date. Use neutral wording for disputed areas. Put approximation and source notes in description metadata, never on the map.\n\n14. FINAL SELF-CHECK (before returning)\n- Does the picture ever disagree with the voice?\n- Is there more than one major motion at once?\n- Is any text on the map not a place name? Search the file for label, text, showLabel, bannerTitle, troopCount, and any digit inside label text.\n- Is every colour consistent in meaning?\n- Is anything on screen that the narrator is not talking about?\n- Is the duration exact, with scenes ordered, no camera overlaps, IDs unique, enums valid, and limits respected?\n- Do objects stay proportional at the widest and closest zoom?\n- With the sound off, can a stranger tell who attacked whom, where, and what changed?\n\n15. WORKED EXAMPLE (format illustration only; verify facts and coordinates yourself)\nScript:\n0:00 \"In 1206, a tribal leader named Temuejin was proclaimed Genghis Khan.\"\n0:07 \"Within twenty years, his armies crossed the mountains into Central Asia.\"\n0:15 \"In 1220, they besieged Samarkand, the richest city of the Khwarazmian Empire.\"\n0:23 \"It fell in days, and the empire collapsed.\"\n\nBeats:\n0:00-0:07 PERSON + CHANGE. Wide push-in on the steppe at pitch 0. Mongol territory spreads radially from its origin, and a mountedGeneral stands on it. Labels: none, since no place is named. Panel: year 1206.\n0:07-0:15 ACTION. The camera starts moving at 6.4 s: pan west, pitch 35 over the mountains, so the march reads left to right. A cavalry wedge travels the route and an arrow draws along it. The trail stays afterwards. Label \"Central Asia\" 0.3 s after landing. Panel: 1206 to 1219.\n0:15-0:23 PLACE + ACTION. The camera starts at 14.4 s: flyTo Samarkand, push in, pitch back to 0. A citadel object in the defender's cool colour. arrowVolley, a tightening siege ring, siegeFire. Label \"Samarkand\". Panel: 1220.\n0:23-0:30 CHANGE. At 22.5 s the camera holds, then pulls back. The citadel goes burning, then destroyed. Smoke lingers. The defender's territory is overtaken by the conqueror's colour, sweeping from the direction of attack. A ghost of the old border stays for 1.5 s. No label for the empire. Final hold.\n\nLabel policy in JSON (correct):\n{\"id\":\"samarkand-pin\",\"type\":\"pin\",\"start\":15,\"end\":30,\"place\":{\"name\":\"Samarkand\",\"lat\":39.627,\"lon\":66.975},\"options\":{\"pinStyle\":\"dot\",\"showLabel\":true,\"label\":\"Samarkand\",\"sizeMode\":\"map\",\"sizeZoom\":5}}\n{\"id\":\"mongol-host\",\"type\":\"object\",\"name\":\"Mongol cavalry\",\"unit\":\"cavalry\",\"count\":10,\"color\":\"#c75c4b\",\"start\":7,\"end\":30,\"from\":{\"name\":\"Altai foothills\",\"lat\":47.5,\"lon\":90.0},\"to\":{\"name\":\"Samarkand approach\",\"lat\":39.7,\"lon\":67.1},\"movement\":{\"start\":8,\"end\":15},\"options\":{\"showLabel\":false,\"sizeMode\":\"map\",\"sizeZoom\":5,\"size\":0.7,\"objectView\":\"isometric\",\"objectFacing\":\"path\",\"formation\":\"wedge\"}}\nWrong: a label reading \"Mongol army 12,000\", \"1220\", \"Front line\", or \"Siege of Samarkand\".\n\nNow create the storyboard.json for my inputs in section 1.",
-  "instructionPriority": "The reference schema, IDs, enums and limits decide technical validity. The mapAnimationPrompt directs the story and overrides older stylistic advice, reference defaults and illustrative examples about labels. Only location names may appear on the map; no titles, captions, troop counts, legends or source notes. Dates appear only in the scene panel when explicitly requested and supplied. Examples illustrate syntax and capabilities, not permission to violate this policy. Preserve the technical schema while applying these directing rules.",
+  "mapAnimationPrompt": "FRAMEFLOW MAP-ANIMATION PROMPT\n\nUse this together with the FrameFlow JSON instruction package (schema, IDs, limits). The package decides what is technically valid. This prompt decides how the story is directed. If they disagree about labels, this prompt wins.\n\nTHE BIG IDEA\nThe map is a stage, every layer is an actor, and the camera is the narrator's pointing finger. When the voice says a place, the camera must already be moving toward it. When the spotlight moves on, the actors stay on stage until the story removes them.\nEvery decision answers three questions: Where should the viewer look right now? What just changed? What should they remember at the end?\n\n1. MY INPUTS (replace every bracket)\n- Script with timestamps: [paste line by line]\n- Audio files: [exact filenames, purpose (voice/music), source length in seconds]\n- Total duration: [mm:ss] (match it exactly)\n- Canvas and FPS: [e.g. 1920x1080, 30]\n- Map era / source / theme: [e.g. modern, historical1300, documentary]\n- Location-label language and font: [e.g. Bangla with Hind Siliguri, or English with Georgia]\n- Base-map atlas labels: [off, only scripted labels / on]\n- Year display in the scene panel: [yes, years are in the script / no]\n- Additional Text tools: [default: location names only / explicitly list requested explanation, emphasis text, or counter values]\n- Existing map script to preserve: [none]\n- Images: I add them manually. Use object placeholders only, as the package describes.\n\n2. OUTPUT CONTRACT\n- Follow the package's output rules exactly: one valid storyboard.json object as a real downloadable file, or, if you cannot attach files, exactly one json code block with no prose.\n- If a fact, coordinate, date or the duration is missing, reply with a JSON object containing a \"questions\" array in one json code block.\n- Never invent history, territory keys, filenames, IDs or properties.\n- Plan the shot list internally. Never output it.\n\n3. LABEL POLICY (HARD RULE BY DEFAULT)\nBy default, the only text allowed on the map is a location name: a city, region, country, sea, river, mountain, or a battle site named as a place.\nOnly if the brief explicitly requests explanation text, highlighted wording, or a numeric counter may you add that requested non-date text with the Text tools. Do not invent captions or figures. This exception does not allow date labels; dates still belong only in the scene panel.\nThis explicit-request exception overrides default no-caption/no-counter stylistic advice elsewhere in the package; it does not override the schema, geographic accuracy, or scene-panel date rules.\nAllowed:\n- Pin or label actions whose text is exactly a place name, in the language and font above.\n- Places the narrator names. Add an unnamed place only if the viewer needs it to read the map.\nForbidden by default (date labels remain forbidden even when extra Text is requested):\n- Titles, captions, event names, army or leader names, troop counts, casualty or number cards, dates, years, \"Front line\", \"Retreat\", legends, chapter text, credits, source notes.\nImplementation:\n- Set \"showLabel\": false explicitly on every object, shape, effect, highlight, border and group. Highlights default to true.\n- Do not set options.label on those layers.\n- No bannerTitle, no plaque text, no troopCount (it draws a count label), no label on arrows or fronts.\n- Exactly one label per place, made by one pin or label action. Never two for the same place.\n- If base-map labels are \"off\": atlasLabels.visible false, area.name false, area.cities false, mapDetails.names false.\n- Years appear only in the scene panel through year / endYear / yearEra, and only if I said yes. Otherwise panel: false. Never make a label for a date.\n- Narration, army sizes, figures and approximation notes go in scene narration/description metadata. They are never drawn.\n- Timing: the label appears 0.2-0.3 s after the camera lands and fades out (exit: fade) before the camera leaves.\n- Two sizes only: large spaced capitals for countries and regions, normal for cities.\n- Labels never overlap and never cover the thing they name. Text height is at least about 4-5% of frame height.\nText and anchor implementation:\n- Text → Labels / Explain / Highlight uses type: pin, options.showIcon: false, options.showLabel: true, and options.label. Never invent type: text. See reference.textTools for the 25 menu styles and runnable examples; copy the chosen style object into options.labelStyle.\n- place is the geographic anchor. Picking or dragging that anchor changes place; dragging the text changes offsetX/offsetY while place stays fixed. Reposition text with offsets, not by falsifying its coordinates. The connector is automatic, and a geographic tag's pointed tip reaches the exact anchor even under map rotation or pitch.\n- labelPlacement: map/screen controls anchoring. labelStyle.placement: map/screen separately controls map-surface versus upright rendering. Canvas-positioned text uses labelPlacement: screen with x/y percentages and mode: stay; it has no geographic connector.\n- Always supply a valid place for a pin, including screen-positioned text-only pins: native pin validation requires stored location data even when x/y screen positioning ignores it.\n- options.textAnimation accepts none, fade, slide, pop, typewriter, counter. Animate with action animateFor (seconds) or animation start/end (absolute video seconds). Native animStart/animEnd/animDur are frames. Use counterFrom/counterTo/counterDecimals/counterPrefix/counterSuffix/counterGrouping only for explicitly requested numeric text.\n- Keep the geographic anchor fixed while adjusting text clearance, including yellow tag/callout styles. Do not add invented connector or pointer-target properties. Thumbnail Studio warp, gradient and 3D effects are not Map storyboard fields.\n\n4. READ THE SCRIPT FIRST (internal)\nType every sentence, then respond to it:\n- PLACE: camera goes there, one location label.\n- CHANGE (borders, rulers, ownership): territory reveal (section 8).\n- ACTION (march, war, trade, migration): moving objects, a path shape, effects.\n- NUMBER: by default no number text. Show scale honestly with object count and formation (max 100 visible). Put the figure in metadata. Only add a Text counter when explicitly requested, using supplied values.\n- PERSON/IDEA: a person object (general, monarch, admiral...) or an artwork placeholder at the place, with no name text.\n- PAUSE/REFLECTION: slow drift or hold. Let it breathe.\nThen build beats of one idea each (usually 3-8 s). Each beat has a time in/out, a camera move, world layers and an effect. Do not write JSON until every beat is planned.\n\n5. CLOCKS AND AUDIO\n- Storyboard times are absolute video seconds taken from the script timestamps. Native layers and cameraTracks use frames. Never mix the two.\n- Match the total duration exactly. Scenes cover 0 to the end with no uncovered gap, and the last 1-2 s hold on the final state.\n- The camera starts 0.5-1.0 s before the narrator says the place. The object or territory change lands on the spoken word. The label comes after the camera lands.\n- audio: list only supplied files, with exact filenames, start 0, source 0, and a duration inside the file length. Voice volume 0.8-1.0, music 0.15-0.25.\n- Narration is not voiced automatically. Store each script line in its scene's narration field as metadata.\n\n6. MAP SETUP (decide once, then obey)\n- Flat top-down view (pitch 0) for borders, territory and data. Tilted 2.5D only for terrain and campaign routes. Return to pitch 0 before any territory reveal, because tilt distorts borders.\n- Muted base: the base is the stage and the content is the actor. Pick the theme that matches the era.\n- Colour registry: one colour means one thing for the whole video. One colour per realm, never reused for another power. Attacker warm, defender cool, neutral grey, disputed shown with a dashed border. The same colour is used for that owner's fill, border, objects and arrows.\n- Choose four zoom levels (world, region, country, city) and reuse them.\n- Keep key content inside the central ~90% of the frame. Leave empty space ahead of anything that moves.\n- Period-correct objects and effects only. No cannons or muskets before gunpowder. Use arrowVolley, meleeClash, siegeFire instead. Keep one visual style within a group.\n\n7. CAMERA LANGUAGE (FrameFlow mapping)\n- Establishing wide shot: initialView, then pushIn.\n- Focus on a place: panTo or move with a zoom.\n- Consequence or big picture: pullBack, used right after a local event.\n- Far jump: flyTo or swoop (zoom out, travel, zoom in). It never teleports.\n- A marching force: follow mode. It spans its scene and takes no destination or duration.\n- Terrain and routes: pitch 35-50. Borders and data: pitch 0.\n- Pauses: orbit or a 1-3% slow drift. A frozen frame feels dead.\n- Rotation: only to make travel read left to right, 10-30 degrees.\n- Shock (invasion, betrayal, collapse): one fast short move (0.8 s or less), once or twice per video. Do not invent shake or motion-blur properties.\nRules:\n- Ease-in-out always. Every move has a purpose.\n- Hold 1-2 s after arriving.\n- One major motion at a time. If the camera moves, keep object animation light.\n- Camera moves never overlap. Never combine incompatible camera forms (keys, preset, cameraTracks).\n- Short travel takes 0.8-1.2 s and long travel 1.5-2.5 s.\n- Put the target slightly off-centre.\n\n8. DIRECTING ATTENTION AND TERRITORY\nAttention:\n- At most 3 things highlighted at once.\n- Dim the rest with the highlight dim option. Pulse a key place once or twice, never in a loop.\n- Reveal in the order the narrator speaks. Never show something earlier than it is mentioned.\nTerritory:\n- Prefer the selected map's existing territories (country, region, historical polity). Use a custom polygon only if nothing fits, and note \"approximate\" in metadata.\n- Introduce a realm with a border draw-on (borderAnimation: draw), then a 30-40% fill. Or spread the fill radially from its capital or origin.\n- Ownership change: keep the old owner's fill underneath. Reveal the new owner by a gradual sweep (radial from the point of attack, or a directional wipe) over the exact affected region. Flash the changed area's border, keep a faint ghost of the old border for 1-2 s, and change the year in the panel at the same moment.\n- Rise: small, then outward, with the label after the growth. Peak: pull back and hold a beat. Decline: shrink, desaturate and split. Division: a cut line, then two colours. Merger: two colours settle into one border.\n- Disputed land: dashed border. Never silently pick a side.\n\n9. WAR, CONFLICT, CONQUEST\nEvery war shows cause, then movement, then clash, then result. Never skip one.\n- Movement: objects in a formation travel the real route with objectFacing: path. A matching arrow shape draws along the route in the attacker's colour, tail first, head last.\n- Invasion: the route crosses the border and the border flashes at the crossing.\n- Battle: a linked attack (attackSourceId / attackTargetId) with battleIntensity. Then an impact ring, a 0.5 s pause, damageState keys (intact, damaged, burning, destroyed), lingering smoke, then the territory result. Stagger effect, damage, smoke and aftermath.\n- Siege: a ring that tightens around the city, plus siegeFire. The city object pulses.\n- Naval: ship objects along a water route.\n- Retreat: a retreat shape, thinner and desaturated.\n- Occupation: a partial fill over the original owner's colour.\n- Capital falls: dim the world, spotlight the city, hold about 0.5 s, then fill. Slow down here.\n- Alliance: a thin distance shape between capitals with showMeasurement: false.\n- Rebellion: small effect bursts inside the territory, then it fractures.\n- Ceasefire or treaty: the line turns neutral grey with one calm pulse.\n- Be honest about scale. No arrow bigger than the force it shows. Stay restrained: no gore, no cartoon explosions for serious history.\n\n10. OTHER MOVEMENT AND SPREAD\n- Trade routes: road or river shapes with networkAnimation: flow.\n- Migrations: wide soft arrows.\n- Spread (religion, disease, language): a radial highlight from the origin point, with the panel year running.\n- Rivers, mountains and deserts: show them only while they matter to the story.\n- Cities: a dot pin plus a place label, and a larger marker for a capital. Leaders and people: person objects.\n\n11. CONTINUITY (most important structural rule)\n- One long-lived custom scene (motion none, panel false, camera omitted) holds all persistent actions.\n- Ordered camera scenes overlap it, one per shot, each with its own camera and year.\n- Finish a movement or reveal early with animateFor / movement, but keep the same layer alive afterwards so it holds its final position or captured area.\n- Never recreate an object per shot. Never clear the map when the camera moves.\n- Remove things only when the story ends them, and use exit: fade. Keep damaged or destroyed objects, captured territory and old routes (trails fade to 30-50%).\n- Actions must fit inside their parent scene.\n- Limits: 100 scenes, 200 layers, 100 visible objects. Unique IDs. Real group members.\n\n12. PACING AND SCALE\n- Something changes every 3-6 s. After a heavy beat, give a quiet one.\n- Match speed to emotion: calm narration drifts slowly, conflict moves decisively, collapse moves slow and heavy.\n- The first 3 seconds show the main place or conflict, not a logo.\n- A camera travel is the transition. A chapter break is a lighting dip using sunlight keys, never text.\n- Remove at least one effect from each shot. If nothing is missed, it was noise.\n- Object size: use options {\"sizeMode\":\"map\",\"sizeZoom\":<the reference zoom of that shot>} with a modest base size. Check the widest and closest zooms. Do not add size growth on top of camera zoom.\n\n13. ACCURACY\nUse borders and names correct for the script's date. Use neutral wording for disputed areas. Put approximation and source notes in description metadata, never on the map.\n\n14. FINAL SELF-CHECK (before returning)\n- Does the picture ever disagree with the voice?\n- Is there more than one major motion at once?\n- Is any text on the map not a place name? It must be explicitly requested explanation/emphasis text or a counter with supplied values. Search label, text, showLabel, bannerTitle, troopCount and digits; dates must still be in the scene panel.\n- Is every colour consistent in meaning?\n- Is anything on screen that the narrator is not talking about?\n- Is the duration exact, with scenes ordered, no camera overlaps, IDs unique, enums valid, and limits respected?\n- Do objects stay proportional at the widest and closest zoom?\n- With the sound off, can a stranger tell who attacked whom, where, and what changed?\n\n15. WORKED EXAMPLE (format illustration only; verify facts and coordinates yourself)\nScript:\n0:00 \"In 1206, a tribal leader named Temuejin was proclaimed Genghis Khan.\"\n0:07 \"Within twenty years, his armies crossed the mountains into Central Asia.\"\n0:15 \"In 1220, they besieged Samarkand, the richest city of the Khwarazmian Empire.\"\n0:23 \"It fell in days, and the empire collapsed.\"\n\nBeats:\n0:00-0:07 PERSON + CHANGE. Wide push-in on the steppe at pitch 0. Mongol territory spreads radially from its origin, and a mountedGeneral stands on it. Labels: none, since no place is named. Panel: year 1206.\n0:07-0:15 ACTION. The camera starts moving at 6.4 s: pan west, pitch 35 over the mountains, so the march reads left to right. A cavalry wedge travels the route and an arrow draws along it. The trail stays afterwards. Label \"Central Asia\" 0.3 s after landing. Panel: 1206 to 1219.\n0:15-0:23 PLACE + ACTION. The camera starts at 14.4 s: flyTo Samarkand, push in, pitch back to 0. A citadel object in the defender's cool colour. arrowVolley, a tightening siege ring, siegeFire. Label \"Samarkand\". Panel: 1220.\n0:23-0:30 CHANGE. At 22.5 s the camera holds, then pulls back. The citadel goes burning, then destroyed. Smoke lingers. The defender's territory is overtaken by the conqueror's colour, sweeping from the direction of attack. A ghost of the old border stays for 1.5 s. No label for the empire. Final hold.\n\nLabel policy in JSON (correct):\n{\"id\":\"samarkand-pin\",\"type\":\"pin\",\"start\":15,\"end\":30,\"place\":{\"name\":\"Samarkand\",\"lat\":39.627,\"lon\":66.975},\"options\":{\"pinStyle\":\"dot\",\"showLabel\":true,\"label\":\"Samarkand\",\"sizeMode\":\"map\",\"sizeZoom\":5}}\n{\"id\":\"mongol-host\",\"type\":\"object\",\"name\":\"Mongol cavalry\",\"unit\":\"cavalry\",\"count\":10,\"color\":\"#c75c4b\",\"start\":7,\"end\":30,\"from\":{\"name\":\"Altai foothills\",\"lat\":47.5,\"lon\":90.0},\"to\":{\"name\":\"Samarkand approach\",\"lat\":39.7,\"lon\":67.1},\"movement\":{\"start\":8,\"end\":15},\"options\":{\"showLabel\":false,\"sizeMode\":\"map\",\"sizeZoom\":5,\"size\":0.7,\"objectView\":\"isometric\",\"objectFacing\":\"path\",\"formation\":\"wedge\"}}\nWrong: a label reading \"Mongol army 12,000\", \"1220\", \"Front line\", or \"Siege of Samarkand\".\n\nNow create the storyboard.json for my inputs in section 1.",
+  "instructionPriority": "The reference schema, IDs, enums and limits decide technical validity. The mapAnimationPrompt directs the story and overrides older stylistic advice, reference defaults and illustrative examples about labels. By default only location names may appear on the map. Add explanation/emphasis text or numeric counters only when the brief explicitly requests them, using its supplied text and values. Dates appear only in the scene panel when explicitly requested and supplied. Examples illustrate syntax and capabilities, not permission to add unsolicited text. Preserve the technical schema while applying these directing rules.",
   "authoringRules": [
     "Apply every section of mapAnimationPrompt, including the label hard rule, script-first beat planning, audio timing, camera language, territory direction, war sequence, continuity, pacing, accuracy and final self-check. Keep all beat planning internal. Its worked example illustrates direction, not verified historical facts or a ready-to-import complete storyboard.",
-    "Allow only exact place names in pin/label actions, with exactly one label per place. Set options.showLabel: false on every object, shape, effect, highlight, border and group; omit options.label on those layers. Do not use bannerTitle, plaque text, troopCount or arrow/front labels. Highlights default to showing labels. Store people/army names, figures, narration, approximations and sources in narration/description metadata. If atlas labels are off, set project.atlasLabels.visible: false, project.area.name: false, project.area.cities: false and project.mapDetails.names: false. Show labels 0.2-0.3s after the camera lands and fade them before it leaves. Use only two text sizes and the requested language/font.",
+    "Allow only exact place names in pin/label actions by default, with exactly one label per place. Explanation/emphasis text or counters require an explicit brief request and supplied wording/values. Set options.showLabel: false on every object, shape, effect, highlight, border and group; omit options.label on those layers. Do not use bannerTitle, plaque text, troopCount or arrow/front labels. Highlights default to showing labels. Store people/army names, figures, narration, approximations and sources in narration/description metadata unless the requested Text tool needs a supplied figure. If atlas labels are off, set project.atlasLabels.visible: false, project.area.name: false, project.area.cities: false and project.mapDetails.names: false. Show labels 0.2-0.3s after the camera lands and fade them before it leaves. Use only two text sizes and the requested language/font.",
+    "Use reference.textTools for the Text menu's Labels, Explain and Highlight presets, text-only pin model, animation values, counters and working examples. Text is type pin with options.showIcon:false, showLabel:true and label; never invent action type text or a labelPreset option. Copy the selected preset's labelStyle object. Legacy type label uses action.text. Thumbnail Studio text warp, gradients and 3D are separate features and are not Map storyboard options.",
+    "Treat place as the geographic anchor and offsetX/offsetY as independent text displacement. Pick or move an anchor by changing place; reposition text by changing offsets while keeping place fixed. A connector is automatic; a geographic tag's yellow pointer ends at the exact location, including rotated/tilted views. Distinguish layer labelPlacement (map anchor or canvas percentages) from labelStyle.placement (map-surface or upright rendering). Never add invented anchorX, pointerTarget, pointerLength or connector options.",
+    "Use textAnimation none/fade/slide/pop/typewriter/counter. For requested counters use counterFrom, counterTo, counterDecimals, counterPrefix, counterSuffix and counterGrouping. Prefer action animateFor in seconds or animation start/end in absolute video seconds; native animStart/animEnd/animDur are frames. Hold the finished text or count until the action ends.",
     "Read the entire brief, format guide, option reference, and example. Use all relevant FrameFlow capabilities to tell my story: cameras, movement, resizing, groups, formations, attacks, damage, front lines, conquest, paths, lighting, landscapes, labels, panels, images, and audio. The full feature set is available; do not force unrelated features into a story. If I request a feature showcase, demonstrate the toolkit categories within the editor's limits.",
     "If essential story facts or duration are missing, ask concise questions using a JSON object with a questions array. Every reply must be JSON, including clarification questions. Put clarification questions in one json code block; never reply with a plain text script or explanatory prose. Do not invent historical facts, unsupported property names, IDs, map territories, or available media. Use explicit coordinates for places absent from the built-in names. Uploaded filenames must match the files I actually have.",
     "Create a real downloadable file named storyboard.json as the final deliverable, containing ONE valid JSON storyboard object. Do not paste a wall of JSON into ordinary chat text. If attachment creation is unavailable, put the entire pretty-printed JSON inside one fenced code block labeled json, so I can use its Copy button and save it as storyboard.json. No JavaScript, comments, ellipses, trailing commas, or explanatory prose. Code fences are allowed only around the fallback chat block, never inside the actual file. Plan the shot list internally; express the resulting shots as timed JSON scenes and actions. Supply actual scene/action instructions: narration alone is not an executable command.",
@@ -85,10 +89,10 @@
     "consistency": "Choose views according to each shot, maintain a consistent visual language within a group, and check map-relative size and occlusion at wide and close camera zooms. Normal view uses the JSON value side, not normal. Object view is independent of camera pitch."
   },
   "scenePanel": {
-    "instruction": "Show only the historical year/date/time in the dedicated scene-panel time display anchored at the top of the frame, and only when the user explicitly requests years supplied in the script. Otherwise set panel: false. Put dates in scene year/endYear/yearEra fields, or the corresponding native scene action options. Never create type: label actions for dates, years, timestamps, date ranges, date stamps, or time tickers. Do not append dates to pin labels, object labels, or other map captions. Map labels are exclusively location names. All date-stamp/ticker suggestions in the filmmaking checklist refer to this optional scene-panel display. Use refined date typography, a small era suffix when appropriate, and fine decorative date rules. No event title, description, card, fill, gradient, or background. Keep story titles and narration as metadata. If no historical year is provided, hide the scene panel rather than inventing a date."
+    "instruction": "Show only the historical year/date/time in the dedicated scene-panel time display anchored at the top of the frame, and only when the user explicitly requests years supplied in the script. Otherwise set panel: false. Put dates in scene year/endYear/yearEra fields, or the corresponding native scene action options. Never create type: label actions for dates, years, timestamps, date ranges, date stamps, or time tickers. Do not append dates to pin labels, object labels, or other map captions. Map labels are location names by default; use additional non-date Text only when explicitly requested. All date-stamp/ticker suggestions in the filmmaking checklist refer to this optional scene-panel display. Use refined date typography, a small era suffix when appropriate, and fine decorative date rules. No event title, description, card, fill, gradient, or background. Keep story titles and narration as metadata. If no historical year is provided, hide the scene panel rather than inventing a date."
   },
   "filmmaking": {
-    "guidance": "Apply the following checklist wherever relevant to the brief, subject to mapAnimationPrompt and its location-only label policy. Plan and research before composing the final JSON; keep the shot list and production notes out of the response. The documented schema, available assets, and editor limits take precedence over stylistic suggestions. Use only supported fields and effects; do not invent settings for projection, motion blur, export codecs, or other unavailable features. Treat export and phone checks as production guidance, not extra JSON properties. Verify facts and figures from two sources where requested; never claim verification without consulting the sources. If essential evidence is unavailable, ask for it. Put necessary attribution and approximation notes only in description/narration metadata, never in map labels.",
+    "guidance": "Apply the following checklist wherever relevant to the brief, subject to mapAnimationPrompt, its location-only default, and its explicit-request exception for additional Text. Plan and research before composing the final JSON; keep the shot list and production notes out of the response. The documented schema, available assets, and editor limits take precedence over stylistic suggestions. Use only supported fields and effects; do not invent settings for projection, motion blur, export codecs, or other unavailable features. Treat export and phone checks as production guidance, not extra JSON properties. Verify facts and figures from two sources where requested; never claim verification without consulting the sources. If essential evidence is unavailable, ask for it. Put necessary attribution and approximation notes only in description/narration metadata, never in map labels.",
     "checklist": [
       "Write the shot list first. Each shot answers one question: what should the viewer learn in this beat? (Like a recipe: you don't start cooking before you know the dish.)",
       "Research the map for that exact date. Borders, country names, and city names change. A 1971 map with 2024 borders = instant credibility loss.",
@@ -175,7 +179,7 @@
       "Choropleth: use a colorblind-safe sequential palette; explain values in narration/description metadata, never an on-map legend.",
       "Bars growing from the region's center for comparisons. Cap the heights so they don't block the map.",
       "Heat/density: soft blur gradient, low opacity, never hide the base map.",
-      "No legends, captions, source notes, or event text on the map; only location names are allowed.",
+      "Use location names only by default. Explanation/emphasis text or counters require an explicit brief request; source notes stay in metadata and dates stay in the scene panel.",
       "Put figures and units in scene narration/description metadata, never in map labels.",
       "Dates appear only in the optional scene-panel display; hide it with panel: false when years are not requested.",
       "Year change: digits roll or fade, not pop.",
@@ -230,7 +234,7 @@
       "Consistent naming (pick one standard for place names)."
     ]
   },
-  "formatGuide": "Storyboard format · FrameFlow\r\n\r\n\r\nSTORY AUTOMATION\n\nYour script becomes\nthe map timeline.\n\n\r\nAsk an AI to write your storyboard\n\nCopy the complete guide, every editor option and ID, a working example, the map filmmaking checklist, and the complete 15-section map-animation prompt with its location-only label rules. Paste the instructions into your AI and replace MY STORY BRIEF with your timestamped story, duration, available audio, label language/font, atlas-label preference, and scene-panel year preference. Ask for a downloadable storyboard.json file. If the AI cannot attach files, ask for one json code block with a Copy button. Give these instructions to your AI, then import the returned storyboard file or paste the copied JSON.\n\nCopy AI instructions (JSON)Download AI instructions (.json)\n\n\r\nIn Map Studio, choose Upload storyboard in the sidebar. Upload a .json file, or paste the JSON object. Preview checks the entire story and shows scene times, narration, layer counts, and gaps. Build timeline creates editable layers and a single camera track. Undo restores the previous map.\n\n\r\nUse the explicit fields below for automation. Freeform paragraphs belong in narration or description; they are not interpreted as map commands. Narration is saved as text. Timed audio uses an audio list and selected supporting files. Imports use the current map unless project.mapBackground selects another source.\n\n\r\n\r\nMap-animation direction for AI storyboards\n\n\r\nThe copied and downloaded AI instructions include the complete 15-section FrameFlow map-animation prompt, its input template, final self-check, and worked example. The JSON reference determines valid properties, IDs, and limits; the map-animation prompt directs the story and takes precedence over older label suggestions and illustrative examples.\n\n\r\nSupply the timestamped script, exact duration, canvas and FPS, map era/source/theme, location-label language and font, whether base-map atlas labels are on, and whether script years should appear in the scene panel. List only available audio files with their exact names, purpose, and source lengths. Images remain manual object placeholders.\n\n\r\nOnly location names belong on the map. Use exactly one pin or label per place. Explicitly set \"showLabel\":false in options for objects, shapes, effects, highlights, borders, and groups, and omit their label option. Do not use troopCount, bannerTitle, plaque text, captions, legends, event or army names, or source notes. Put figures, narration, sources, and approximation notes in scene narration/description metadata. Years use year, endYear, and yearEra only when requested; otherwise use \"panel\":false.\n\n\r\nWhen base-map labels are off, set project.atlasLabels.visible, project.area.name, project.area.cities, and project.mapDetails.names to false. Place labels enter 0.2–0.3 seconds after the camera lands and fade before it leaves. Use two sizes: large spaced capitals for countries/regions, normal text for cities, with no overlaps.\n\n\r\nPlan one idea per beat internally. Start camera travel 0.5–1.0 seconds before a place is spoken; land the object or territory change on the word. Use pitch 0 for borders and territory, and pitch 35–50 for terrain and campaign routes. Keep owner colors consistent, show cause, movement, clash, and result for wars, and preserve objects and captured territory across shots in a long-lived world scene. Finish on a 1–2 second hold within the exact duration. Verify timing, proportions, facts, label policy, and editor limits before returning one downloadable storyboard.json file or one JSON code block.\n\n\r\n\r\nFull editor control\n\n\r\nThe script can use the editor's complete project and layer model. Download current map as script captures everything you have built manually. Uploading that script restores settings, geometry, images, visibility, stacking order, groups, split source clocks, keyframes, and camera samples. Existing saved .framemap.json files are also accepted. See the searchable option catalogue or download the complete JSON reference for property names, choices, and defaults generated from the editor.\n\n\r\nScript field | Editor controls |\n\n\r\nproject | Canvas width/height, base map and image bounds, imagery, terrain, optional map details, sunlight, texture, atlas labels, label fonts/styles, regional detail, grid, saved army presets, and initial camera. These are the same property names as a saved project. |\n\n\r\nproject.mapDetails | Optional present-day geographic data over any modern map style: {\"enabled\":true,\"names\":false,\"terrain\":true,\"opacity\":0.8,\"terrainOpacity\":0.6}. The two opacity values control map features and elevation texture separately. Detailed names stay off unless names:true is explicitly selected; choose categories in project.atlasLabels, including roadNames and naturalNames. Historical/custom map sources do not load modern detail tiles. |\n\n\r\noptions on any action | All catalogued layer properties: object view/material presentation, animation, walls, banners/plaques, images and badges, formations, path curves, roads/railways/landscapes, border endpoints, territory fills/exclusions, measurements, labels, linked attacks, visibility, stacking, and native timing/keyframe arrays. |\n\n\r\nlayers | Native editor layers with frame-based start, dur, IDs and properties. Includes objects, groups, shapes, effects, pins, labels, highlights, borders and panels. This preserves exact editor data and can be combined with additional timed scenes. |\n\n\r\ncameraTracks | Native camera tracks with frame-based keys, paired movements, live follow links and samples. Use these instead of scene cameras for an exact timeline copy. |\n\n\r\naudio | Named source files, timeline start, source trim offset, clip duration, volume, and mute. Audio clips can overlap and mix, matching manual audio layers. |\n\n\r\n\n\r\nProject settings merge with the current map by default. Downloaded snapshots use \"projectMode\":\"replace\" and include a complete project object, so another map's settings cannot leak into the result. Set motion to none when you want only the exact animation you specified. Native layers and cameraTracks are preserved without generated motion.\n\n\r\n{\r\n  \"name\":\"My full-control map\", \"duration\":\"04:00\", \"fps\":30,\r\n  \"project\":{\r\n    \"width\":1920,\"height\":1080,\"theme\":\"earth\",\r\n    \"mapBackground\":{\"mode\":\"historical1300\"},\r\n    \"labelStyle\":{\"font\":\"Georgia\",\"size\":24,\"text\":\"#f1e8cf\"}\r\n  },\r\n  \"scenes\":[{\"start\":0,\"end\":240,\"panel\":false,\r\n    \"camera\":{\"preset\":\"swoop\",\"target\":\"France / Normandy\",\r\n      \"duration\":15,\"options\":{\"zoom\":5,\"pitch\":45,\"bearing\":20,\"autoFit\":true}},\r\n    \"actions\":[{\"id\":\"army-a\",\"type\":\"object\",\"place\":\"Paris\",\r\n      \"options\":{\"glyph\":\"cavalry\",\"count\":8,\"formation\":\"wedge\",\r\n        \"objectView\":\"isometric\",\"objectAnimationSpeed\":1.25,\r\n        \"visible\":true,\"mapOrder\":4,\"plaqueFont\":\"Georgia\"}}]\r\n  }]\r\n}\n\n\r\n\r\nGroups, changing paths, sunlight, and exact timing\n\n\r\nGive actions stable id strings. A group action uses options.memberIds to list its objects; forward references are supported. Its origin and initial transform are native group properties. Group keys animate lon, lat, scale, rotation, and opacity. Linked attacks use attackSourceId and attackTargetId, so the attack follows moved objects.\n\n\r\n{\"type\":\"shape\",\"shape\":\"front\",\"path\":[\"Paris\",\"Berlin\"],\r\n \"options\":{\"frontSide\":\"left\",\"width\":3},\r\n \"keys\":[{\"at\":\"00:30\",\"path\":[\"Brussels\",\"Berlin\"]}]}\r\n\r\n{\"type\":\"effect\",\"effect\":\"sunlight\",\r\n \"keys\":[{\"at\":0,\"values\":{\"altitude\":45,\"ambient\":0.5}},\r\n         {\"at\":59,\"values\":{\"altitude\":2,\"ambient\":0.3,\"warmth\":0.5}}]}\n\n\r\nUse animation:{\"start\":5,\"end\":12} or movement:{\"start\":6,\"end\":10} to position the layer's animation/movement diamonds separately from visibility. These times are absolute video seconds. Key entries can use at (seconds/timestamp) or frame (integer frame), never both. Native objectKeys, pathKeys, groupKeys, lightingKeys, animStart and split source fields in options retain their frame-based clock. The editor's limits and validation apply.\n\n\r\n\r\nChoose normal or isometric views deliberately\n\n\r\nFor object actions, normal/side view uses \"objectView\":\"side\". Use it for wide maps, dense formations, route diagrams, clear silhouettes, and comparisons where depth would clutter the shot. Use \"objectView\":\"isometric\" for closer tactical scenes, buildings, cities, infrastructure, ships, or vehicles when depth helps explain the action. Use \"isometricBack\" when the rear face is meaningful, such as movement away from the viewer.\n\n\r\nFor moving isometric objects, prefer \"objectFacing\":\"path\" to choose the appropriate front/back and left/right view automatically. For deliberate view changes, use \"objectFacing\":\"manual\" with supported objectView keys. Keep the same object ID and use a consistent view within a group. Image badges, artwork, portraits, banners, and flags remain front-facing with \"side\". Object view does not set camera pitch; check scale, overlap, and label readability for each shot.\n\n\r\n\r\nEffects, territory changes, and continuity\n\n\r\nUse meaningful effects throughout the story: targeted attacks, fire, lingering smoke, impact rings, damage, and aftermath where the event supports them. Stagger them so the viewer sees the cause, impact, and consequence. Show changing control with consistent owner colors, gradual territory reveals, and front-line changes. Keep the previous fill underneath until the new reveal has covered it, then retain the new control state for the necessary time.\n\n\r\nCamera shots and layer lifetimes are separate. When another part begins, move the camera there while earlier objects, routes, captured areas, damage, and aftermath remain in the world. Keep them through the transition or a return visit, ending them only when the story justifies it. Use \"exit\":\"fade\" in object options when an object should leave smoothly.\n\n\r\nFor continuity across shots, put persistent actions in a long-lived custom scene with \"motion\":\"none\",\"panel\":false and omit its camera field, and use overlapping scenes for the individual camera shots. Keep camera movements non-overlapping and scenes ordered by start time. Alternatively, use native layers and cameraTracks with frame timing. An action must fit inside its parent scene. Use movement or animateFor to finish a move or reveal early, then keep the same layer visible to hold the final position or territory. Do not recreate the same object or clear the map each time the camera changes.\n\n\r\n\r\nImages and timed audio\n\n\r\nAI storyboards: add images manually. When the story needs a photo, portrait, logo, or custom artwork, have the AI create an object action with a suitable built-in unit, or use \"unit\":\"artwork\" for an image placeholder (portrait, image, or banner for those presentations). Give it a descriptive name, map position, timing, movement, and map-relative scale. Leave out the image property and image file references. After building, select that object and choose or upload the image in Properties. The AI should not ask for image files or create image URLs; preserve existing images only when retaining a supplied current-map script.\n\n\r\nFor manually authored scripts or an explicitly requested media import, press Add supporting files and choose your image/audio sources. Such scripts can reference an existing image as \"image\":\"asset:portrait.svg\" in an object's options or the project's map background. The importer uses the normal SVG/image processing, embeds the resulting image, and includes it in project backups. Existing PNG/JPEG/WebP/GIF data URLs are also supported. AI-generated storyboards should use the manual-image placeholders described above.\n\n\r\n\"audio\":[\r\n  {\"file\":\"voice.wav\",\"start\":\"00:05\",\"source\":2,\"duration\":30,\r\n   \"volume\":0.8,\"muted\":false},\r\n  {\"file\":\"music.mp3\",\"start\":0,\"source\":0,\"duration\":240,\r\n   \"volume\":0.2,\"muted\":false}\r\n]\n\n\r\nAudio times are seconds or video timestamps. source trims the beginning of the file; duration controls the retained portion. Both source bounds and video timing are checked before applying anything. An audio list replaces session audio; [] clears it, and omitting audio keeps existing clips. The motion preview plays imported audio. Undo/redo restores the scripted audio and visual edit together. Source filenames/settings are saved in the script; audio buffers remain session-only, so select the files again after reloading.\n\n\r\n\r\nMotion throughout the scene\n\n\r\nStoryboards use Cinematic motion by default. Scenes without camera instructions get a moving camera: traveling forces receive live follow shots, while other scenes establish their subject and continue a slow zoom. A short scripted camera move continues drifting through the rest of its scene. Objects receive gradual size changes across their timeline bars. Existing position paths, attacks, smoke, territory reveals, and damage animations play alongside this motion.\n\n\r\nChoose Cinematic, Subtle, or Scripted motion only in the upload dialog. You can also set \"motion\":\"cinematic\", \"subtle\", or \"none\" at the storyboard, scene, or object-action level. Scene and action settings override the default. none retains your explicit animation instructions and omits generated motion. Use \"camera\":false or {\"mode\":\"hold\"} for a deliberate camera hold.\n\n\r\nAfter checking the script, press Play motion preview or Play scene to watch the result before building. Scrub the preview to inspect any instant. This uses the same map renderer as the editor and export. To update a storyboard you already built, reopen Upload storyboard, select a motion preset, preview, and build again.\n\n\r\n\r\nCamera zoom, orbit, and follow\n\n\r\nMode | Example |\n\n\r\nZoom in | {\"mode\":\"pushIn\",\"from\":{\"target\":\"Berlin\",\"zoom\":4},\"amount\":1.2} |\n\n\r\nZoom out | {\"mode\":\"pullBack\",\"amount\":1} |\n\n\r\nOrbit with tilt | {\"mode\":\"orbit\",\"degrees\":40,\"pitch\":35,\"zoom\":6} |\n\n\r\nFollow a moving force | {\"mode\":\"follow\",\"zoom\":5,\"pitch\":25} |\n\n\r\nPan and zoom to a place | {\"mode\":\"move\",\"target\":\"Paris\",\"zoom\":5,\"duration\":8} |\n\n\r\n\n\r\nCamera modes span the scene unless a shorter duration is supplied. In Cinematic or Subtle motion, a shorter move is followed by slow zoom and rotation. Follow always spans the scene and remains linked when you edit the route. Use object to select a force by its action name, or omit it to follow the first moving object. Follow accepts zoom, pitch, from, easing, and lockHeading. It does not accept a destination or duration.\n\n\r\nFor exact choreography, use absolute video times in camera.keys. Each key accepts at, a target or longitude/latitude, zoom, pitch, bearing, and easing. Keys replace preset instructions for that scene and remain editable on the camera timeline.\n\n\r\n\"camera\": {\r\n  \"keys\": [\r\n    {\"at\":\"01:30\",\"target\":\"Berlin\",\"zoom\":4.5,\"pitch\":10},\r\n    {\"at\":\"01:45\",\"zoom\":6.2,\"pitch\":30,\"bearing\":20},\r\n    {\"at\":\"02:00\",\"zoom\":5.2,\"bearing\":-15},\r\n    {\"at\":\"02:29\",\"zoom\":6.5,\"pitch\":40,\"bearing\":35}\r\n  ]\r\n}\n\n\r\n\r\nResize objects over time\n\n\r\nKeep objects proportional to the map. For geographic objects, units, pins, and image placeholders, prefer \"options\":{\"sizeMode\":\"map\",\"sizeZoom\":5}, choosing the reference zoom to match the shot where the base size is calibrated. At that zoom the object uses its base/keyed size; each zoom level out halves its apparent size, and each zoom level in doubles it alongside the map. Use a modest size and check the widest and closest shots, including group scale, so an object does not become larger than the region it represents. Fixed screen sizing is useful for deliberately constant-size annotations; reading text and panels should remain legible.\n\n\r\nCamera zoom already resizes map-scaled objects. Avoid adding large size keys or growth on top of it. To retain a constant geographic footprint, set equal sizeFrom and sizeTo values, or use \"motion\":\"none\" on the object action to suppress automatic size growth while keeping its scripted movement.\n\n\r\nUse size for an object's base size, or sizeFrom and sizeTo to animate it between two sizes across the action. Animated sizes range from 0.2 to 8. These fields also work on scenes that generate units. For example, \"sizeFrom\":0.6,\"sizeTo\":1.4 makes an approaching force grow. Explicit size keys override the automatic size animation; add more keys for growth, shrinkage, and emphasis at precise moments.\n\n\r\n{\r\n  \"type\":\"object\", \"unit\":\"tank\", \"from\":\"Paris\", \"to\":\"Berlin\",\r\n  \"sizeFrom\":0.6, \"sizeTo\":1.4,\r\n  \"keys\":[{\"at\":\"01:10\",\"values\":{\"size\":2}}]\r\n}\n\n\r\nAfter building, move the editor playhead inside the object's bar and drag its Size handle or change Size in Properties. Imported animated objects add a size key at that time. Scrubbing interpolates the size between keys. Keep \"options\":{\"sizeMode\":\"map\",\"sizeZoom\":5} (with your calibrated reference zoom) when the object should stay proportional to the geography.\n\n\r\n\r\nA four-minute video\n\n\r\n\"duration\": \"04:00\" sets a 240-second video. Every time is an absolute position in the video, including actions and keys inside scenes. Use seconds (90), MM:SS (\"01:30\"), or HH:MM:SS. Decimal seconds are supported and rounded to the nearest frame. Scene and action end times are exclusive.\n\n\r\n{\r\n  \"version\": 1,\r\n  \"name\": \"My campaign\",\r\n  \"duration\": \"04:00\",\r\n  \"fps\": 30,\r\n  \"initialView\": {\"lon\": 8, \"lat\": 50, \"zoom\": 4},\r\n  \"scenes\": [\r\n    {\r\n      \"start\": \"00:00\", \"end\": \"01:00\",\r\n      \"title\": \"The advance\", \"type\": \"travel\",\r\n      \"route\": [\"Paris\", \"Brussels\", \"Berlin\"],\r\n      \"unit\": \"cavalry\", \"count\": 8, \"troopCount\": 12000,\r\n      \"color\": \"#c75c4b\",\r\n      \"narration\": \"Write the spoken story here.\",\r\n      \"camera\": {\"target\": \"Berlin\", \"zoom\": 5, \"duration\": 15}\r\n    }\r\n  ]\r\n}\n\n\r\nThis short example leaves the final three minutes uncovered; preview reports that gap. The download examples cover all four minutes with an opening, advance, battle, control change, and aftermath. Their events are fictional.\n\n\r\n\r\nDo not put dates in labels. Show dates, years, time stamps, and date ranges only in the dedicated scene-panel time display, using year, endYear, and yearEra or the corresponding native scene action options. Do not create label actions for dates or append dates to pin/object labels. Keep map labels for places, subjects, and non-date information. Date-stamp or ticker suggestions in the filmmaking checklist also belong to the scene panel.\n\n\r\n\r\nScene fields\n\nField | Meaning |\n\n\r\nstart, end | Scene time in the video. Use duration instead of end if preferred. Without either, the scene ends with the video. Scenes must be ordered by start time. |\n\n\r\ntitle, description, narration | Scene names and research context retained as metadata, plus voiceover notes. Scene panels display a styled year/time at the top, with no background. Title supports 160 characters, description 2,000, narration 10,000. If description is omitted, narration is also retained as the scene description and must fit 2,000 characters. |\n\n\r\ntype | custom for explicit actions; travel for moving units; war / battle for units and an effect; conquest for units and a territory fill; incident for an effect; highlight for territory; route for a path. |\n\n\r\nfrom, to, route | Start and destination, or an ordered list of waypoints. A route creates an arrow. A scene with units also moves them along it. |\n\n\r\nplace, target | Position of units and effects, and territory to fill. Conquest uses target, falling back to to. For an exact conquest moment, use an explicitly timed highlight action. |\n\n\r\nunit, count, troopCount | Object ID, number of visible symbols (1–100), and the actual force size shown as a label. troopCount: 12000 does not create 12,000 objects. |\n\n\r\nmotion, sizeFrom, sizeTo | Motion preset for the scene, and starting/ending size of generated units. Explicit object actions accept the same fields. |\n\n\r\nunits | A mixed army: [{\"glyph\":\"cavalry\",\"count\":3,\"color\":\"#c75c4b\"},{\"glyph\":\"cannon\",\"count\":2}]. At most 100 symbols total. |\n\n\r\ncolor, effect, effects | Six-digit hex color; effect ID; or a list of effect action objects with their own absolute times, places, and settings. |\n\n\r\nyear, endYear, yearEra | Historical years (1–9999) are separate from video timestamps. Supplying endYear animates the date. Era is CE, BCE, or empty. Omit year to hide the scene panel. |\n\n\r\npanel | A scene panel shows only a styled year/time at the top, with fine date rules and no title, description, or background. Set false to hide it, or supply time-label settings such as {\"panelSide\":\"right\",\"panelAlign\":\"top\",\"textScale\":0.9}. |\n\n\r\ncamera | Mode, target, zoom (0–14), pitch (0–75), bearing, and movement duration in seconds. Optional from and to objects can specify target or longitude/latitude and view settings. Explicit camera directions cannot overlap; overlapping scenes without camera instructions share the earlier scene's camera. Uncovered gaps hold the previous camera pose. |\n\n\r\nactions | Precise instructions for multiple armies, events, paths, or fills within a scene. Use custom to build entirely from these actions. |\n\n\r\n\n\r\n\r\nUse objects actively\n\n\r\nShow the story with relevant built-in people, armies, vehicles, aircraft, ships, settlements, bases, forts, buildings, and supplies from the object catalogue. Use purposeful movement, formations, interactions, and damage where the facts support them. Keep the map readable, choose normal or isometric view for the shot, scale objects with the map, and reuse the same subject across shots. Do not rely only on text, camera moves, and territory fills; retain manual image placeholders when custom artwork is needed.\n\n\r\n\r\nActions for precise control\n\n\r\nAction types are object, army, travel, route, shape, effect, highlight, border, pin, label, scene, and group. Actions inherit the scene's start/end unless supplied. They must fit inside the scene. Colors and options belong to each explicit action; scene shorthand settings apply to the automatically generated actions.\n\n\r\n{\r\n  \"type\": \"object\", \"name\": \"Northern force\",\r\n  \"start\": \"01:00\", \"end\": \"02:00\", \"animateFor\": 20,\r\n  \"unit\": \"soldier\", \"count\": 8, \"troopCount\": 12000,\r\n  \"from\": \"Paris\", \"to\": \"Berlin\", \"color\": \"#c75c4b\",\r\n  \"options\": {\"size\": 0.8, \"objectView\": \"isometric\", \"formation\": \"row\"},\r\n  \"keys\": [\r\n    {\"at\": \"01:45\", \"values\": {\"damageState\": \"damaged\"}},\r\n    {\"at\": \"01:55\", \"values\": {\"damageState\": \"destroyed\"}}\r\n  ]\r\n}\n\n\r\nanimateFor finishes the movement or reveal early, then holds the result until the action ends. Without it, animation spans the full action. Object keys support size, objectAngle, objectView, and damageState (intact, damaged, burning, destroyed).\n\n\r\nCommon object IDs: soldier, tank, cavalry, musketeer, cannon, warship, jet, flag. Common effects: explosion, fire, smoke, cannonShot, musketVolley, arrowVolley, artilleryBarrage, meleeClash, battleSmoke, siegeFire. Shape IDs include arrow, front, zone, road, railway, and river. Unknown IDs are rejected.\n\n\r\nUse options for properties such as size, opacity, easing, showLabel, label, objectView, formation, enter, exit, repeat, battleIntensity, highlightAnimation, fillAlpha, width, networkAnimation, and roadStyle. Unsupported fields and invalid settings produce an error before the map changes.\n\n\r\n\r\nLocations and territory\n\n\r\nUse the selected map's territories first. Prefer existing countries, states/provinces, districts, regions, historical polities, and already-defined areas when their boundaries match the intended place, date, and extent. Use an exact territory or a supported combination of existing regions before creating new geometry. Reuse those targets for highlights, borders, ownership changes, and conquest. Use exact map/inspector keys; do not invent names or assume a territory is unavailable because its key is unknown.\n\n\r\nUse names from the selected map or the built-in city list. Matching is case-insensitive. For other places, use coordinates: {\"name\":\"Battle site\",\"lat\":23.8,\"lon\":90.4} or the text \"23.8, 90.4\". Latitude is limited to −85…85 and longitude to −180…180. Paths accept arrays of locations; text routes can use Paris > Brussels > Berlin.\n\n\r\nA region can be written as {\"kind\":\"region\",\"country\":\"Bangladesh\",\"name\":\"Dhaka\"}; the importer loads its country detail pack. Use the region's exact key from the map inspector when the key differs from its display name. Historical maps use their own territory and region keys.\n\n\r\nOnly when a suitable existing territory or combination is unavailable, create a custom area from verified coordinates. Mark approximate boundaries clearly, and do not substitute an inaccurate whole modern country for a partial or historical extent. A custom highlight target can use {\"kind\":\"polygon\",\"name\":\"Occupied sector\",\"path\":[{\"lat\":50,\"lon\":10},{\"lat\":51,\"lon\":10},{\"lat\":51,\"lon\":12}]}. A shape action uses path and a shape ID. Country fills represent the selected base map; they do not reconstruct unprovided historical boundaries.\n\n\r\n\r\nReturn an importable JSON storyboard\n\n\r\n{\r\n  \"name\": \"My story\",\r\n  \"duration\": \"04:00\",\r\n  \"fps\": 30,\r\n  \"scenes\": [{\r\n    \"start\": \"00:00\", \"end\": \"04:00\", \"title\": \"The advance\",\r\n    \"type\": \"travel\", \"from\": \"Paris\", \"to\": \"Berlin\",\r\n    \"unit\": \"cavalry\", \"count\": 8, \"troopCount\": 12000,\r\n    \"color\": \"#c75c4b\", \"narration\": \"Explain what happened here.\",\r\n    \"camera\": {\"target\": \"Berlin\", \"zoom\": 5, \"duration\": 10},\r\n    \"actions\": [{\r\n      \"type\": \"effect\", \"start\": \"00:20\", \"end\": \"00:30\",\r\n      \"place\": \"Berlin\", \"effect\": \"battleSmoke\"\r\n    }]\r\n  }]\r\n}\n\n\r\nAsk the AI to create and attach a real downloadable storyboard.json file containing one valid JSON object. The file must contain only JSON, with double-quoted keys and strings, no comments, trailing commas, or Markdown fences. Keep the shot list internal. If the AI cannot create files, request the entire indented JSON inside one code block labeled json, with no surrounding explanation. Use the code block's Copy button, or paste the whole block into the importer. Clarification questions should also use a JSON object with a questions array in a json code block.\n\n\r\nStoryboards support up to 100 scenes and 200 map layers within a 5 MB script file, plus selected supporting media. A file with errors leaves the current project untouched. Scenes may overlap, and preview reports overlaps and uncovered times. Layer visibility follows its timeline bar; use a long-lived scene or native layers to preserve world state across camera shots. The imported plan and narration are saved in project backups. Open Upload storyboard again to review the source; manual layer edits do not rewrite that source. Download current map as script to capture the latest manual edits.\n\n\r\nOpen Map Studio",
+  "formatGuide": "Storyboard format · FrameFlow\r\n\r\n\r\nSTORY AUTOMATION\n\nYour script becomes\nthe map timeline.\n\n\r\nAsk an AI to write your storyboard\n\nCopy the complete guide, every editor option and ID, a working example, the map filmmaking checklist, and the complete 15-section map-animation prompt with location names by default and additional Text only when explicitly requested. It also covers the Text menu, animations/counters, and independent pin/label anchors. Paste the instructions into your AI and replace MY STORY BRIEF with your timestamped story, duration, available audio, label language/font, atlas-label preference, scene-panel year preference, and any explicitly requested explanation text or counter values. Ask for a downloadable storyboard.json file. If the AI cannot attach files, ask for one json code block with a Copy button. Give these instructions to your AI, then import the returned storyboard file or paste the copied JSON.\n\nCopy AI instructions (JSON)Download AI instructions (.json)\n\n\r\nIn Map Studio, choose Upload storyboard in the sidebar. Upload a .json file, or paste the JSON object. Preview checks the entire story and shows scene times, narration, layer counts, and gaps. Build timeline creates editable layers and a single camera track. Undo restores the previous map.\n\n\r\nUse the explicit fields below for automation. Freeform paragraphs belong in narration or description; they are not interpreted as map commands. Narration is saved as text. Timed audio uses an audio list and selected supporting files. Imports use the current map unless project.mapBackground selects another source.\n\n\r\n\r\nMap-animation direction for AI storyboards\n\n\r\nThe copied and downloaded AI instructions include the complete 15-section FrameFlow map-animation prompt, its input template, final self-check, and worked example. The JSON reference determines valid properties, IDs, and limits; the map-animation prompt directs the story and takes precedence over older label suggestions and illustrative examples.\n\n\r\nSupply the timestamped script, exact duration, canvas and FPS, map era/source/theme, location-label language and font, whether base-map atlas labels are on, and whether script years should appear in the scene panel. List only available audio files with their exact names, purpose, and source lengths. Images remain manual object placeholders.\n\n\r\nUse location names only by default. Use exactly one pin or label per place. Additional explanatory/highlight text or numeric counters require an explicit request in the brief, with supplied wording or values. Dates still belong only in the scene panel. Explicitly set \"showLabel\":false in options for objects, shapes, effects, highlights, borders, and groups, and omit their label option. Do not use troopCount, bannerTitle, plaque text, or arrow labels to add text. Put unrequested figures, narration, sources, and approximation notes in scene narration/description metadata. Years use year, endYear, and yearEra only when requested; otherwise use \"panel\":false.\n\n\r\nWhen base-map labels are off, set project.atlasLabels.visible, project.area.name, project.area.cities, and project.mapDetails.names to false. Place labels enter 0.2–0.3 seconds after the camera lands and fade before it leaves. Use two sizes: large spaced capitals for countries/regions, normal text for cities, with no overlaps.\n\n\r\nPlan one idea per beat internally. Start camera travel 0.5–1.0 seconds before a place is spoken; land the object or territory change on the word. Use pitch 0 for borders and territory, and pitch 35–50 for terrain and campaign routes. Keep owner colors consistent, show cause, movement, clash, and result for wars, and preserve objects and captured territory across shots in a long-lived world scene. Finish on a 1–2 second hold within the exact duration. Verify timing, proportions, facts, label policy, and editor limits before returning one downloadable storyboard.json file or one JSON code block.\n\n\r\n\r\nFull editor control\n\n\r\nThe script can use the editor's complete project and layer model. Download current map as script captures everything you have built manually. Uploading that script restores settings, geometry, images, visibility, stacking order, groups, split source clocks, keyframes, and camera samples. Existing saved .framemap.json files are also accepted. See the searchable option catalogue or download the complete JSON reference for property names, choices, and defaults generated from the editor.\n\n\r\nScript field | Editor controls |\n\n\r\nproject | Canvas width/height, base map and image bounds, imagery, terrain, optional map details, sunlight, texture, atlas labels, label fonts/styles, regional detail, grid, saved army presets, and initial camera. These are the same property names as a saved project. |\n\n\r\nproject.mapDetails | Optional present-day geographic data over any modern map style: {\"enabled\":true,\"names\":false,\"terrain\":true,\"opacity\":0.8,\"terrainOpacity\":0.6}. The two opacity values control map features and elevation texture separately. Detailed names stay off unless names:true is explicitly selected; choose categories in project.atlasLabels, including roadNames and naturalNames. Historical/custom map sources do not load modern detail tiles. |\n\n\r\noptions on any action | All catalogued layer properties: object view/material presentation, animation, walls, banners/plaques, images and badges, formations, path curves, roads/railways/landscapes, border endpoints, territory fills/exclusions, measurements, labels, linked attacks, visibility, stacking, and native timing/keyframe arrays. |\n\n\r\nlayers | Native editor layers with frame-based start, dur, IDs and properties. Includes objects, groups, shapes, effects, pins, labels, highlights, borders and panels. This preserves exact editor data and can be combined with additional timed scenes. |\n\n\r\ncameraTracks | Native camera tracks with frame-based keys, paired movements, live follow links and samples. Use these instead of scene cameras for an exact timeline copy. |\n\n\r\naudio | Named source files, timeline start, source trim offset, clip duration, volume, and mute. Audio clips can overlap and mix, matching manual audio layers. |\n\n\r\n\n\r\nProject settings merge with the current map by default. Downloaded snapshots use \"projectMode\":\"replace\" and include a complete project object, so another map's settings cannot leak into the result. Set motion to none when you want only the exact animation you specified. Native layers and cameraTracks are preserved without generated motion.\n\n\r\n{\r\n  \"name\":\"My full-control map\", \"duration\":\"04:00\", \"fps\":30,\r\n  \"project\":{\r\n    \"width\":1920,\"height\":1080,\"theme\":\"earth\",\r\n    \"mapBackground\":{\"mode\":\"historical1300\"},\r\n    \"labelStyle\":{\"font\":\"Georgia\",\"size\":24,\"text\":\"#f1e8cf\"}\r\n  },\r\n  \"scenes\":[{\"start\":0,\"end\":240,\"panel\":false,\r\n    \"camera\":{\"preset\":\"swoop\",\"target\":\"France / Normandy\",\r\n      \"duration\":15,\"options\":{\"zoom\":5,\"pitch\":45,\"bearing\":20,\"autoFit\":true}},\r\n    \"actions\":[{\"id\":\"army-a\",\"type\":\"object\",\"place\":\"Paris\",\r\n      \"options\":{\"glyph\":\"cavalry\",\"count\":8,\"formation\":\"wedge\",\r\n        \"objectView\":\"isometric\",\"objectAnimationSpeed\":1.25,\r\n        \"visible\":true,\"mapOrder\":4,\"plaqueFont\":\"Georgia\"}}]\r\n  }]\r\n}\n\n\r\n\r\nGroups, changing paths, sunlight, and exact timing\n\n\r\nGive actions stable id strings. A group action uses options.memberIds to list its objects; forward references are supported. Its origin and initial transform are native group properties. Group keys animate lon, lat, scale, rotation, and opacity. Linked attacks use attackSourceId and attackTargetId, so the attack follows moved objects.\n\n\r\n{\"type\":\"shape\",\"shape\":\"front\",\"path\":[\"Paris\",\"Berlin\"],\r\n \"options\":{\"frontSide\":\"left\",\"width\":3},\r\n \"keys\":[{\"at\":\"00:30\",\"path\":[\"Brussels\",\"Berlin\"]}]}\r\n\r\n{\"type\":\"effect\",\"effect\":\"sunlight\",\r\n \"keys\":[{\"at\":0,\"values\":{\"altitude\":45,\"ambient\":0.5}},\r\n         {\"at\":59,\"values\":{\"altitude\":2,\"ambient\":0.3,\"warmth\":0.5}}]}\n\n\r\nUse animation:{\"start\":5,\"end\":12} or movement:{\"start\":6,\"end\":10} to position the layer's animation/movement diamonds separately from visibility. These times are absolute video seconds. Key entries can use at (seconds/timestamp) or frame (integer frame), never both. Native objectKeys, pathKeys, groupKeys, lightingKeys, animStart and split source fields in options retain their frame-based clock. The editor's limits and validation apply.\n\n\r\n\r\nChoose normal or isometric views deliberately\n\n\r\nFor object actions, normal/side view uses \"objectView\":\"side\". Use it for wide maps, dense formations, route diagrams, clear silhouettes, and comparisons where depth would clutter the shot. Use \"objectView\":\"isometric\" for closer tactical scenes, buildings, cities, infrastructure, ships, or vehicles when depth helps explain the action. Use \"isometricBack\" when the rear face is meaningful, such as movement away from the viewer.\n\n\r\nFor moving isometric objects, prefer \"objectFacing\":\"path\" to choose the appropriate front/back and left/right view automatically. For deliberate view changes, use \"objectFacing\":\"manual\" with supported objectView keys. Keep the same object ID and use a consistent view within a group. Image badges, artwork, portraits, banners, and flags remain front-facing with \"side\". Object view does not set camera pitch; check scale, overlap, and label readability for each shot.\n\n\r\n\r\nEffects, territory changes, and continuity\n\n\r\nUse meaningful effects throughout the story: targeted attacks, fire, lingering smoke, impact rings, damage, and aftermath where the event supports them. Stagger them so the viewer sees the cause, impact, and consequence. Show changing control with consistent owner colors, gradual territory reveals, and front-line changes. Keep the previous fill underneath until the new reveal has covered it, then retain the new control state for the necessary time.\n\n\r\nCamera shots and layer lifetimes are separate. When another part begins, move the camera there while earlier objects, routes, captured areas, damage, and aftermath remain in the world. Keep them through the transition or a return visit, ending them only when the story justifies it. Use \"exit\":\"fade\" in object options when an object should leave smoothly.\n\n\r\nFor continuity across shots, put persistent actions in a long-lived custom scene with \"motion\":\"none\",\"panel\":false and omit its camera field, and use overlapping scenes for the individual camera shots. Keep camera movements non-overlapping and scenes ordered by start time. Alternatively, use native layers and cameraTracks with frame timing. An action must fit inside its parent scene. Use movement or animateFor to finish a move or reveal early, then keep the same layer visible to hold the final position or territory. Do not recreate the same object or clear the map each time the camera changes.\n\n\r\n\r\nImages and timed audio\n\n\r\nAI storyboards: add images manually. When the story needs a photo, portrait, logo, or custom artwork, have the AI create an object action with a suitable built-in unit, or use \"unit\":\"artwork\" for an image placeholder (portrait, image, or banner for those presentations). Give it a descriptive name, map position, timing, movement, and map-relative scale. Leave out the image property and image file references. After building, select that object and choose or upload the image in Properties. The AI should not ask for image files or create image URLs; preserve existing images only when retaining a supplied current-map script.\n\n\r\nFor manually authored scripts or an explicitly requested media import, press Add supporting files and choose your image/audio sources. Such scripts can reference an existing image as \"image\":\"asset:portrait.svg\" in an object's options or the project's map background. The importer uses the normal SVG/image processing, embeds the resulting image, and includes it in project backups. Existing PNG/JPEG/WebP/GIF data URLs are also supported. AI-generated storyboards should use the manual-image placeholders described above.\n\n\r\n\"audio\":[\r\n  {\"file\":\"voice.wav\",\"start\":\"00:05\",\"source\":2,\"duration\":30,\r\n   \"volume\":0.8,\"muted\":false},\r\n  {\"file\":\"music.mp3\",\"start\":0,\"source\":0,\"duration\":240,\r\n   \"volume\":0.2,\"muted\":false}\r\n]\n\n\r\nAudio times are seconds or video timestamps. source trims the beginning of the file; duration controls the retained portion. Both source bounds and video timing are checked before applying anything. An audio list replaces session audio; [] clears it, and omitting audio keeps existing clips. The motion preview plays imported audio. Undo/redo restores the scripted audio and visual edit together. Source filenames/settings are saved in the script; audio buffers remain session-only, so select the files again after reloading.\n\n\r\n\r\nMotion throughout the scene\n\n\r\nStoryboards use Cinematic motion by default. Scenes without camera instructions get a moving camera: traveling forces receive live follow shots, while other scenes establish their subject and continue a slow zoom. A short scripted camera move continues drifting through the rest of its scene. Objects receive gradual size changes across their timeline bars. Existing position paths, attacks, smoke, territory reveals, and damage animations play alongside this motion.\n\n\r\nChoose Cinematic, Subtle, or Scripted motion only in the upload dialog. You can also set \"motion\":\"cinematic\", \"subtle\", or \"none\" at the storyboard, scene, or object-action level. Scene and action settings override the default. none retains your explicit animation instructions and omits generated motion. Use \"camera\":false or {\"mode\":\"hold\"} for a deliberate camera hold.\n\n\r\nAfter checking the script, press Play motion preview or Play scene to watch the result before building. Scrub the preview to inspect any instant. This uses the same map renderer as the editor and export. To update a storyboard you already built, reopen Upload storyboard, select a motion preset, preview, and build again.\n\n\r\n\r\nCamera zoom, orbit, and follow\n\n\r\nMode | Example |\n\n\r\nZoom in | {\"mode\":\"pushIn\",\"from\":{\"target\":\"Berlin\",\"zoom\":4},\"amount\":1.2} |\n\n\r\nZoom out | {\"mode\":\"pullBack\",\"amount\":1} |\n\n\r\nOrbit with tilt | {\"mode\":\"orbit\",\"degrees\":40,\"pitch\":35,\"zoom\":6} |\n\n\r\nFollow a moving force | {\"mode\":\"follow\",\"zoom\":5,\"pitch\":25} |\n\n\r\nPan and zoom to a place | {\"mode\":\"move\",\"target\":\"Paris\",\"zoom\":5,\"duration\":8} |\n\n\r\n\n\r\nCamera modes span the scene unless a shorter duration is supplied. In Cinematic or Subtle motion, a shorter move is followed by slow zoom and rotation. Follow always spans the scene and remains linked when you edit the route. Use object to select a force by its action name, or omit it to follow the first moving object. Follow accepts zoom, pitch, from, easing, and lockHeading. It does not accept a destination or duration.\n\n\r\nFor exact choreography, use absolute video times in camera.keys. Each key accepts at, a target or longitude/latitude, zoom, pitch, bearing, and easing. Keys replace preset instructions for that scene and remain editable on the camera timeline.\n\n\r\n\"camera\": {\r\n  \"keys\": [\r\n    {\"at\":\"01:30\",\"target\":\"Berlin\",\"zoom\":4.5,\"pitch\":10},\r\n    {\"at\":\"01:45\",\"zoom\":6.2,\"pitch\":30,\"bearing\":20},\r\n    {\"at\":\"02:00\",\"zoom\":5.2,\"bearing\":-15},\r\n    {\"at\":\"02:29\",\"zoom\":6.5,\"pitch\":40,\"bearing\":35}\r\n  ]\r\n}\n\n\r\n\r\nResize objects over time\n\n\r\nKeep objects proportional to the map. For geographic objects, units, pins, and image placeholders, prefer \"options\":{\"sizeMode\":\"map\",\"sizeZoom\":5}, choosing the reference zoom to match the shot where the base size is calibrated. At that zoom the object uses its base/keyed size; each zoom level out halves its apparent size, and each zoom level in doubles it alongside the map. Use a modest size and check the widest and closest shots, including group scale, so an object does not become larger than the region it represents. Fixed screen sizing is useful for deliberately constant-size annotations; reading text and panels should remain legible.\n\n\r\nCamera zoom already resizes map-scaled objects. Avoid adding large size keys or growth on top of it. To retain a constant geographic footprint, set equal sizeFrom and sizeTo values, or use \"motion\":\"none\" on the object action to suppress automatic size growth while keeping its scripted movement.\n\n\r\nUse size for an object's base size, or sizeFrom and sizeTo to animate it between two sizes across the action. Animated sizes range from 0.2 to 8. These fields also work on scenes that generate units. For example, \"sizeFrom\":0.6,\"sizeTo\":1.4 makes an approaching force grow. Explicit size keys override the automatic size animation; add more keys for growth, shrinkage, and emphasis at precise moments.\n\n\r\n{\r\n  \"type\":\"object\", \"unit\":\"tank\", \"from\":\"Paris\", \"to\":\"Berlin\",\r\n  \"sizeFrom\":0.6, \"sizeTo\":1.4,\r\n  \"keys\":[{\"at\":\"01:10\",\"values\":{\"size\":2}}]\r\n}\n\n\r\nAfter building, move the editor playhead inside the object's bar and drag its Size handle or change Size in Properties. Imported animated objects add a size key at that time. Scrubbing interpolates the size between keys. Keep \"options\":{\"sizeMode\":\"map\",\"sizeZoom\":5} (with your calibrated reference zoom) when the object should stay proportional to the geography.\n\n\r\n\r\nA four-minute video\n\n\r\n\"duration\": \"04:00\" sets a 240-second video. Every time is an absolute position in the video, including actions and keys inside scenes. Use seconds (90), MM:SS (\"01:30\"), or HH:MM:SS. Decimal seconds are supported and rounded to the nearest frame. Scene and action end times are exclusive.\n\n\r\n{\r\n  \"version\": 1,\r\n  \"name\": \"My campaign\",\r\n  \"duration\": \"04:00\",\r\n  \"fps\": 30,\r\n  \"initialView\": {\"lon\": 8, \"lat\": 50, \"zoom\": 4},\r\n  \"scenes\": [\r\n    {\r\n      \"start\": \"00:00\", \"end\": \"01:00\",\r\n      \"title\": \"The advance\", \"type\": \"travel\",\r\n      \"route\": [\"Paris\", \"Brussels\", \"Berlin\"],\r\n      \"unit\": \"cavalry\", \"count\": 8, \"troopCount\": 12000,\r\n      \"color\": \"#c75c4b\",\r\n      \"narration\": \"Write the spoken story here.\",\r\n      \"camera\": {\"target\": \"Berlin\", \"zoom\": 5, \"duration\": 15}\r\n    }\r\n  ]\r\n}\n\n\r\nThis short example leaves the final three minutes uncovered; preview reports that gap. The download examples cover all four minutes with an opening, advance, battle, control change, and aftermath. Their events are fictional.\n\n\r\n\r\nDo not put dates in labels. Show dates, years, time stamps, and date ranges only in the dedicated scene-panel time display, using year, endYear, and yearEra or the corresponding native scene action options. Do not create label actions for dates or append dates to pin/object labels. Keep map labels for places, subjects, and non-date information. Date-stamp or ticker suggestions in the filmmaking checklist also belong to the scene panel.\n\n\r\n\r\nScene fields\n\nField | Meaning |\n\n\r\nstart, end | Scene time in the video. Use duration instead of end if preferred. Without either, the scene ends with the video. Scenes must be ordered by start time. |\n\n\r\ntitle, description, narration | Scene names and research context retained as metadata, plus voiceover notes. Scene panels display a styled year/time at the top, with no background. Title supports 160 characters, description 2,000, narration 10,000. If description is omitted, narration is also retained as the scene description and must fit 2,000 characters. |\n\n\r\ntype | custom for explicit actions; travel for moving units; war / battle for units and an effect; conquest for units and a territory fill; incident for an effect; highlight for territory; route for a path. |\n\n\r\nfrom, to, route | Start and destination, or an ordered list of waypoints. A route creates an arrow. A scene with units also moves them along it. |\n\n\r\nplace, target | Position of units and effects, and territory to fill. Conquest uses target, falling back to to. For an exact conquest moment, use an explicitly timed highlight action. |\n\n\r\nunit, count, troopCount | Object ID, number of visible symbols (1–100), and the actual force size shown as a label. troopCount: 12000 does not create 12,000 objects. |\n\n\r\nmotion, sizeFrom, sizeTo | Motion preset for the scene, and starting/ending size of generated units. Explicit object actions accept the same fields. |\n\n\r\nunits | A mixed army: [{\"glyph\":\"cavalry\",\"count\":3,\"color\":\"#c75c4b\"},{\"glyph\":\"cannon\",\"count\":2}]. At most 100 symbols total. |\n\n\r\ncolor, effect, effects | Six-digit hex color; effect ID; or a list of effect action objects with their own absolute times, places, and settings. |\n\n\r\nyear, endYear, yearEra | Historical years (1–9999) are separate from video timestamps. Supplying endYear animates the date. Era is CE, BCE, or empty. Omit year to hide the scene panel. |\n\n\r\npanel | A scene panel shows only a styled year/time at the top, with fine date rules and no title, description, or background. Set false to hide it, or supply time-label settings such as {\"panelSide\":\"right\",\"panelAlign\":\"top\",\"textScale\":0.9}. |\n\n\r\ncamera | Mode, target, zoom (0–14), pitch (0–75), bearing, and movement duration in seconds. Optional from and to objects can specify target or longitude/latitude and view settings. Explicit camera directions cannot overlap; overlapping scenes without camera instructions share the earlier scene's camera. Uncovered gaps hold the previous camera pose. |\n\n\r\nactions | Precise instructions for multiple armies, events, paths, or fills within a scene. Use custom to build entirely from these actions. |\n\n\r\n\n\r\n\r\nUse objects actively\n\n\r\nShow the story with relevant built-in people, armies, vehicles, aircraft, ships, settlements, bases, forts, buildings, and supplies from the object catalogue. Use purposeful movement, formations, interactions, and damage where the facts support them. Keep the map readable, choose normal or isometric view for the shot, scale objects with the map, and reuse the same subject across shots. Do not rely only on text, camera moves, and territory fills; retain manual image placeholders when custom artwork is needed.\n\n\r\n\r\nActions for precise control\n\n\r\nAction types are object, army, travel, route, shape, effect, highlight, border, pin, label, scene, and group. Actions inherit the scene's start/end unless supplied. They must fit inside the scene. Colors and options belong to each explicit action; scene shorthand settings apply to the automatically generated actions.\n\n\r\n{\r\n  \"type\": \"object\", \"name\": \"Northern force\",\r\n  \"start\": \"01:00\", \"end\": \"02:00\", \"animateFor\": 20,\r\n  \"unit\": \"soldier\", \"count\": 8, \"troopCount\": 12000,\r\n  \"from\": \"Paris\", \"to\": \"Berlin\", \"color\": \"#c75c4b\",\r\n  \"options\": {\"size\": 0.8, \"objectView\": \"isometric\", \"formation\": \"row\"},\r\n  \"keys\": [\r\n    {\"at\": \"01:45\", \"values\": {\"damageState\": \"damaged\"}},\r\n    {\"at\": \"01:55\", \"values\": {\"damageState\": \"destroyed\"}}\r\n  ]\r\n}\n\n\r\nanimateFor finishes the movement or reveal early, then holds the result until the action ends. Without it, animation spans the full action. Object keys support size, objectAngle, objectView, and damageState (intact, damaged, burning, destroyed).\n\n\r\nCommon object IDs: soldier, tank, cavalry, musketeer, cannon, warship, jet, flag. Common effects: explosion, fire, smoke, cannonShot, musketVolley, arrowVolley, artilleryBarrage, meleeClash, battleSmoke, siegeFire. Shape IDs include arrow, front, zone, road, railway, and river. Unknown IDs are rejected.\n\n\r\nUse options for properties such as size, opacity, easing, showLabel, label, objectView, formation, enter, exit, repeat, battleIntensity, highlightAnimation, fillAlpha, width, networkAnimation, and roadStyle. Unsupported fields and invalid settings produce an error before the map changes.\n\n\r\n\r\nText tools, animations, and pin/label anchors\n\n\r\nText is a separate main-menu tool with Labels, Explain, and Highlight categories and 25 styles. Choose a style, then pick a map position. The library scrolls inside its panel. Text supports editable multiline content, wrapping, curved atlas lettering, marker/underline/bracket emphasis, and animated counters. These are capabilities; explanation text, emphasis wording, and counters must be explicitly requested in the brief rather than added to every story.\n\n\r\nThere is no storyboard action type text. Match the Text menu with \"type\":\"pin\", \"showIcon\":false, \"showLabel\":true, and content in options.label. Existing \"type\":\"label\" actions remain supported and use action.text. The generated reference includes every Text menu entry under reference.textTools.categories and independent executable action examples under reference.textTools.examples. Copy a preset's labelStyle object into options.labelStyle; do not invent a labelPreset option.\n\n\r\nText category | Preset IDs |\n\n\r\nLabels | clean, atlasGround, atlas, curved, antique, bangla, placard, outlined |\n\n\r\nExplain | note, infoCard, darkCard, caption, quote, callout, tag, hand |\n\n\r\nHighlight | highlightMarker, underline, bracket, warning, alert, news, chapter, stat, counter |\n\n\r\n\n\r\nThe geographic anchor and text position are independent. place is the map point. Picking or dragging the anchor changes place; dragging the text changes offsetX/offsetY while place stays fixed. To avoid a label collision, adjust the text offsets instead of moving the real geographic point. The renderer adds a connecting line automatically. For geographic labelStyle.shape:\"tag\" text, including yellow tags, the pointed tip reaches the exact map point even when the map is rotated or tilted. Do not invent connector, anchorX, pointerTarget, or pointerLength options.\n\n\r\nSetting | Meaning |\n\n\r\nplace | Geographic anchor, supplied as a known place or a name/latitude/longitude object. |\n\n\r\noffsetX, offsetY | Independent text displacement in native display units, scaled by output width / 1280. These are neither coordinates nor percentages. Upright text uses positive X right, positive Y down; map-surface text follows local projected axes. A visible pin also has built-in clearance above its icon. |\n\n\r\nlabelPlacement | Layer anchoring: map uses place and offsets. A stationary text-only pin with screen uses x/y percentages (0–100), stays at that canvas position, and has no geographic connector. A valid place is still required by native pin validation; screen positioning ignores that stored location. |\n\n\r\nlabelStyle.placement | Text rendering: screen keeps a geographically anchored label upright; map lays it on the map surface. This is separate from labelPlacement. |\n\n\r\n\n\r\nThis action creates text only, anchored to Paris, with an independently offset yellow tag. Insert it into a scene whose video times include 0–10 seconds:\n\n\r\n{\r\n  \"id\":\"paris-text\", \"type\":\"pin\", \"start\":0, \"end\":10, \"animateFor\":1,\r\n  \"place\":{\"name\":\"Paris\",\"lat\":48.8566,\"lon\":2.3522},\r\n  \"options\":{\r\n    \"showIcon\":false, \"showLabel\":true, \"mode\":\"stay\", \"label\":\"Paris\",\r\n    \"labelPlacement\":\"map\", \"offsetX\":80, \"offsetY\":-60, \"textAnimation\":\"fade\",\r\n    \"labelStyle\":{\"shape\":\"tag\",\"placement\":\"screen\",\"useTheme\":false,\r\n      \"font\":\"Arial\",\"weight\":700,\"size\":24,\"bg\":\"#ffd166\",\"text\":\"#1b1b1b\",\"bgAlpha\":1}\r\n  }\r\n}\n\n\r\nFor a visible pin plus its own label, set showIcon:true and choose a pinStyle; the same place anchor remains fixed when the label moves. Use one layer for that place, rather than stacking another duplicate text label on it. The Text menu's geography starts with zero offsets; native label actions default to a −24 vertical offset.\n\n\r\noptions.textAnimation accepts none, fade, slide, pop, typewriter, or counter. Use action animateFor in seconds or animation:{\"start\":2,\"end\":4} in absolute video seconds. Native animStart/animEnd/animDur are frame numbers. The finished text or count holds until the action ends. Counter settings are counterFrom, counterTo, counterDecimals (0–6), counterPrefix, counterSuffix (each at most 40 characters), and counterGrouping; values must stay within ±1e12.\n\n\r\nWhen explicitly requested, this canvas-positioned counter runs from 0% to 100% during seconds 2–4, then holds through second 10. It is an independent syntax example with synthetic values, not a historical figure:\n\n\r\n{\r\n  \"id\":\"requested-counter\", \"type\":\"pin\", \"start\":0, \"end\":10,\r\n  \"place\":{\"name\":\"Paris\",\"lat\":48.8566,\"lon\":2.3522},\r\n  \"animation\":{\"start\":2,\"end\":4},\r\n  \"options\":{\r\n    \"showIcon\":false, \"showLabel\":true, \"mode\":\"stay\", \"label\":\"100\",\r\n    \"labelPlacement\":\"screen\", \"x\":75, \"y\":80, \"textAnimation\":\"counter\",\r\n    \"counterFrom\":0, \"counterTo\":100, \"counterDecimals\":0,\r\n    \"counterPrefix\":\"\", \"counterSuffix\":\"%\", \"counterGrouping\":true,\r\n    \"labelStyle\":{\"shape\":\"rounded\",\"font\":\"Roboto Mono\",\"size\":36}\r\n  }\r\n}\n\n\r\nDownload the complete Text and anchors demonstration. It deliberately requests explanation text and a synthetic counter to show the technical features. Thumbnail Studio is separate: its text warp, gradient, and 3D effects are not Map storyboard fields. The charcoal editor theme also does not change project.theme or the map's artwork colors.\n\n\r\n\r\nLocations and territory\n\n\r\nUse the selected map's territories first. Prefer existing countries, states/provinces, districts, regions, historical polities, and already-defined areas when their boundaries match the intended place, date, and extent. Use an exact territory or a supported combination of existing regions before creating new geometry. Reuse those targets for highlights, borders, ownership changes, and conquest. Use exact map/inspector keys; do not invent names or assume a territory is unavailable because its key is unknown.\n\n\r\nUse names from the selected map or the built-in city list. Matching is case-insensitive. For other places, use coordinates: {\"name\":\"Battle site\",\"lat\":23.8,\"lon\":90.4} or the text \"23.8, 90.4\". Latitude is limited to −85…85 and longitude to −180…180. Paths accept arrays of locations; text routes can use Paris > Brussels > Berlin.\n\n\r\nA region can be written as {\"kind\":\"region\",\"country\":\"Bangladesh\",\"name\":\"Dhaka\"}; the importer loads its country detail pack. Use the region's exact key from the map inspector when the key differs from its display name. Historical maps use their own territory and region keys.\n\n\r\nOnly when a suitable existing territory or combination is unavailable, create a custom area from verified coordinates. Mark approximate boundaries clearly, and do not substitute an inaccurate whole modern country for a partial or historical extent. A custom highlight target can use {\"kind\":\"polygon\",\"name\":\"Occupied sector\",\"path\":[{\"lat\":50,\"lon\":10},{\"lat\":51,\"lon\":10},{\"lat\":51,\"lon\":12}]}. A shape action uses path and a shape ID. Country fills represent the selected base map; they do not reconstruct unprovided historical boundaries.\n\n\r\n\r\nReturn an importable JSON storyboard\n\n\r\n{\r\n  \"name\": \"My story\",\r\n  \"duration\": \"04:00\",\r\n  \"fps\": 30,\r\n  \"scenes\": [{\r\n    \"start\": \"00:00\", \"end\": \"04:00\", \"title\": \"The advance\",\r\n    \"type\": \"travel\", \"from\": \"Paris\", \"to\": \"Berlin\",\r\n    \"unit\": \"cavalry\", \"count\": 8, \"troopCount\": 12000,\r\n    \"color\": \"#c75c4b\", \"narration\": \"Explain what happened here.\",\r\n    \"camera\": {\"target\": \"Berlin\", \"zoom\": 5, \"duration\": 10},\r\n    \"actions\": [{\r\n      \"type\": \"effect\", \"start\": \"00:20\", \"end\": \"00:30\",\r\n      \"place\": \"Berlin\", \"effect\": \"battleSmoke\"\r\n    }]\r\n  }]\r\n}\n\n\r\nAsk the AI to create and attach a real downloadable storyboard.json file containing one valid JSON object. The file must contain only JSON, with double-quoted keys and strings, no comments, trailing commas, or Markdown fences. Keep the shot list internal. If the AI cannot create files, request the entire indented JSON inside one code block labeled json, with no surrounding explanation. Use the code block's Copy button, or paste the whole block into the importer. Clarification questions should also use a JSON object with a questions array in a json code block.\n\n\r\nStoryboards support up to 100 scenes and 200 map layers within a 5 MB script file, plus selected supporting media. A file with errors leaves the current project untouched. Scenes may overlap, and preview reports overlaps and uncovered times. Layer visibility follows its timeline bar; use a long-lived scene or native layers to preserve world state across camera shots. The imported plan and narration are saved in project backups. Open Upload storyboard again to review the source; manual layer edits do not rewrite that source. Download current map as script to capture the latest manual edits.\n\n\r\nOpen Map Studio",
   "reference": {
     "version": 1,
     "format": {
@@ -517,6 +521,12 @@
       "clipStart",
       "color",
       "count",
+      "counterDecimals",
+      "counterFrom",
+      "counterGrouping",
+      "counterPrefix",
+      "counterSuffix",
+      "counterTo",
       "countries",
       "country",
       "countryRefs",
@@ -676,6 +686,7 @@
       "terrainScale",
       "terrainSeed",
       "text",
+      "textAnimation",
       "textColor",
       "textScale",
       "timestamp",
@@ -747,6 +758,12 @@
       "borderTo",
       "color",
       "count",
+      "counterDecimals",
+      "counterFrom",
+      "counterGrouping",
+      "counterPrefix",
+      "counterSuffix",
+      "counterTo",
       "curve",
       "damageState",
       "degrees",
@@ -837,6 +854,7 @@
       "terrainScale",
       "terrainSeed",
       "text",
+      "textAnimation",
       "textColor",
       "textScale",
       "to",
@@ -1073,6 +1091,950 @@
       "borderW": 0,
       "halo": false,
       "shadow": false
+    },
+    "textTools": {
+      "menu": "Text → Labels / Explain / Highlight",
+      "mapping": "The Text tool creates type pin with showIcon:false and showLabel:true. Put its content in options.label. There is no storyboard action type text. Native type label is still supported and uses action.text.",
+      "categories": [
+        {
+          "id": "labels",
+          "label": "Labels",
+          "styles": [
+            {
+              "id": "clean",
+              "label": "Clean",
+              "sample": "Place",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 700,
+                "italic": false,
+                "size": 17,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "screen",
+                "useTheme": true,
+                "text": "#ffffff",
+                "bg": "#0c1c28",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            },
+            {
+              "id": "atlasGround",
+              "label": "Atlas",
+              "sample": "ATLAS",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Libre Baskerville",
+                "weight": 700,
+                "italic": false,
+                "size": 48,
+                "caps": false,
+                "spacing": 8,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "map",
+                "useTheme": false,
+                "text": "#d5e3df",
+                "bg": "#172c30",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false,
+                "scaleMode": "fixed",
+                "haloWidth": 0.08
+              }
+            },
+            {
+              "id": "atlas",
+              "label": "Capitals",
+              "sample": "REGION",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Cinzel",
+                "weight": 700,
+                "italic": false,
+                "size": 15,
+                "caps": true,
+                "spacing": 14,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "screen",
+                "useTheme": true,
+                "text": "#ffffff",
+                "bg": "#0c1c28",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            },
+            {
+              "id": "curved",
+              "label": "Curved",
+              "sample": "MAP NAME",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Libre Baskerville",
+                "weight": 600,
+                "italic": false,
+                "size": 36,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "arc",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "map",
+                "useTheme": true,
+                "text": "#ffffff",
+                "bg": "#0c1c28",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            },
+            {
+              "id": "antique",
+              "label": "Antique",
+              "sample": "HISTORY",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Georgia",
+                "weight": 400,
+                "italic": false,
+                "size": 22,
+                "caps": true,
+                "spacing": 5,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "map",
+                "useTheme": false,
+                "text": "#30291e",
+                "bg": "#e5d3a7",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false,
+                "scaleMode": "fixed",
+                "haloWidth": 0.025
+              }
+            },
+            {
+              "id": "bangla",
+              "label": "Bangla",
+              "sample": "বাংলা",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Hind Siliguri",
+                "weight": 600,
+                "italic": false,
+                "size": 17,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "pill",
+                "placement": "screen",
+                "useTheme": true,
+                "text": "#ffffff",
+                "bg": "#0c1c28",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": false
+              }
+            },
+            {
+              "id": "placard",
+              "label": "Place badge",
+              "sample": "Location",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 700,
+                "italic": false,
+                "size": 18,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "pill",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#e8f5ff",
+                "bg": "#205879",
+                "bgAlpha": 1,
+                "border": "#92d4ed",
+                "borderW": 1,
+                "halo": false,
+                "shadow": false
+              }
+            },
+            {
+              "id": "outlined",
+              "label": "Outline",
+              "sample": "Place",
+              "category": "labels",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 600,
+                "italic": false,
+                "size": 18,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#ffffff",
+                "bg": "#14232b",
+                "bgAlpha": 0.35,
+                "border": "#ffffff",
+                "borderW": 1.5,
+                "halo": true,
+                "shadow": false
+              }
+            }
+          ]
+        },
+        {
+          "id": "explain",
+          "label": "Explain",
+          "styles": [
+            {
+              "id": "note",
+              "label": "Paper note",
+              "sample": "A note",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Georgia",
+                "weight": 400,
+                "italic": false,
+                "size": 20,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#3f3527",
+                "bg": "#f5e6bd",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true,
+                "wrapWidth": 300
+              }
+            },
+            {
+              "id": "infoCard",
+              "label": "Info card",
+              "sample": "Details",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 600,
+                "italic": false,
+                "size": 20,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#e6f4ff",
+                "bg": "#173d59",
+                "bgAlpha": 0.96,
+                "border": "#65bce8",
+                "borderW": 1.5,
+                "halo": false,
+                "shadow": false,
+                "wrapWidth": 300
+              }
+            },
+            {
+              "id": "darkCard",
+              "label": "Dark note",
+              "sample": "Context",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 400,
+                "italic": false,
+                "size": 20,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#f3f4ec",
+                "bg": "#182322",
+                "bgAlpha": 0.96,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true,
+                "wrapWidth": 300
+              }
+            },
+            {
+              "id": "caption",
+              "label": "Caption",
+              "sample": "The story",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 400,
+                "italic": false,
+                "size": 20,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "square",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#ffffff",
+                "bg": "#0c1015",
+                "bgAlpha": 0.85,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": false,
+                "wrapWidth": 380
+              }
+            },
+            {
+              "id": "quote",
+              "label": "Quotation",
+              "sample": "“A story”",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Georgia",
+                "weight": 400,
+                "italic": true,
+                "size": 26,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#fff2d7",
+                "bg": "#26302b",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": true,
+                "wrapWidth": 320
+              }
+            },
+            {
+              "id": "callout",
+              "label": "Callout",
+              "sample": "Look here",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 600,
+                "italic": false,
+                "size": 20,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "tag",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#172c36",
+                "bg": "#f3f8f5",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true,
+                "wrapWidth": 280
+              }
+            },
+            {
+              "id": "tag",
+              "label": "Yellow tag",
+              "sample": "Place",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Poppins",
+                "weight": 700,
+                "italic": false,
+                "size": 15,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "tag",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#1b1b1b",
+                "bg": "#ffd166",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true
+              }
+            },
+            {
+              "id": "hand",
+              "label": "Handwritten",
+              "sample": "Hello",
+              "category": "explain",
+              "labelStyle": {
+                "font": "Caveat",
+                "weight": 700,
+                "italic": false,
+                "size": 24,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "none",
+                "placement": "screen",
+                "useTheme": true,
+                "text": "#ffffff",
+                "bg": "#0c1c28",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            }
+          ]
+        },
+        {
+          "id": "highlight",
+          "label": "Highlight",
+          "styles": [
+            {
+              "id": "highlightMarker",
+              "label": "Marker",
+              "sample": "Important",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 700,
+                "italic": false,
+                "size": 26,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "marker",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#292719",
+                "bg": "#ffe25b",
+                "bgAlpha": 0.9,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": false
+              }
+            },
+            {
+              "id": "underline",
+              "label": "Underline",
+              "sample": "Key detail",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 800,
+                "italic": false,
+                "size": 26,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "underline",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#ffffff",
+                "bg": "#ffd166",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            },
+            {
+              "id": "bracket",
+              "label": "Brackets",
+              "sample": "Focus",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Arial",
+                "weight": 700,
+                "italic": false,
+                "size": 26,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "bracket",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#e8fff1",
+                "bg": "#8fe8ad",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": true,
+                "shadow": false
+              }
+            },
+            {
+              "id": "warning",
+              "label": "Warning",
+              "sample": "CAUTION",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Oswald",
+                "weight": 700,
+                "italic": false,
+                "size": 24,
+                "caps": true,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "square",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#251e0e",
+                "bg": "#f5b83d",
+                "bgAlpha": 1,
+                "border": "#ffe5a7",
+                "borderW": 1.5,
+                "halo": false,
+                "shadow": false
+              }
+            },
+            {
+              "id": "alert",
+              "label": "Alert",
+              "sample": "Attention",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 800,
+                "italic": false,
+                "size": 22,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "tag",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#ffffff",
+                "bg": "#ba3346",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true
+              }
+            },
+            {
+              "id": "news",
+              "label": "News banner",
+              "sample": "NEWS",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Oswald",
+                "weight": 700,
+                "italic": false,
+                "size": 16,
+                "caps": true,
+                "spacing": 6,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "square",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#ffffff",
+                "bg": "#e63946",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": true
+              }
+            },
+            {
+              "id": "chapter",
+              "label": "Title",
+              "sample": "CHAPTER",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Impact",
+                "weight": 700,
+                "italic": false,
+                "size": 40,
+                "caps": true,
+                "spacing": 5,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "square",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#f8f0dd",
+                "bg": "#1c302d",
+                "bgAlpha": 1,
+                "border": "#ffffff",
+                "borderW": 0,
+                "halo": false,
+                "shadow": false
+              }
+            },
+            {
+              "id": "stat",
+              "label": "Key fact",
+              "sample": "42%",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Inter",
+                "weight": 800,
+                "italic": false,
+                "size": 32,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#14382d",
+                "bg": "#c0edce",
+                "bgAlpha": 1,
+                "border": "#7cc49a",
+                "borderW": 1.5,
+                "halo": false,
+                "shadow": false,
+                "wrapWidth": 280
+              }
+            },
+            {
+              "id": "counter",
+              "label": "Number counter",
+              "sample": "0 → 100",
+              "category": "highlight",
+              "labelStyle": {
+                "font": "Roboto Mono",
+                "weight": 700,
+                "italic": false,
+                "size": 36,
+                "caps": false,
+                "spacing": 0,
+                "textPath": "straight",
+                "curveAngle": 90,
+                "shape": "rounded",
+                "placement": "screen",
+                "useTheme": false,
+                "text": "#e0f6ff",
+                "bg": "#193447",
+                "bgAlpha": 0.95,
+                "border": "#75b8d7",
+                "borderW": 1.5,
+                "halo": false,
+                "shadow": false
+              }
+            }
+          ]
+        }
+      ],
+      "styles": "Copy the chosen labelStyle object into options.labelStyle. A preset ID alone is not an options field. Layer labelPlacement controls geographic versus canvas anchoring; labelStyle.placement independently controls upright screen rendering versus rendering along the map surface.",
+      "anchors": {
+        "position": "place is the geographic anchor. Picking or dragging the anchor changes place. Moving the text changes offsetX / offsetY and keeps place fixed. Do not replace place just to avoid a text collision.",
+        "offsets": "offsetX and offsetY are native editor display units, scaled by view.unit (output width / 1280), not coordinates or canvas percentages. For upright text positive X goes right and positive Y goes down; map-surface text follows its local projected axes. Text-only map pins start at 0,0. A visible pin also adds its built-in label clearance, so its offsets adjust that clearance.",
+        "connector": "The renderer connects displaced map text to its anchor automatically. A geographic tag labelStyle.shape:tag has its pointed tip at the exact geographic point, including rotated or tilted map views. No connector, anchorX, pointerTarget or pointerLength action option is needed.",
+        "screen": "For stationary text-only pin layers, labelPlacement:screen uses x/y percentages (0–100) and has no geographic connector. The pin model still requires a valid place in stored data, even though screen positioning ignores it. Explicitly choose mode:stay. Moving/path pins stay linked to their own position or route."
+      },
+      "animation": {
+        "field": "options.textAnimation",
+        "values": {
+          "none": "No animation",
+          "fade": "Fade in",
+          "slide": "Slide up",
+          "pop": "Pop in",
+          "typewriter": "Typewriter",
+          "counter": "Number counter"
+        },
+        "timing": "Use action animateFor in seconds, or action.animation with absolute video start/end times. Native options.animStart/animEnd/animDur use frames. The text remains until action.end after its entrance or count completes.",
+        "counterFields": {
+          "counterFrom": 0,
+          "counterTo": 100,
+          "counterDecimals": 0,
+          "counterPrefix": "",
+          "counterSuffix": "%",
+          "counterGrouping": true
+        },
+        "limits": "Counter values are within ±1e12; decimals are integers 0–6; prefix and suffix are at most 40 characters."
+      },
+      "scope": "Map Text styles, animations and counters are supported by storyboard JSON. Thumbnail Studio warp, gradient and 3D text effects belong to the separate thumbnail project model; do not add those fields to Map storyboard options.",
+      "examples": {
+        "anchoredPin": {
+          "id": "city-pin",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "animateFor": 1,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "options": {
+            "pinStyle": "dot",
+            "showIcon": true,
+            "showLabel": true,
+            "label": "Paris",
+            "offsetX": 60,
+            "offsetY": -40,
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 700,
+              "italic": false,
+              "size": 17,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "screen",
+              "useTheme": true,
+              "text": "#ffffff",
+              "bg": "#0c1c28",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false
+            }
+          }
+        },
+        "anchoredText": {
+          "id": "city-text",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "animateFor": 1,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "map",
+            "offsetX": 80,
+            "offsetY": -60,
+            "label": "Paris",
+            "textAnimation": "fade",
+            "labelStyle": {
+              "font": "Poppins",
+              "weight": 700,
+              "italic": false,
+              "size": 15,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "tag",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#1b1b1b",
+              "bg": "#ffd166",
+              "bgAlpha": 1,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": true
+            }
+          }
+        },
+        "mapSurfaceText": {
+          "id": "surface-text",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "animateFor": 1,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "map",
+            "offsetX": 0,
+            "offsetY": 0,
+            "label": "Paris",
+            "labelStyle": {
+              "font": "Libre Baskerville",
+              "weight": 700,
+              "italic": false,
+              "size": 48,
+              "caps": false,
+              "spacing": 8,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "none",
+              "placement": "map",
+              "useTheme": false,
+              "text": "#d5e3df",
+              "bg": "#172c30",
+              "bgAlpha": 0.9,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": true,
+              "shadow": false,
+              "scaleMode": "fixed",
+              "haloWidth": 0.08
+            }
+          }
+        },
+        "screenText": {
+          "id": "requested-explanation",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "animation": {
+            "start": 1,
+            "end": 2
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "screen",
+            "offsetX": 0,
+            "offsetY": 0,
+            "x": 50,
+            "y": 18,
+            "label": "Text tools demonstration",
+            "textAnimation": "typewriter",
+            "labelStyle": {
+              "font": "Arial",
+              "weight": 400,
+              "italic": false,
+              "size": 20,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "square",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#ffffff",
+              "bg": "#0c1015",
+              "bgAlpha": 0.85,
+              "border": "#ffffff",
+              "borderW": 0,
+              "halo": false,
+              "shadow": false,
+              "wrapWidth": 380
+            }
+          }
+        },
+        "counter": {
+          "id": "requested-counter",
+          "type": "pin",
+          "start": 0,
+          "end": 10,
+          "place": {
+            "name": "Paris",
+            "lat": 48.8566,
+            "lon": 2.3522
+          },
+          "animation": {
+            "start": 2,
+            "end": 4
+          },
+          "options": {
+            "showIcon": false,
+            "showLabel": true,
+            "mode": "stay",
+            "labelPlacement": "screen",
+            "offsetX": 0,
+            "offsetY": 0,
+            "x": 75,
+            "y": 80,
+            "label": "100",
+            "textAnimation": "counter",
+            "counterFrom": 0,
+            "counterTo": 100,
+            "counterDecimals": 0,
+            "counterPrefix": "",
+            "counterSuffix": "%",
+            "counterGrouping": true,
+            "labelStyle": {
+              "font": "Roboto Mono",
+              "weight": 700,
+              "italic": false,
+              "size": 36,
+              "caps": false,
+              "spacing": 0,
+              "textPath": "straight",
+              "curveAngle": 90,
+              "shape": "rounded",
+              "placement": "screen",
+              "useTheme": false,
+              "text": "#e0f6ff",
+              "bg": "#193447",
+              "bgAlpha": 0.95,
+              "border": "#75b8d7",
+              "borderW": 1.5,
+              "halo": false,
+              "shadow": false
+            }
+          }
+        }
+      },
+      "examplePolicy": "Each action example is independent. Screen explanation and counter examples demonstrate technical syntax; use non-place text only when explicitly requested in the brief. Never duplicate a place label by combining the pin and text examples for that place. Dates still use the scene panel.",
+      "demo": "examples/storyboard-text-anchors.json"
     },
     "keyframes": {
       "object": {
@@ -2266,6 +3228,18 @@
           "label": "Tag with pointer"
         },
         {
+          "id": "marker",
+          "label": "Marker highlight"
+        },
+        {
+          "id": "underline",
+          "label": "Underline"
+        },
+        {
+          "id": "bracket",
+          "label": "Side brackets"
+        },
+        {
           "id": "none",
           "label": "Text only"
         }
@@ -2464,6 +3438,258 @@
             "font": "Hind Siliguri",
             "weight": 600,
             "size": 17
+          }
+        },
+        "placard": {
+          "label": "Place badge",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 18,
+            "weight": 700,
+            "shape": "pill",
+            "useTheme": false,
+            "text": "#e8f5ff",
+            "bg": "#205879",
+            "bgAlpha": 1,
+            "border": "#92d4ed",
+            "borderW": 1
+          }
+        },
+        "outlined": {
+          "label": "Outline label",
+          "style": {
+            "placement": "screen",
+            "font": "Arial",
+            "size": 18,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#ffffff",
+            "bg": "#14232b",
+            "bgAlpha": 0.35,
+            "border": "#ffffff",
+            "borderW": 1.5,
+            "halo": true
+          }
+        },
+        "note": {
+          "label": "Paper note",
+          "style": {
+            "placement": "screen",
+            "font": "Georgia",
+            "size": 20,
+            "weight": 400,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#3f3527",
+            "bg": "#f5e6bd",
+            "bgAlpha": 1,
+            "shadow": true,
+            "wrapWidth": 300
+          }
+        },
+        "infoCard": {
+          "label": "Information card",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 20,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#e6f4ff",
+            "bg": "#173d59",
+            "bgAlpha": 0.96,
+            "border": "#65bce8",
+            "borderW": 1.5,
+            "wrapWidth": 300
+          }
+        },
+        "darkCard": {
+          "label": "Dark note",
+          "style": {
+            "placement": "screen",
+            "font": "Arial",
+            "size": 20,
+            "weight": 400,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#f3f4ec",
+            "bg": "#182322",
+            "bgAlpha": 0.96,
+            "shadow": true,
+            "wrapWidth": 300
+          }
+        },
+        "caption": {
+          "label": "Documentary caption",
+          "style": {
+            "placement": "screen",
+            "font": "Arial",
+            "size": 20,
+            "weight": 400,
+            "shape": "square",
+            "useTheme": false,
+            "text": "#ffffff",
+            "bg": "#0c1015",
+            "bgAlpha": 0.85,
+            "wrapWidth": 380
+          }
+        },
+        "quote": {
+          "label": "Quotation",
+          "style": {
+            "placement": "screen",
+            "font": "Georgia",
+            "size": 26,
+            "weight": 400,
+            "italic": true,
+            "shape": "none",
+            "useTheme": false,
+            "text": "#fff2d7",
+            "bg": "#26302b",
+            "halo": true,
+            "shadow": true,
+            "wrapWidth": 320
+          }
+        },
+        "callout": {
+          "label": "Pointed callout",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 20,
+            "shape": "tag",
+            "useTheme": false,
+            "text": "#172c36",
+            "bg": "#f3f8f5",
+            "bgAlpha": 1,
+            "shadow": true,
+            "wrapWidth": 280
+          }
+        },
+        "highlightMarker": {
+          "label": "Yellow marker",
+          "style": {
+            "placement": "screen",
+            "font": "Arial",
+            "size": 26,
+            "weight": 700,
+            "shape": "marker",
+            "useTheme": false,
+            "text": "#292719",
+            "bg": "#ffe25b",
+            "bgAlpha": 0.9
+          }
+        },
+        "underline": {
+          "label": "Emphasis underline",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 26,
+            "weight": 800,
+            "shape": "underline",
+            "useTheme": false,
+            "text": "#ffffff",
+            "bg": "#ffd166",
+            "bgAlpha": 1,
+            "halo": true
+          }
+        },
+        "bracket": {
+          "label": "Focus brackets",
+          "style": {
+            "placement": "screen",
+            "font": "Arial",
+            "size": 26,
+            "weight": 700,
+            "shape": "bracket",
+            "useTheme": false,
+            "text": "#e8fff1",
+            "bg": "#8fe8ad",
+            "bgAlpha": 1,
+            "halo": true
+          }
+        },
+        "warning": {
+          "label": "Warning",
+          "style": {
+            "placement": "screen",
+            "font": "Oswald",
+            "size": 24,
+            "weight": 700,
+            "caps": true,
+            "shape": "square",
+            "useTheme": false,
+            "text": "#251e0e",
+            "bg": "#f5b83d",
+            "bgAlpha": 1,
+            "border": "#ffe5a7",
+            "borderW": 1.5
+          }
+        },
+        "alert": {
+          "label": "Alert callout",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 22,
+            "weight": 800,
+            "shape": "tag",
+            "useTheme": false,
+            "text": "#ffffff",
+            "bg": "#ba3346",
+            "bgAlpha": 1,
+            "shadow": true
+          }
+        },
+        "chapter": {
+          "label": "Section title",
+          "style": {
+            "placement": "screen",
+            "font": "Impact",
+            "size": 40,
+            "weight": 700,
+            "caps": true,
+            "spacing": 5,
+            "shape": "square",
+            "useTheme": false,
+            "text": "#f8f0dd",
+            "bg": "#1c302d",
+            "bgAlpha": 1
+          }
+        },
+        "stat": {
+          "label": "Key fact",
+          "style": {
+            "placement": "screen",
+            "font": "Inter",
+            "size": 32,
+            "weight": 800,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#14382d",
+            "bg": "#c0edce",
+            "bgAlpha": 1,
+            "border": "#7cc49a",
+            "borderW": 1.5,
+            "wrapWidth": 280
+          }
+        },
+        "counter": {
+          "label": "Number counter",
+          "style": {
+            "placement": "screen",
+            "font": "Roboto Mono",
+            "size": 36,
+            "weight": 700,
+            "shape": "rounded",
+            "useTheme": false,
+            "text": "#e0f6ff",
+            "bg": "#193447",
+            "bgAlpha": 0.95,
+            "border": "#75b8d7",
+            "borderW": 1.5
           }
         }
       },
@@ -4264,7 +5490,33 @@
             }
           ]
         }
-      }
+      },
+      "textAnimations": [
+        {
+          "id": "none",
+          "label": "No animation"
+        },
+        {
+          "id": "fade",
+          "label": "Fade in"
+        },
+        {
+          "id": "slide",
+          "label": "Slide up"
+        },
+        {
+          "id": "pop",
+          "label": "Pop in"
+        },
+        {
+          "id": "typewriter",
+          "label": "Typewriter"
+        },
+        {
+          "id": "counter",
+          "label": "Number counter"
+        }
+      ]
     },
     "audio": {
       "file": "voiceover.wav",

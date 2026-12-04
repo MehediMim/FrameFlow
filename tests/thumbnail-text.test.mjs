@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { wrapThumbnailText,thumbnailHighlights,thumbnailDisplayText,thumbnailContrastColor,layoutThumbnailText,THUMBNAIL_TEXT_PRESETS } from '../thumbnail-text.mjs';
 import { newThumbnailProject,thumbnailLayer,validateThumbnailProject } from '../thumbnail-project.mjs';
+import { THUMBNAIL_TEXT_EFFECT_PRESETS,thumbnailWarpProfile } from '../thumbnail-text-effects.mjs';
 
 const wrapped=wrapThumbnailText(s=>s.length,'A red fox jumps',6);
 assert.deepEqual(wrapped,[{text:'A red',start:0},{text:'fox',start:6},{text:'jumps',start:10}],'wrapping retains source offsets for word styling');
@@ -22,7 +23,17 @@ const fitted=layoutThumbnailText(ctx,l,220,80);assert.ok(fitted.fontSize<80&&fit
 const manual=layoutThumbnailText(ctx,{...l,autoFit:false},220,80);assert.equal(manual.fontSize,80);assert.equal(manual.overflow,true,'fixed font sizes remain fixed');
 layoutThumbnailText(ctx,{...l,letterSpacing:3},1000,300);assert.equal(ctx.letterSpacing,'3px');
 for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS)){const p=newThumbnailProject('blank');p.layers=[thumbnailLayer('text',{...preset.style,text:preset.sample})];validateThumbnailProject(p);}
-for(const invalid of [{lineHeight:0},{letterSpacing:31},{verticalAlign:'side'},{shadowBlur:-1},{shadowOpacity:2},{highlightMode:'glow'},{highlightText:'x'.repeat(151)},{boxColor:'red'},{autoFit:'yes'}]){
+for(const invalid of [{lineHeight:0},{letterSpacing:31},{verticalAlign:'side'},{shadowBlur:-1},{shadowOpacity:2},{highlightMode:'glow'},{highlightText:'x'.repeat(151)},{boxColor:'red'},{autoFit:'yes'},{warp:'unknown'},{warp:'toString'},{warpAmount:101},{skewX:46},{skewY:-31},{textFill:'url'},{gradientStart:'red'},{gradientMiddle:'yes'},{depth:81},{depthAngle:Infinity},{depthColor:'transparent'},{depth3d:1},{flipX:'yes'}]){
   const p=newThumbnailProject('blank');p.layers=[thumbnailLayer('text',invalid)];assert.throws(()=>validateThumbnailProject(p));
 }
-console.log('Thumbnail typography: Unicode wrapping, phrase highlights, auto-fit, spacing, alignment, presets and validation passed');
+for(const preset of Object.values(THUMBNAIL_TEXT_EFFECT_PRESETS)){
+  const p=newThumbnailProject('blank');p.layers=[thumbnailLayer('text',{...preset.style,text:'Editable বাংলা text'})];assert.deepEqual(validateThumbnailProject(JSON.parse(JSON.stringify(p))),p);
+}
+assert.deepEqual(thumbnailWarpProfile('none',100,.5),{offset:0,scale:1});
+assert.ok(thumbnailWarpProfile('arc',100,.5).offset<thumbnailWarpProfile('arc',100,0).offset,'positive arc raises the middle');
+assert.ok(thumbnailWarpProfile('arc',-100,.5).offset>0,'negative bend reverses an arc');
+assert.ok(thumbnailWarpProfile('wave',100,.25).offset>0&&thumbnailWarpProfile('wave',100,.75).offset<0,'wave bends both ways');
+for(const type of ['arc','wave','flag','bulge','pinch'])for(const amount of [-100,0,100])for(let i=0;i<=100;i++){
+  const profile=thumbnailWarpProfile(type,amount,i/100);assert.ok(Number.isFinite(profile.offset)&&profile.scale>=.34&&profile.scale<=1.66,'warp remains bounded and never folds the text');
+}
+console.log('Thumbnail typography: Unicode wrapping, phrase highlights, auto-fit, effect presets, warp bounds and validation passed');

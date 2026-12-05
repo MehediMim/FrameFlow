@@ -3,7 +3,7 @@ import { PIN_STYLES } from './map-pin-styles.mjs';
 import { TEXT_ANIMATIONS } from './map-text-animation.mjs';
 import { COUNTRY_FLAGS, pinFlagSource } from './map-country-flags.mjs';
 import { applyAntiqueLook } from './map-antique.mjs';
-import { installDirectMapEditing } from './map-direct-edit.mjs?v=connected-labels-1';
+import { installDirectMapEditing } from './map-direct-edit.mjs?v=pin-text-size-1';
 import { paintObjectPreviews } from './map-object-preview.mjs';
 import { interfaceIcon, setIconButton } from './interface-icons.mjs';
 import { bindObjectCascade } from './map-object-picker.mjs';

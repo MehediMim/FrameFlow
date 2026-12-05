@@ -54,6 +54,7 @@ export const LESSONS = [
   lesson('pins','Map & geography','Place a pin or picture marker','Make a location recognizable with an icon, a name or your own image.',[
     ['Add a Pin / label','Click the map to set the anchor, then enter a place name or a custom label.'],
     ['Pick a marker style','Show an icon and text together, just the icon, or just text. Use an image badge for a picture marker.'],
+    ['Adjust it on the canvas','Drag the anchor to move the pin, the label to change its offset, and Text size to resize the lettering independently. Size changes the marker.'],
     ['Give it movement','Use the drop entrance and location ripple, or choose movement between places on the timeline.']
   ],['Icon + text','Icon only','Text only','Image badges','Drop entrance','Location ripples','Moving pins']),
   lesson('labels','Map & geography','Write on the map','Name countries, oceans and historical territories with lettering that belongs to your scene.',[

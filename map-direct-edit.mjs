@@ -94,7 +94,7 @@ export function installDirectMapEditing(api){
         button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(objects.every(a=>(a.sizeMode||'screen')===value)));
       }
     });
-    const texts=members.filter(a=>a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge);
+    const texts=members.filter(movableText);
     if(texts.length)contextSubmenu('Text sizing','directTextSizing',sub=>{
       for(const [value,label] of [['fixed','Fixed on screen'],['world','Scale with map']]){
         const button=menuButton(label,'directTextSizing'+(value==='world'?'Map':'Screen'),()=>{
@@ -193,12 +193,14 @@ export function installDirectMapEditing(api){
     }
     return{...p,hx:p.x+dx*72*v.unit,hy:p.y+dy*72*v.unit};
   }
-  function sizeHandle(a,v){
-    const p=(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)?textCenter(a,v)||anchor(a,v):anchor(a,v);if(!p||p.z<=v.near)return null;
-    const size=(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge)?(a.labelStyle?.size||api.project().labelStyle.size||16)/24:a.type==='group'?groupPoseAt(a,api.frame()).scale:a.type==='object'?objectSizeAt(a,api.frame(),v.cam.zoom):a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1;
+  function sizeHandle(a,v,text=false){
+    const isText=text||a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge;
+    const p=text?textCenter(a,v):isText?textCenter(a,v)||anchor(a,v):anchor(a,v);if(!p||p.z<=v.near)return null;
+    const size=isText?(a.labelStyle?.size||api.project().labelStyle.size||16)/24:a.type==='group'?groupPoseAt(a,api.frame()).scale:a.type==='object'?objectSizeAt(a,api.frame(),v.cam.zoom):a.type==='pin'?pinSizeAt(a,v.cam.zoom):a.size||1;
     const radius=Math.max(48,52*size)*v.unit,offset=radius/Math.SQRT2;
-    return{...p,sx:p.x-offset,sy:p.y+offset,radius};
+    return{...p,sx:p.x+(text?offset:-offset),sy:p.y+offset,radius};
   }
+  const pinTextHandle=(a,v)=>a?.type==='pin'&&a.showIcon!==false&&!a.badge&&a.showLabel!==false?sizeHandle(a,v,true):null;
   const movableText=a=>a?.type==='label'||a?.type==='pin'&&!a.badge;
   function textCenter(a,v){
     const l=v.labels?.find(l=>l.item?.id===a.id&&l.alpha>0&&l.layout);if(!l)return null;
@@ -284,7 +286,7 @@ export function installDirectMapEditing(api){
     for(const object of objects){
       if(!object)continue;
       if(['__textSize','__textScaleMode','__textZoom'].includes(field)){
-        if(object.type!=='label'&&!(object.type==='pin'&&object.showIcon===false&&!object.badge))continue;
+        if(!movableText(object))continue;
         const style={...api.project().labelStyle,...object.labelStyle};
         if(field==='__textSize')style.size=value;
         else if(field==='__textZoom')style.referenceZoom=value;
@@ -375,7 +377,7 @@ export function installDirectMapEditing(api){
       if(input.type==='color')input.oninput=()=>send(false);input.onchange=()=>send(true);
       form.append(label);
     }
-    if(a.type==='label'||a.type==='pin'&&a.showIcon===false&&!a.badge){
+    if(movableText(a)){
       const style={...api.project().labelStyle,...a.labelStyle};
       for(const [field,title,value,min,max,step] of [['__textSize','Text size',style.size||16,6,240,1],...(style.scaleMode==='world'?[['__textZoom','Anchor zoom',style.referenceZoom??3,0,14,.1]]:[])]){
         const label=document.createElement('label');label.textContent=title;
@@ -437,10 +439,11 @@ export function installDirectMapEditing(api){
     toolbarSelectionKey=selectionKey;
   }
   function begin(e,a,kind,p){
-    api.pause();const v=api.view(),point=ground(v,p);if(!point&&kind!=='text'&&kind!=='size')return;
-    const ids=(kind==='text'?[a.id]:selected.has(a.id)?[...selected]:[a.id]).filter(id=>kind==='rotate'?rotatable(item(id)):kind==='size'?scalable(item(id)):true);
-    drag={pointer:e.pointerId,kind,point,screen:p,view:v,ids,snapshots:new Map(ids.map(id=>[id,structuredClone(item(id))])),activeId:a.id,textMatrix:v.labels?.find(l=>l.item?.id===a.id&&l.layout)?.layout.matrix,sizeOrigin:kind==='size'?sizeHandle(a,v):anchor(a,v),sizeRadius:kind==='size'?sizeHandle(a,v)?.radius:0,changed:false};
-    canvas.style.cursor=kind==='rotate'?'crosshair':kind==='size'?'nesw-resize':'grabbing';canvas.setPointerCapture(e.pointerId);
+    api.pause();const v=api.view(),point=ground(v,p),resizing=kind==='size'||kind==='textSize';if(!point&&kind!=='text'&&!resizing)return;
+    const ids=(kind==='text'||kind==='textSize'?[a.id]:selected.has(a.id)?[...selected]:[a.id]).filter(id=>kind==='rotate'?rotatable(item(id)):kind==='size'?scalable(item(id)):true);
+    const sizeOrigin=resizing?sizeHandle(a,v,kind==='textSize'):anchor(a,v);
+    drag={pointer:e.pointerId,kind,point,screen:p,view:v,ids,snapshots:new Map(ids.map(id=>[id,structuredClone(item(id))])),activeId:a.id,textMatrix:v.labels?.find(l=>l.item?.id===a.id&&l.layout)?.layout.matrix,sizeOrigin,sizeRadius:resizing?sizeOrigin?.radius:0,changed:false};
+    canvas.style.cursor=kind==='rotate'?'crosshair':kind==='textSize'?'nwse-resize':kind==='size'?'nesw-resize':'grabbing';canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointerdown',e=>{
     if(e.button===2&&api.view())rightGesture={x:e.clientX,y:e.clientY,point:ground(api.view(),coord(e)),moved:false};
@@ -461,6 +464,8 @@ export function installDirectMapEditing(api){
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||api.busy()||!api.view()||!api.geo())return;
     const v=api.view(),p=coord(e),a=api.current(),h=rotatable(a)&&handle(a,v);
+    const textResize=pinTextHandle(a,v);
+    if(textResize&&Math.hypot(p.x-textResize.sx,p.y-textResize.sy)<12*v.unit&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();begin(e,a,'textSize',p);return;}
     const resize=scalable(a)&&sizeHandle(a,v);
     if(resize&&Math.hypot(p.x-resize.sx,p.y-resize.sy)<12*v.unit&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();begin(e,a,'size',p);return;}
     if(h&&Math.hypot(p.x-h.hx,p.y-h.hy)<12*v.unit&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();begin(e,a,'rotate',p);return;}
@@ -485,11 +490,12 @@ export function installDirectMapEditing(api){
       if(api.busy()||!api.view())return;
       const v=api.view(),p=coord(e),a=api.current(),h=rotatable(a)&&handle(a,v);
       const resize=scalable(a)&&sizeHandle(a,v);
-      canvas.style.cursor=resize&&Math.hypot(p.x-resize.sx,p.y-resize.sy)<12*v.unit?'nesw-resize':h&&Math.hypot(p.x-h.hx,p.y-h.hy)<12*v.unit?'crosshair':hit(v,p)?'grab':'';return;
+      const textResize=pinTextHandle(a,v);
+      canvas.style.cursor=textResize&&Math.hypot(p.x-textResize.sx,p.y-textResize.sy)<12*v.unit?'nwse-resize':resize&&Math.hypot(p.x-resize.sx,p.y-resize.sy)<12*v.unit?'nesw-resize':h&&Math.hypot(p.x-h.hx,p.y-h.hy)<12*v.unit?'crosshair':hit(v,p)?'grab':'';return;
     }
     if(e.pointerId!==drag.pointer)return;e.preventDefault();e.stopImmediatePropagation();
     const p=coord(e);if(!drag.changed&&Math.hypot(p.x-drag.screen.x,p.y-drag.screen.y)<3*drag.view.unit)return;
-    const point=ground(drag.view,p)||(drag.ids.every(id=>screenText(item(id)))?drag.point:null);if(!point&&!['size','text'].includes(drag.kind))return;
+    const point=ground(drag.view,p)||(drag.ids.every(id=>screenText(item(id)))?drag.point:null);if(!point&&!['size','textSize','text'].includes(drag.kind))return;
     if(!drag.changed){api.checkpoint();drag.changed=true;}
     for(const id of drag.ids){
       const a=item(id),original=drag.snapshots.get(id);if(!a||!original)continue;
@@ -504,9 +510,11 @@ export function installDirectMapEditing(api){
           const defaultY=original.type==='label'||original.showIcon===false&&original.labelPlacement&&(!original.mode||original.mode==='stay')?-24:0;
           a.offsetY=Math.max(-1000,Math.min(1000,(original.offsetY??defaultY)+(-m[1]*dx+m[0]*dy)/det/drag.view.unit));
         }
-      }else if(drag.kind==='size'){
+      }else if(drag.kind==='size'||drag.kind==='textSize'){
         const ratio=Math.hypot(p.x-drag.sizeOrigin.x,p.y-drag.sizeOrigin.y)/(drag.sizeRadius||1);
-        if(a.type==='group'){
+        if(drag.kind==='textSize'){
+          const style={...api.project().labelStyle,...original.labelStyle};a.labelStyle={...style,size:Math.max(6,Math.min(240,(style.size||16)*ratio))};
+        }else if(a.type==='group'){
           const scale=Math.max(.1,Math.min(8,groupPoseAt(original,api.frame()).scale*ratio));
           if(a.groupKeys?.some(k=>k.values.scale!==undefined))putGroupKey(a,api.frame(),{scale});else a.transform={...a.transform,scale};
         }else if(a.type==='object'){
@@ -558,11 +566,10 @@ export function installDirectMapEditing(api){
     const ids=new Set([...selected,a.id]);c.save();c.strokeStyle='#ffe28a';c.fillStyle='#172126';c.lineWidth=2*v.unit;
     for(const id of ids){const it=item(id),p=it&&anchor(it,v);if(p&&p.z>v.near){c.beginPath();c.arc(p.x,p.y,8*v.unit,0,Math.PI*2);c.fill();c.stroke();}}
     const h=rotatable(a)&&handle(a,v);if(h){c.beginPath();c.moveTo(h.x,h.y);c.lineTo(h.hx,h.hy);c.stroke();c.beginPath();c.arc(h.hx,h.hy,7*v.unit,0,Math.PI*2);c.fillStyle='#ffe28a';c.fill();c.stroke();}
-    const resize=scalable(a)&&sizeHandle(a,v);
-    if(resize){
+    for(const [resize,title] of [[scalable(a)&&sizeHandle(a,v),'Size'],[pinTextHandle(a,v),'Text size']])if(resize){
       c.strokeStyle='#77dce5';c.fillStyle='#172126';c.setLineDash([4*v.unit,4*v.unit]);c.beginPath();c.moveTo(resize.x,resize.y);c.lineTo(resize.sx,resize.sy);c.stroke();c.setLineDash([]);
       c.save();c.translate(resize.sx,resize.sy);c.rotate(Math.PI/4);c.fillRect(-6*v.unit,-6*v.unit,12*v.unit,12*v.unit);c.strokeRect(-6*v.unit,-6*v.unit,12*v.unit,12*v.unit);c.restore();
-      c.fillStyle='#b9f3f5';c.font=`${11*v.unit}px sans-serif`;c.textAlign='right';c.fillText('Size',resize.sx-11*v.unit,resize.sy+4*v.unit);
+      c.fillStyle='#b9f3f5';c.font=`${11*v.unit}px sans-serif`;c.textAlign=title==='Text size'?'left':'right';c.fillText(title,resize.sx+(title==='Text size'?11:-11)*v.unit,resize.sy+4*v.unit);
     }
     c.restore();
   }

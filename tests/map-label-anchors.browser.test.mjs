@@ -173,7 +173,8 @@ try {
     const v=E.drawMap(c.getContext('2d'),p.width,p.height,p,120,geo),l=v.labels.find(l=>l.item?.id==='pin'),b=document.querySelector('#mCanvas').getBoundingClientRect();
     const client=(x,y)=>({x:b.left+x/p.width*b.width,y:b.top+y/p.height*b.height});
     const m=l.layout.matrix,{x,y}=l.layout,a=p.actions[0],r=E.resolveLoc(geo,a.place,v.cx),q=E.project(v,r.X,r.Y);
-    return {text:client(m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]),anchor:client(q.x,q.y),connector:!!l.connector};
+    const tx=m[0]*x+m[2]*y+m[4],ty=m[1]*x+m[3]*y+m[5],offset=Math.max(48,52*(a.labelStyle?.size||p.labelStyle.size||16)/24)*v.unit/Math.SQRT2;
+    return {text:client(tx,ty),anchor:client(q.x,q.y),connector:!!l.connector,textSize:client(tx+(a.showIcon!==false&&a.type==='pin'?offset:-offset),ty+offset),width:l.layout.width};
   })()`);
   for(const [type,display,tilt] of [['pin','both',false],['pin','text',false],['pin','both',true],['pin','text',true],['label','text',true],['pin','screen',false],['pin','tag',false],['pin','tag',true]]){
     const scenario=`${type}/${display}/${tilt?'tilted':'flat'}`;
@@ -213,9 +214,31 @@ try {
       assert.equal(picked.offsetX,moved.offsetX);assert.equal(picked.offsetY,moved.offsetY);
       await evaluate(`(async()=>{const E=await import('./map-engine.mjs');E.validateMapProject(JSON.parse(localStorage.getItem('frameflow-map-v1')));})()`);
     }
+    const beforeSize=(await stored()).actions[0],sizeGeometry=await geometry();
+    await drag(sizeGeometry.textSize,{x:sizeGeometry.text.x+(sizeGeometry.textSize.x-sizeGeometry.text.x)*1.4,y:sizeGeometry.text.y+(sizeGeometry.textSize.y-sizeGeometry.text.y)*1.4});
+    const resized=(await stored()).actions[0],resizedGeometry=await geometry();
+    assert.ok(Math.abs(resized.labelStyle.size-beforeSize.labelStyle.size*1.4)<.05,scenario+': canvas handle resizes label text');
+    assert.ok(resizedGeometry.width>sizeGeometry.width,scenario+': rendered text grows');
+    assert.deepEqual({...resized,labelStyle:beforeSize.labelStyle},beforeSize,scenario+': resizing keeps marker size, anchor, offsets and animation settings');
+    await evaluate(`document.querySelector('#mUndo').click()`);
+    assert.deepEqual((await stored()).actions[0],beforeSize,scenario+': text resizing undoes independently');
+    await evaluate(`document.querySelector('#mRedo').click()`);
+    assert.deepEqual((await stored()).actions[0],resized,scenario+': text resizing can be redone');
+    if(display==='both'){
+      const center=(await geometry()).text;
+      await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...center,button:'right',buttons:2,clickCount:1});
+      await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...center,button:'right',buttons:0,clickCount:1});
+      await evaluate(`document.querySelector('[data-direct-edit]').click()`);
+      assert.equal(await evaluate(`Number(document.querySelector('[data-direct-field="__textSize"]').value)`),resized.labelStyle.size,'pin context menu exposes label text size');
+      await change('[data-direct-field="__textSize"]',42);
+      assert.equal((await stored()).actions[0].labelStyle.size,42);
+      assert.equal((await stored()).actions[0].size,beforeSize.size,'numeric text size keeps marker size');
+      await evaluate(`document.querySelector('#mUndo').click()`);
+      assert.deepEqual((await stored()).actions[0],resized,'numeric text sizing undoes independently');
+    }
     const saved=await stored();await evaluate('location.reload()');
     await waitFor(`document.querySelector('[data-mid="pin"]')&&document.querySelectorAll('#mDlCountry option').length>100`);
-    assert.deepEqual(await stored(),saved,scenario+': anchor and text positions persist');
+    assert.deepEqual(await stored(),saved,scenario+': anchor, text position and text size persist');
   }
   assert.deepEqual(errors,[]);
   console.log('Text styles, counters, animation controls and rendering, multiline editing, independent anchors, undo and persistence passed');

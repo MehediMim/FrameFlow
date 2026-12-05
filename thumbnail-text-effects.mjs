@@ -1,5 +1,5 @@
 export const THUMBNAIL_TEXT_WARPS={none:'None',arc:'Arc',wave:'Wave',flag:'Flag',bulge:'Bulge',pinch:'Pinch'};
-const reset={warp:'none',textFill:'solid',depth3d:false,skewX:0,skewY:0,flipX:false,flipY:false};
+const reset={warp:'none',textFill:'solid',depth3d:false,skewX:0,skewY:0,flipX:false,flipY:false,textWear:0};
 export const THUMBNAIL_TEXT_EFFECT_PRESETS={
   reset:{name:'Flat text',style:{...reset,rotation:0}},
   arc:{name:'Curved',style:{...reset,warp:'arc',warpAmount:55}},
@@ -7,12 +7,15 @@ export const THUMBNAIL_TEXT_EFFECT_PRESETS={
   sunset:{name:'Sunset gradient',style:{...reset,textFill:'linear',gradientStart:'#ffe699',gradientEnd:'#ff527e',gradientMiddle:false,gradientAngle:90}},
   depth:{name:'Bold 3D',style:{...reset,color:'#ffffff',depth3d:true,depth:24,depthAngle:45,depthColor:'#243047',depthShade:true}},
   chrome:{name:'Silver 3D',style:{...reset,textFill:'linear',gradientStart:'#e3f3ff',gradientMid:'#ffffff',gradientEnd:'#5d718a',gradientMiddle:true,gradientAngle:90,depth3d:true,depth:14,depthAngle:60,depthColor:'#28394d',depthShade:true}},
+  gold:{name:'Gold poster',style:{...reset,color:'#ffdf28',textFill:'linear',gradientStart:'#fff27d',gradientEnd:'#ffad00',gradientMiddle:false,gradientAngle:90,depth3d:true,depth:8,depthAngle:90,depthColor:'#a94205',stroke:'#151414',strokeWidth:7}},
+  distressed:{name:'Distressed print',style:{...reset,color:'#ffffff',stroke:'#121212',strokeWidth:5,textWear:.3,textWearColor:'#7b1714',textWearSeed:217}},
 };
 export function validateThumbnailTextEffects(l){
   const number=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
   if(l.warp!==undefined&&!Object.hasOwn(THUMBNAIL_TEXT_WARPS,l.warp)||l.textFill!==undefined&&!['solid','linear','radial'].includes(l.textFill))throw Error('Invalid text warp or fill.');
-  for(const [key,min,max] of [['warpAmount',-100,100],['skewX',-45,45],['skewY',-30,30],['gradientAngle',-180,180],['depth',0,80],['depthAngle',-180,180]])if(l[key]!==undefined&&!number(l[key],min,max))throw Error('Invalid text transform or depth.');
-  for(const key of ['gradientStart','gradientMid','gradientEnd','depthColor'])if(l[key]!==undefined&&(typeof l[key]!=='string'||!/^#[a-f\d]{6}$/i.test(l[key])))throw Error('Invalid text effect color.');
+  for(const [key,min,max] of [['warpAmount',-100,100],['skewX',-45,45],['skewY',-30,30],['gradientAngle',-180,180],['depth',0,80],['depthAngle',-180,180],['textWear',0,1],['textWearSeed',0,999999999]])if(l[key]!==undefined&&!number(l[key],min,max))throw Error('Invalid text transform or depth.');
+  if(l.textWearSeed!==undefined&&!Number.isInteger(l.textWearSeed))throw Error('Invalid print variation.');
+  for(const key of ['gradientStart','gradientMid','gradientEnd','depthColor','textWearColor'])if(l[key]!==undefined&&(typeof l[key]!=='string'||!/^#[a-f\d]{6}$/i.test(l[key])))throw Error('Invalid text effect color.');
   for(const key of ['gradientMiddle','depth3d','depthShade','flipX','flipY'])if(l[key]!==undefined&&typeof l[key]!=='boolean')throw Error('Invalid text effect setting.');
 }
 export function thumbnailWarpProfile(type,amount,t){
@@ -23,7 +26,7 @@ export function thumbnailWarpProfile(type,amount,t){
   if(type==='bulge'||type==='pinch')return{offset:0,scale:1+a*.65*center*(type==='pinch'?-1:1)};
   return{offset:0,scale:1};
 }
-export const hasThumbnailTextEffects=l=>!!(l.warp&&l.warp!=='none'||l.skewX||l.skewY||l.flipX||l.flipY||l.depth3d&&(l.depth??18)>0);
+export const hasThumbnailTextEffects=l=>!!(l.warp&&l.warp!=='none'||l.skewX||l.skewY||l.flipX||l.flipY||l.depth3d&&(l.depth??18)>0||l.textWear>0);
 export function thumbnailTextFill(ctx,l,bounds){
   if(!l.textFill||l.textFill==='solid')return l.color;
   const {x,y,w,h}=bounds,cx=x+w/2,cy=y+h/2,angle=(l.gradientAngle??90)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),extent=Math.max(1,(Math.abs(c)*w+Math.abs(s)*h)/2);
@@ -48,6 +51,13 @@ export function drawThumbnailTextEffects(ctx,l,b,unit,drawFlat){
     ink.translate(source.width/2,source.height/2);ink.scale(r,r);ink.lineJoin='round';ink.lineWidth=l.strokeWidth*unit;ink.strokeStyle=l.stroke;drawFlat(ink,l,b,unit);
     const bounds=inkBounds(ink,source.width,source.height);
     if(!bounds)return;
+    if(l.textWear>0){
+      let state=(l.textWearSeed??217)>>>0;const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+      ink.save();ink.setTransform(1,0,0,1,0,0);ink.globalCompositeOperation='source-atop';ink.fillStyle=l.textWearColor||'#49251d';
+      const count=Math.min(12000,Math.ceil(bounds.w*bounds.h*.012*l.textWear));
+      for(let i=0;i<count;i++){const x=bounds.x+random()*bounds.w,y=bounds.y+random()*bounds.h;ink.globalAlpha=.3+random()*.65;ink.fillRect(x,y,(.5+random()*2.4)*unit*r,(1+random()*(i%8?3:16))*unit*r);}
+      ink.restore();
+    }
     const width=bounds.w,height=bounds.h,warped=l.warp&&l.warp!=='none',amount=l.warpAmount??35,amplitude=Math.min(width*.25,height*.9),strips=[];
     let minY=0,maxY=height;
     if(warped){

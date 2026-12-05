@@ -1,0 +1,11 @@
+import { readFile,writeFile } from 'node:fs/promises';
+import { buildGeo } from '../map-engine.mjs';
+const geo=buildGeo(JSON.parse(await readFile(new URL('../map-data/countries-110m.json',import.meta.url),'utf8')));
+const colors=['#394b3c','#566046','#77704b','#42615a','#63583e'],highlights={France:'#1e8dc4',Germany:'#749d31',Turkey:'#a73529',Iran:'#ba8c26',Greece:'#266c9a'};
+const x=value=>(640+(value-.54)*2250).toFixed(1),y=value=>(360+(value-.39)*2250).toFixed(1);
+const paths=geo.hi.features.map((feature,i)=>`<path d="${feature.rings.map(ring=>Array.from({length:ring.n},(_,i)=>(i?'L':'M')+x(ring.xy[i*2])+','+y(ring.xy[i*2+1])).join('')+'Z').join('')}" fill="${highlights[feature.name]||colors[i%colors.length]}"/>`).join('');
+const grid=Array.from({length:15},(_,i)=>`<path d="M${i*100} 0V720M0 ${i*70}H1280"/>`).join('');
+const labels=Object.keys(highlights).map(name=>{const f=geo.byName.get(name);return f?`<text x="${x(f.cx)}" y="${y(f.cy)}">${name.toUpperCase()}</text>`:'';}).join('');
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs><radialGradient id="sea"><stop stop-color="#284049"/><stop offset="1" stop-color="#091319"/></radialGradient><radialGradient id="shade"><stop stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient></defs><path fill="url(#sea)" d="M0 0H1280V720H0Z"/><g stroke="#d1c7a0" stroke-opacity=".4" stroke-width="1.4" stroke-linejoin="round">${paths}</g><g fill="none" stroke="#d1c7a0" stroke-opacity=".08">${grid}</g><g fill="#f2e1af" font-family="Georgia,serif" font-size="15" text-anchor="middle" letter-spacing="2">${labels}</g><path fill="url(#shade)" d="M0 0H1280V720H0Z"/></svg>`;
+await writeFile(new URL('../assets/thumbnail-photos/map-world.svg',import.meta.url),svg);
+console.log('Built decorative map artwork from bundled Natural Earth modern boundaries.');

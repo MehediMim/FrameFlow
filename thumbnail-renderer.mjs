@@ -1,6 +1,8 @@
 import { drawThumbnailText } from './thumbnail-text.mjs';
 import { thumbnailLayerBox } from './thumbnail-project.mjs';
 import { drawThumbnailElement,drawThumbnailTexture } from './thumbnail-elements.mjs';
+import { drawThumbnailPhotoOverlays } from './thumbnail-photo-effects.mjs';
+import { hasThumbnailImageEffects,drawThumbnailImageEffects } from './thumbnail-image-effects.mjs';
 const images=new Map();
 export function thumbnailImage(source){
   if(!source)return null;
@@ -14,10 +16,12 @@ export async function prepareThumbnailImages(p){
   const sources=[p.background.source,...p.layers.filter(l=>l.type==='image').map(l=>l.source)].filter(Boolean);
   await Promise.all(sources.map(source=>{const image=thumbnailImage(source);return image.decode();}));
 }
-function fitImage(ctx,image,x,y,w,h,fit='cover',options={}){
+function fitImage(ctx,image,x,y,w,h,fit='cover',options={},unit=1){
   if(!image?.complete||!image.naturalWidth)return;
-  const k=(fit==='contain'?Math.min:Math.max)(w/image.naturalWidth,h/image.naturalHeight)*(options.zoom??1),iw=image.naturalWidth*k,ih=image.naturalHeight*k;
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.filter=`brightness(${options.brightness??1}) contrast(${options.contrast??1}) saturate(${options.saturation??1})`;ctx.drawImage(image,x+(w-iw)*(options.focusX??50)/100,y+(h-ih)*(options.focusY??50)/100,iw,ih);ctx.restore();
+  const blur=(options.blur??0)*unit,pad=fit==='cover'?blur*3:0,k=(fit==='contain'?Math.min:Math.max)((w+pad*2)/image.naturalWidth,(h+pad*2)/image.naturalHeight)*(options.zoom??1),iw=image.naturalWidth*k,ih=image.naturalHeight*k;
+  const matrix=ctx.getTransform(),scale=Math.hypot(matrix.a,matrix.b);
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.filter=`brightness(${options.brightness??1}) contrast(${options.contrast??1}) saturate(${options.saturation??1}) sepia(${options.sepia??0}) blur(${blur*scale}px)`;ctx.drawImage(image,x-pad+(w+pad*2-iw)*(options.focusX??50)/100,y-pad+(h+pad*2-ih)*(options.focusY??50)/100,iw,ih);ctx.restore();
+  drawThumbnailPhotoOverlays(ctx,options,x,y,w,h);
 }
 export function drawThumbnail(ctx,p){
   const W=p.width,H=p.height,u=W/1280;
@@ -26,12 +30,8 @@ export function drawThumbnail(ctx,p){
   if(bg.gradient){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,bg.color);g.addColorStop(1,bg.endColor);ctx.fillStyle=g;}else ctx.fillStyle=bg.color;
   ctx.fillRect(0,0,W,H);
   if(bg.source){
-    fitImage(ctx,thumbnailImage(bg.source),0,0,W,H,'cover',bg);ctx.fillStyle=`rgba(0,0,0,${bg.dim})`;ctx.fillRect(0,0,W,H);
-    if(bg.scrim&&bg.scrim!=='none'){
-      const opacity=bg.scrimOpacity??.65,g=bg.scrim==='left'?ctx.createLinearGradient(0,0,W*.85,0):ctx.createLinearGradient(0,H*.2,0,H);
-      g.addColorStop(0,bg.scrim==='left'?`rgba(0,0,0,${opacity})`:'rgba(0,0,0,0)');g.addColorStop(1,bg.scrim==='left'?'rgba(0,0,0,0)':`rgba(0,0,0,${opacity})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-    }
-  }
+    fitImage(ctx,thumbnailImage(bg.source),0,0,W,H,'cover',bg,u);
+  }else drawThumbnailPhotoOverlays(ctx,bg,0,0,W,H);
   for(const l of p.layers){
     if(!l.visible||l.opacity<=0)continue;
     const b=thumbnailLayerBox(p,l),x=-b.w/2,y=-b.h/2;
@@ -40,7 +40,9 @@ export function drawThumbnail(ctx,p){
       if(l.autoFit===false){ctx.beginPath();ctx.rect(x,y,b.w,b.h);ctx.clip();}
       drawThumbnailText(ctx,l,b,u);
     }else if(l.type==='image'){
-      fitImage(ctx,thumbnailImage(l.source),x,y,b.w,b.h,l.fit,l);if(l.strokeWidth)ctx.strokeRect(x,y,b.w,b.h);
+      const image=thumbnailImage(l.source),paint=context=>fitImage(context,image,x,y,b.w,b.h,l.fit,l,u);
+      if(image?.complete&&image.naturalWidth){if(hasThumbnailImageEffects(l))drawThumbnailImageEffects(ctx,l,b,u,paint);else paint(ctx);}
+      if(l.strokeWidth)ctx.strokeRect(x,y,b.w,b.h);
     }else if(l.type==='element')drawThumbnailElement(ctx,l,b);
     else if(l.type==='texture')drawThumbnailTexture(ctx,l,b,u);
     else{

@@ -1,0 +1,86 @@
+{
+  "googleFontsRef": "main",
+  "kalpurushRef": "master",
+  "files": [
+    {
+      "file": "HindSiliguri-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Regular.ttf",
+      "sha256": "45071a7da902a74877f432722f525d00502d61aef71fca4cab3da8a23156c33d"
+    },
+    {
+      "file": "HindSiliguri-SemiBold.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-SemiBold.ttf",
+      "sha256": "92a9a68240883467830b87b2568242a59e68d4535e9e15f087650e12c4aaca83"
+    },
+    {
+      "file": "HindSiliguri-Bold.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Bold.ttf",
+      "sha256": "d135765781d1a4aebc7dd4a2af221427ec8689060121d8a48b19bca3eeb3977e"
+    },
+    {
+      "file": "NotoSansBengali[wdth,wght].ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf",
+      "sha256": "dcd42978094e584a849c84a51450eeac40c8826057d566ea6d4b9627a403a05a"
+    },
+    {
+      "file": "NotoSerifBengali[wdth,wght].ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf",
+      "sha256": "083180a7b47cf3b101ed55a8724aa1b38869daa9baf23b7cf198f9d225365aba"
+    },
+    {
+      "file": "BalooDa2[wght].ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/balooda2/BalooDa2%5Bwght%5D.ttf",
+      "sha256": "8b62a8c4dbe659be5e4d40c19b7b3012120335b333205c5aa101b45cdb449cff"
+    },
+    {
+      "file": "AnekBangla[wdth,wght].ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/anekbangla/AnekBangla%5Bwdth%2Cwght%5D.ttf",
+      "sha256": "8b4ec2eaf7400ea9903718a4addf3135475292e6e0b04db7735d0f999289d919"
+    },
+    {
+      "file": "TiroBangla-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/tirobangla/TiroBangla-Regular.ttf",
+      "sha256": "a763523dc3f90a71962cb8d9400b8f0a86b40b2cb01676f165101a2967127ae4"
+    },
+    {
+      "file": "Mina-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/mina/Mina-Regular.ttf",
+      "sha256": "1ca8f5fb637e21fd6ce7cd4cc230b7284a90524ce93a696b838bbe3edd25ab7c"
+    },
+    {
+      "file": "Mina-Bold.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/mina/Mina-Bold.ttf",
+      "sha256": "eb125869e00d5e2fa33baa03344923141f31a5f10e1ae3fa65143cb2739fc318"
+    },
+    {
+      "file": "Galada-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/galada/Galada-Regular.ttf",
+      "sha256": "acc22b41ee470dc542e15b5f8907c7fbebef1b9c01eb20e4127bdbf052b006ee"
+    },
+    {
+      "file": "Atma-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/atma/Atma-Regular.ttf",
+      "sha256": "3ddd9e02b4b6077b25c07f5d1f4411c9071e5030a4124d77dcd5a04fa292b921"
+    },
+    {
+      "file": "Atma-SemiBold.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/atma/Atma-SemiBold.ttf",
+      "sha256": "15b935a57290a675391c6ca6bac4bd7fc746ead44e35495d6dc2562b2265a28f"
+    },
+    {
+      "file": "Atma-Bold.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/atma/Atma-Bold.ttf",
+      "sha256": "d55399f5bcdb78f60da7dbd6c5abfdc92510154361586ad1b07bca7ee739dba6"
+    },
+    {
+      "file": "Alkatra[wght].ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/alkatra/Alkatra%5Bwght%5D.ttf",
+      "sha256": "af6d39e8085eda5db66b19100571709bd41c41938400f2c365dadde86dd28466"
+    },
+    {
+      "file": "kalpurush.ttf",
+      "source": "https://raw.githubusercontent.com/potasiyam/Kalpurush/master/release/Kalpurush0.258ship.ttf",
+      "sha256": "83613a03e53aad8337f2be9fb974409a23c1d99b3b4b494567ba9d156c492b01"
+    }
+  ]
+}

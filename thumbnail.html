@@ -1,10 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Thumbnail Studio — FrameFlow</title>
   <meta name="description" content="Create photographic thumbnails with editable text, elements, and textures.">
-  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css">
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css?v=bangla-collage-1">
 </head>
 <body class="thumbnail-studio">
   <header class="t-header">
@@ -26,13 +26,19 @@
       </nav>
       <div class="t-library-body">
         <section id="tDesignPanel" role="tabpanel" aria-labelledby="tDesignButton" data-library-panel="design" tabindex="0">
-          <div class="t-panel-heading"><span class="t-eyebrow">Start your design</span><h1>Photo layouts</h1><p>Real photographs. Clear typography. Make them your own.</p></div>
+          <div class="t-panel-heading"><span class="t-eyebrow">Start your design</span><h1>Styles &amp; layouts</h1><p>বাংলা ইতিহাস, ভূরাজনীতি, সংকট ও অনুসন্ধান। Bold portraits, maps and documentary collages.</p></div>
+          <label class="t-search-label"><span class="t-sr-only">Find a design style</span><input id="tDesignSearch" type="search" placeholder="Search retro, documentary, archive…"></label>
           <div id="tTemplates" class="t-templates"></div>
           <details class="t-photo-credits"><summary>Sample photo credits</summary><p>San Francisco: <a href="https://commons.wikimedia.org/wiki/File:San_Francisco_city_skyline.jpg" target="_blank" rel="noopener">Lisafern · CC0</a></p><p>Earthrise: <a href="https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg" target="_blank" rel="noopener">NASA / Bill Anders · public domain</a></p><p>Migrant Mother: <a href="https://www.loc.gov/resource/fsa.8b29516/" target="_blank" rel="noopener">Dorothea Lange · Library of Congress</a></p></details>
         </section>
         <section id="tTextPanel" role="tabpanel" aria-labelledby="tTextButton" data-library-panel="text" tabindex="0" hidden>
           <div class="t-panel-heading"><span class="t-eyebrow">Tell your story</span><h1>Text</h1><p>Add text, then double-click it on the canvas to edit.</p></div>
+          <label>Text &amp; layout language / লেখার ভাষা<select id="tTextLanguage"><option value="bn">বাংলা</option><option value="en">English</option></select></label>
           <div class="t-text-starters"><button id="tAddText">Headline</button><button id="tAddSubtitle">Subtitle</button><button id="tAddCaption">Caption</button></div>
+          <h2 lang="bn">বাংলা হেডলাইন</h2><div id="tBanglaStyles" class="t-bangla-styles"></div>
+          <details class="t-font-library"><summary>বাংলা ফন্ট / Bangla fonts</summary><div id="tBanglaFonts" class="t-font-samples"></div></details>
+          <button id="tUploadFont" class="t-full">Upload font / ফন্ট যোগ করুন</button><div id="tUploadedFonts" class="t-font-samples"></div>
+          <p class="t-help">TTF, OTF, WOFF and WOFF2. Uploaded fonts stay in your project backup. Built-in Bangla fonts also work offline.</p>
           <h2>More text styles</h2><div id="tTextStyles" class="t-style-library"></div>
           <p class="t-help">Select a text layer for fonts, word highlights, backgrounds, and shadows in Properties.</p>
         </section>
@@ -40,18 +46,19 @@
           <div class="t-panel-heading"><span class="t-eyebrow">Use your own images</span><h1>Photos</h1><p>Start with a photograph, screenshot, or a frame from Map Studio.</p></div>
           <button id="tPhotoStart" class="primary t-full">Upload background</button>
           <div class="t-add"><button id="tAddImage">Add photo layer</button><button id="tUseMap" disabled title="Open Thumbnail Studio from Map Studio to bring a map frame">Use map frame</button></div>
+          <button id="tAddPortrait" class="t-full">Add portrait / PNG cutout</button><p class="t-help">Use a transparent PNG for a shaped outline and glow. Photo masks, paper frames, shadows and fades are in Properties.</p>
           <h2>Sample photographs</h2><div id="tSamplePhotos" class="t-sample-photos"></div>
           <p class="t-help">Samples set the background. Your text and other layers stay in place.</p>
         </section>
         <section id="tElementLibrary" role="tabpanel" aria-labelledby="tElementsButton" data-library-panel="elements" tabindex="0" hidden>
-          <div class="t-panel-heading"><span class="t-eyebrow">Point. Mark. Highlight.</span><h1>Elements</h1><p>Brush marks, arrows, highlights, and symbols.</p></div>
+          <div class="t-panel-heading"><span class="t-eyebrow">Point. Mark. Highlight.</span><h1>Elements</h1><p>Brush marks, arrows, documentary details, vintage frames and dark shades.</p></div>
           <label class="t-search-label"><span class="t-sr-only">Find an element</span><input id="tElementSearch" type="search" placeholder="Search elements"></label>
           <label class="t-sr-only" for="tElementCategory">Element category</label><select id="tElementCategory"></select>
           <div id="tElements" class="t-element-grid"></div>
           <details class="t-annotations"><summary>Basic shapes</summary><div class="t-add"><button id="tAddRect">Panel</button><button id="tAddCircle">Circle</button><button id="tAddArrow">Arrow</button></div></details>
         </section>
         <section id="tTextureLibrary" role="tabpanel" aria-labelledby="tTexturesButton" data-library-panel="textures" tabindex="0" hidden>
-          <div class="t-panel-heading"><span class="t-eyebrow">Surface &amp; atmosphere</span><h1>Textures</h1><p>Add grain, paper, or a worn film finish over your photograph.</p></div>
+          <div class="t-panel-heading"><span class="t-eyebrow">Surface &amp; atmosphere</span><h1>Textures</h1><p>Grain, aged paper, newsprint, light leaks, scanlines and worn print.</p></div>
           <label class="t-search-label"><span class="t-sr-only">Find a texture</span><input id="tTextureSearch" type="search" placeholder="Search textures"></label>
           <div id="tTextures" class="t-element-grid t-texture-grid"></div>
           <p class="t-help">Textures cover the canvas and start locked. Adjust intensity, blending, scale, and density in Properties.</p>
@@ -85,7 +92,7 @@
     </aside>
   </main>
   <div id="tToast" role="status" hidden></div>
-  <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden>
-  <script type="module" src="thumbnail-studio.mjs"></script>
+  <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden><input type="file" id="tFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+  <script type="module" src="thumbnail-studio.mjs?v=bangla-collage-1"></script>
 </body>
 </html>

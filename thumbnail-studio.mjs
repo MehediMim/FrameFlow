@@ -2,11 +2,15 @@ import { THUMBNAIL_FORMATS,THUMBNAIL_TEMPLATES,THUMBNAIL_PHOTOS,newThumbnailProj
 import { drawThumbnail,prepareThumbnailImages,thumbnailImage } from './thumbnail-renderer.mjs';
 import { importObjectImage } from './map-object-images.mjs';
 import { loadFont,loadFonts,fontStack,fontPickerHtml,bindFontPicker } from './fonts.mjs';
-import { THUMBNAIL_TEXT_PRESETS,layoutThumbnailText } from './thumbnail-text.mjs';
+import { BUNDLED_BANGLA_FONTS } from './assets/fonts/bangla/catalog.mjs';
+import { THUMBNAIL_TEXT_PRESETS,layoutThumbnailText,drawThumbnailText } from './thumbnail-text.mjs';
 import { THUMBNAIL_TEXT_WARPS,THUMBNAIL_TEXT_EFFECT_PRESETS,hasThumbnailTextEffects } from './thumbnail-text-effects.mjs';
 import { THUMBNAIL_ELEMENTS,THUMBNAIL_ELEMENT_GROUPS,THUMBNAIL_BLEND_MODES,thumbnailElementDefaults,drawThumbnailElement,drawThumbnailTexture } from './thumbnail-elements.mjs';
 import { installThumbnailViewport } from './thumbnail-viewport.mjs';
 import { interfaceIcon } from './interface-icons.mjs';
+import { THUMBNAIL_PHOTO_LOOKS,THUMBNAIL_SHADES } from './thumbnail-photo-effects.mjs';
+import { THUMBNAIL_IMAGE_MASKS,THUMBNAIL_PHOTO_FRAMES } from './thumbnail-image-effects.mjs';
+import { prepareThumbnailFonts,importThumbnailFont } from './thumbnail-fonts.mjs';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,14 +142,17 @@ function textEffectFields(l){
     +(fill!=='solid'?'<div class="t-two">'+color('gradientStart','Start color',l.gradientStart||l.color)+color('gradientEnd','End color',l.gradientEnd||'#ff8c69')+'</div>'+check('gradientMiddle','Add a middle color',!!l.gradientMiddle)+(l.gradientMiddle?color('gradientMid','Middle color',l.gradientMid||'#ffffff'):'')+(fill==='linear'?slider('gradientAngle','Gradient angle',l.gradientAngle??90,-180,180,'°'):''):'<p class="t-help">Set the solid text color in Typography.</p>')
     +'<h2>3D depth</h2>'+check('depth3d','Extruded 3D text',!!l.depth3d)
     +(l.depth3d?slider('depth','Depth',l.depth??18,0,80)+'<div class="t-two">'+number('depthAngle','Depth direction',l.depthAngle??45,-180,180)+color('depthColor','Side color',l.depthColor||'#253047')+'</div>'+check('depthShade','Shade the sides',l.depthShade!==false):'')
-    +'<p class="t-help">Effects stay editable. Combine gradients, warp, outline, and depth.</p>';
+    +'<h2>Distressed print</h2>'+number('textWear','Print wear',l.textWear??0,0,1,.05)+color('textWearColor','Wear ink color',l.textWearColor||'#681916')+number('textWearSeed','Print variation',l.textWearSeed??217,0,999999999)
+    +'<p class="t-help">Effects stay editable. Bangla glyphs are shaped together before warping or adding print wear.</p>';
 }
 function elementFields(l){
-  const spec=THUMBNAIL_ELEMENTS[l.element],texture=l.type==='texture',organic=spec.group==='brush'||['rough-circle','burst','grain','paper','dust','scratches','linen'].includes(l.element);
+  const spec=THUMBNAIL_ELEMENTS[l.element],texture=l.type==='texture',shade=spec.group==='shades',organic=spec.group==='brush'||['evidence-tape','torn-paper','ticket'].includes(l.element)||texture&&!['halftone','scanlines','crosshatch'].includes(l.element)||['rough-circle','burst'].includes(l.element);
   let html=options('element',texture?'Texture style':'Element style',l.element,Object.entries(THUMBNAIL_ELEMENTS).filter(([,s])=>s.group===spec.group).map(([key,s])=>[key,s.name]))+color('fill',texture?'Texture color':'Ink color',l.fill);
   if(texture)html+=number('opacity','Intensity',l.opacity,0,1,.05)+options('blendMode','Blend with photograph',l.blendMode,Object.entries(THUMBNAIL_BLEND_MODES))+'<div class="t-two">'+number('textureScale','Texture scale',l.textureScale,.25,4,.1)+number('textureDensity','Density',l.textureDensity,.05,1,.05)+'</div><p class="t-help">Textures start locked. Select them in Layers to edit; unlock to move or resize.</p>';
-  else{
-    if(!['question','exclamation','sparkle','swoosh-arrow'].includes(l.element))html+=number('elementWeight','Stroke weight',l.elementWeight,.4,3,.1);
+  else if(shade){
+    html+=number('roughness','Shade softness',l.roughness,0,1,.05)+'<p class="t-help">Shades start locked so you can edit the composition beneath them. Unlock to move, resize or rotate the shade.</p>';
+  }else{
+    if(!['question','exclamation','sparkle','swoosh-arrow','evidence-tape','torn-paper','ticket','ruled-note'].includes(l.element))html+=number('elementWeight','Stroke weight',l.elementWeight,.4,3,.1);
     if(organic||l.element.includes('underline'))html+=number('roughness','Hand-drawn character',l.roughness,0,1,.05);
     html+='<div class="t-two">'+check('flipX','Flip horizontally',l.flipX)+check('flipY','Flip vertically',l.flipY)+'</div>';
   }
@@ -153,15 +160,32 @@ function elementFields(l){
   return html;
 }
 function photoFields(photo,prefix=''){
-  return '<h2>Photo crop</h2><div class="t-two">'+number(prefix+'focusX','Horizontal crop',photo.focusX??50,0,100)+number(prefix+'focusY','Vertical crop',photo.focusY??50,0,100)+'</div>'
+  return '<h2>Photo looks</h2><div class="t-photo-looks">'+Object.entries(THUMBNAIL_PHOTO_LOOKS).map(([key,p])=>`<button type="button" data-photo-look="${key}" data-photo-target="${prefix?'background':'layer'}">${p.name}</button>`).join('')+'</div><p class="t-help">Apply a look, then fine-tune the effects below. Your crop and text stay in place.</p>'
+    +'<h2>Photo crop</h2><div class="t-two">'+number(prefix+'focusX','Horizontal crop',photo.focusX??50,0,100)+number(prefix+'focusY','Vertical crop',photo.focusY??50,0,100)+'</div>'
     +number(prefix+'zoom','Photo zoom',photo.zoom??1,1,4,.05)
-    +'<h2>Image adjustments</h2>'+number(prefix+'brightness','Brightness',photo.brightness??1,.25,2,.05)+number(prefix+'contrast','Contrast',photo.contrast??1,.25,2,.05)+number(prefix+'saturation','Saturation (0 = B&W)',photo.saturation??1,0,2,.05);
+    +'<h2>Image adjustments</h2>'+number(prefix+'brightness','Brightness',photo.brightness??1,.25,2,.05)+number(prefix+'contrast','Contrast',photo.contrast??1,.25,2,.05)+number(prefix+'saturation','Saturation (0 = B&W)',photo.saturation??1,0,2,.05)
+    +'<h2>Blur & color atmosphere</h2>'+number(prefix+'blur','Background blur (px at 1280)',photo.blur??0,0,40,1)+number(prefix+'sepia','Sepia warmth',photo.sepia??0,0,1,.05)+color(prefix+'tintColor','Color wash',photo.tintColor||'#d99954')+number(prefix+'tintOpacity','Color wash strength',photo.tintOpacity??0,0,1,.05)
+    +shadeFields(photo,prefix);
+}
+function shadeFields(photo,prefix=''){
+  return '<h2>Headline readability</h2>'+options(prefix+'scrim','Soft shading',photo.scrim||'none',Object.entries(THUMBNAIL_SHADES))
+    +color(prefix+'shadeColor','Shade color',photo.shadeColor||'#000000')+number(prefix+'scrimOpacity','Shading strength',photo.scrimOpacity??.65,0,1,.05)+number(prefix+'shadeSoftness','Shading softness',photo.shadeSoftness??.7,0,1,.05)
+    +number(prefix+'dim','Overall darkness',photo.dim??0,0,.9,.05)+number(prefix+'vignette','Dark edge vignette',photo.vignette??0,0,1,.05)+number(prefix+'letterbox','Cinematic bars',photo.letterbox??0,0,.2,.01);
+}
+function portraitFields(l){
+  return '<h2>Portrait & cutout</h2>'+options('imageMask','Photo mask',l.imageMask||'none',Object.entries(THUMBNAIL_IMAGE_MASKS))
+    +number('cutoutOutline','Silhouette outline',l.cutoutOutline??0,0,24)+color('cutoutColor','Outline color',l.cutoutColor||'#ffffff')
+    +number('imageGlow','Outer glow',l.imageGlow??0,0,60)+color('glowColor','Glow color',l.glowColor||'#ffc23b')+number('fadeBottom','Fade bottom edge',l.fadeBottom??0,0,1,.05)
+    +check('imageShadow','Photo shadow',!!l.imageShadow)+(l.imageShadow?color('imageShadowColor','Shadow color',l.imageShadowColor||'#000000')+number('imageShadowBlur','Shadow softness',l.imageShadowBlur??22,0,80)+'<div class="t-two">'+number('imageShadowX','Horizontal offset',l.imageShadowX??0,-60,60)+number('imageShadowY','Vertical offset',l.imageShadowY??10,-60,60)+'</div>':'')
+    +'<p class="t-help">Outlines and glows follow transparent PNG edges. A photo mask crops the image; it does not remove its background.</p>'
+    +'<h2>Collage photo frame</h2>'+options('photoFrame','Frame style',l.photoFrame||'none',Object.entries(THUMBNAIL_PHOTO_FRAMES))
+    +(l.photoFrame&&l.photoFrame!=='none'?color('frameColor','Paper color',l.frameColor||'#e9dfc6')+number('frameWidth','Paper border width',l.frameWidth??14,2,40):'');
 }
 function textFields(l){
   const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${n}</option>`).join('')}</select></label>`;
   return '<button type="button" data-edit-canvas class="t-full">Edit text on canvas</button><p class="t-help">Double-click the text in your design to type directly.</p>'
     +'<div class="t-text-presets" role="group" aria-label="Text styles">'+Object.entries(THUMBNAIL_TEXT_PRESETS).map(([key,p])=>`<button type="button" data-text-preset="${key}">${p.name}</button>`).join('')+'</div>'
-    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label>`+textEffectFields(l)+'<h2>Typography</h2>'+fontPickerHtml('tFont','Font',l.font)
+    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label>`+textEffectFields(l)+'<h2>Typography</h2><label>Find a font / ফন্ট খুঁজুন<input id="tFontSearch" type="search" placeholder="বাংলা, Anek, Atma…"></label>'+fontPickerHtml('tFont','Font / ফন্ট',l.font,{preferredGroup:5,extraFonts:(project.fonts||[]).map(f=>f.name)})
     +'<div class="t-two">'+number('fontSize','Text size',l.fontSize,8,400)+color('color','Text color',l.color)+'</div>'
     +'<div class="t-two">'+options('weight','Weight',String(l.weight),[[400,'Regular'],[600,'Semibold'],[700,'Bold'],[800,'Extra bold']].map(([v,n])=>[String(v),n]))+options('align','Alignment',l.align,[['left','Left'],['center','Center'],['right','Right']])+'</div>'
     +'<div class="t-two">'+options('verticalAlign','Vertical alignment',l.verticalAlign||'middle',[['top','Top'],['middle','Middle'],['bottom','Bottom']])+options('textCase','Letter case',l.textCase||'none',[['none','As typed'],['upper','UPPERCASE'],['lower','lowercase']])+'</div>'
@@ -182,16 +206,15 @@ function renderInspector(){
     box.innerHTML='<p class="t-help">Use a real photo or screenshot as the background. Keep the headline short and let the image tell the story.</p>'
       +'<button type="button" data-background-image class="t-full">Choose your photograph</button>'
       +(project.background.source?photoFields(project.background,'background.')
-        +'<h2>Headline readability</h2><label>Soft shading<select data-field="background.scrim">'+[['none','None'],['bottom','Along the bottom'],['left','Along the left']].map(([v,n])=>`<option value="${v}" ${v===(project.background.scrim||'none')?'selected':''}>${n}</option>`).join('')+'</select></label>'
-        +number('background.scrimOpacity','Shading strength',project.background.scrimOpacity??.65,0,1,.05)+number('background.dim','Overall darkness',project.background.dim,0,.9,.05)+'<button type="button" data-remove-background class="t-full">Remove background image</button>'
-        :color('background.color','Canvas color',project.background.color)+check('background.gradient','Gradient',project.background.gradient)+(project.background.gradient?color('background.endColor','Second color',project.background.endColor):''))
+        +'<button type="button" data-remove-background class="t-full">Remove background image</button>'
+        :color('background.color','Canvas color',project.background.color)+check('background.gradient','Gradient',project.background.gradient)+(project.background.gradient?color('background.endColor','Second color',project.background.endColor):'')+shadeFields(project.background,'background.'))
       +'<p class="t-help">Projects save automatically on this device. Save project downloads a backup with your uploaded images embedded.</p>';
     box.querySelector('[data-background-image]').onclick=()=>{imageTarget='background';$('#tImageFile').click();};
     const remove=box.querySelector('[data-remove-background]');if(remove)remove.onclick=()=>{checkpoint();project.background.source='';changed();};
   }else{
     let html=`<label>Layer name<input data-field="name" value="${esc(l.name)}" maxlength="100"></label>`;
     if(l.type==='text')html+=textFields(l);
-    else if(l.type==='image')html+=`<button type="button" data-replace-image class="t-full">Replace photograph</button><label>Image fit<select data-field="fit"><option value="cover" ${l.fit==='cover'?'selected':''}>Fill frame (crop)</option><option value="contain" ${l.fit==='contain'?'selected':''}>Show whole image</option></select></label>`+photoFields(l);
+    else if(l.type==='image')html+=`<button type="button" data-replace-image class="t-full">Replace photograph</button><label>Image fit<select data-field="fit"><option value="cover" ${l.fit==='cover'?'selected':''}>Fill frame (crop)</option><option value="contain" ${l.fit==='contain'?'selected':''}>Show whole image</option></select></label>`+portraitFields(l)+photoFields(l);
     else if(l.type==='element'||l.type==='texture')html+=elementFields(l);
     else html+=color('fill','Shape color',l.fill==='transparent'?'#b6f36e':l.fill)+`<label class="t-chk"><input data-no-fill type="checkbox" ${l.fill==='transparent'?'checked':''}>Outline only</label>`;
     if(!['element','texture'].includes(l.type))html+='<h2>Outline</h2><div class="t-two">'+color('stroke','Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
@@ -203,13 +226,14 @@ function renderInspector(){
     const variation=box.querySelector('[data-element-variation]');if(variation)variation.onclick=()=>{checkpoint();l.seed=(l.seed+7919)%1000000000;changed();};
     if(l.type==='text'){
       bindFontPicker('tFont',font=>{checkpoint();l.font=font;loadFont(font).then(draw);changed();});
+      box.querySelector('#tFontSearch').oninput=e=>{const term=e.target.value.trim().toLowerCase();box.querySelectorAll('#tFont optgroup').forEach(group=>{for(const option of group.children)option.hidden=term&&!`${group.label} ${option.textContent}`.toLowerCase().includes(term);group.hidden=[...group.children].every(option=>option.hidden);});};
       box.querySelector('[data-edit-canvas]').onclick=()=>startTextEditing(l);
       box.querySelectorAll('[data-text-effect]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_EFFECT_PRESETS[button.dataset.textEffect].style);changed();});
       box.querySelectorAll('[data-open-text-section]').forEach(button=>button.onclick=()=>{
         const section=[...box.querySelectorAll('.t-inspector-section')].find(section=>section.querySelector('summary')?.textContent===button.dataset.openTextSection);if(section){section.open=true;section.scrollIntoView({block:'nearest',behavior:'instant'});section.querySelector('input,select')?.focus({preventScroll:true});}
       });
       box.querySelectorAll('[data-text-rotate]').forEach(button=>button.onclick=()=>{checkpoint();const angle=Number(button.dataset.textRotate);l.rotation=angle?clamp(l.rotation+angle,-180,180):0;changed();});
-      box.querySelectorAll('[data-text-preset]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();});
+      box.querySelectorAll('[data-text-preset]').forEach(button=>button.onclick=()=>{checkpoint();const {rotation,...effects}=THUMBNAIL_TEXT_EFFECT_PRESETS.reset.style;Object.assign(l,effects,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();});
       box.querySelectorAll('[data-text-place]').forEach(button=>button.onclick=()=>{
         checkpoint();const [vertical,horizontal]=button.dataset.textPlace.split('-'),angle=l.rotation*Math.PI/180,b=thumbnailLayerBox(project,l);
         const width=(Math.abs(Math.cos(angle))*b.w+Math.abs(Math.sin(angle))*b.h)/project.width*100,height=(Math.abs(Math.sin(angle))*b.w+Math.abs(Math.cos(angle))*b.h)/project.height*100;
@@ -221,6 +245,7 @@ function renderInspector(){
     const noFill=box.querySelector('[data-no-fill]');if(noFill)noFill.onchange=()=>{checkpoint();l.fill=noFill.checked?'transparent':'#b6f36e';changed();};
     box.querySelectorAll('[data-layer-action]').forEach(button=>button.onclick=()=>layerAction(button.dataset.layerAction));
   }
+  box.querySelectorAll('[data-photo-look]').forEach(button=>button.onclick=()=>{const photo=button.dataset.photoTarget==='background'?project.background:l;if(!photo)return;checkpoint();Object.assign(photo,THUMBNAIL_PHOTO_LOOKS[button.dataset.photoLook].style);changed();});
   box.querySelectorAll('[data-field]').forEach(input=>{
     let editing=false;
     const update=commit=>{
@@ -229,6 +254,7 @@ function renderInspector(){
       if(!editing){checkpoint();editing=true;}
       let value=input.type==='checkbox'?input.checked:['number','range'].includes(input.type)?clamp(Number(input.value)||0,Number(input.min),Number(input.max)):input.value;
       if(field==='weight')value=Number(value);
+      if(field==='textWearSeed')value=Math.round(value);
       if(field==='element'&&object.name===THUMBNAIL_ELEMENTS[object.element]?.name)object.name=THUMBNAIL_ELEMENTS[value].name;
       object[field]=value;
       if(input.type==='range'){const output=input.closest('label')?.querySelector('output');if(output)output.value=value+(input.dataset.unit||'');}
@@ -244,7 +270,7 @@ function groupInspectorSections(box){
   for(const child of [...box.children]){
     if(child.tagName==='H2'){
       const title=child.textContent,key=(current()?.type||'canvas')+':'+title,section=document.createElement('details'),summary=document.createElement('summary');
-      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text effects','Typography','Photo crop','Headline readability'].includes(title);summary.textContent=title;
+      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text effects','Typography','Portrait & cutout','Photo looks','Photo crop','Headline readability'].includes(title);summary.textContent=title;
       body=document.createElement('div');body.className='t-inspector-section-body';section.append(summary,body);child.replaceWith(section);
       section.ontoggle=()=>{if(section.isConnected)inspectorSections.set(key,section.open);};
     }else if(child.classList.contains('t-actions'))body=null;
@@ -262,7 +288,7 @@ function layerAction(action){
 }
 function addLayer(type,extra={}){if(project.layers.length>=60){toast('A thumbnail supports up to 60 layers.');return;}checkpoint();const l=thumbnailLayer(type,extra);project.layers.push(l);selected=l.id;setPanelVisibility('properties',true);changed();}
 function applyTemplate(id){
-  checkpoint();const next=newThumbnailProject(id);next.width=project.width;next.height=project.height;next.name=project.name;
+  checkpoint();const next=newThumbnailProject(id,project.language||'en');next.width=project.width;next.height=project.height;next.name=project.name;next.fonts=(project.fonts||[]).map(f=>({...f}));
   if(project.background.source.startsWith('data:')){
     next.background={...next.background,source:project.background.source,dim:project.background.dim};
     const photo=next.layers.find(l=>l.type==='image');if(photo)photo.source=project.background.source;
@@ -271,7 +297,7 @@ function applyTemplate(id){
 }
 function undo(redo=false){if(editing)finishTextEditing(true);const from=redo?future:history,to=redo?history:future;if(!from.length)return;to.push(copyThumbnailProject(project));project=from.pop();generation++;selected=null;syncProject();changed();prepareThumbnailImages(project).then(draw).catch(()=>toast('An image could not be restored.'));}
 function syncProject(){
-  $('#tName').value=project.name;const format=`${project.width},${project.height}`;
+  $('#tName').value=project.name;$('#tTextLanguage').value=project.language||'en';renderFontLibrary();const format=`${project.width},${project.height}`;
   if(![...$('#tFormat').options].some(o=>o.value===format))$('#tFormat').add(new Option(`Custom · ${project.width} × ${project.height}`,format));
   $('#tFormat').value=format;document.title=project.name+' — Thumbnail Studio';
 }
@@ -283,7 +309,7 @@ async function exportImage(){
   const button=$('#tExport');button.disabled=true;button.textContent='Exporting…';
   try{
     const snapshot=copyThumbnailProject(project);validateThumbnailProject(snapshot);
-    await prepareThumbnailImages(snapshot);await loadFonts(snapshot.layers.filter(l=>l.type==='text').map(l=>l.font));
+    await prepareThumbnailImages(snapshot);await prepareThumbnailFonts(snapshot);await loadFonts(snapshot.layers.filter(l=>l.type==='text').map(l=>l.font));
     const output=document.createElement('canvas');output.width=snapshot.width;output.height=snapshot.height;drawThumbnail(output.getContext('2d'),snapshot);
     const type=$('#tExportType').value,blob=await new Promise(resolve=>output.toBlob(resolve,type,.94));if(!blob)throw Error('Image export failed.');
     download(blob,(snapshot.name.replace(/[^a-z\d _-]/gi,'').trim()||'thumbnail')+(type==='image/jpeg'?'.jpg':'.png'));toast(`Exported ${snapshot.width} × ${snapshot.height} ${type==='image/jpeg'?'JPEG':'PNG'}.`);
@@ -340,9 +366,23 @@ $('#tUndo').onclick=()=>undo();$('#tRedo').onclick=()=>undo(true);$('#tDeselect'
 $('#tName').onchange=e=>{checkpoint();project.name=e.target.value.trim().slice(0,100)||'Untitled thumbnail';syncProject();changed({inspector:false});};
 $('#tFormat').innerHTML=THUMBNAIL_FORMATS.map(([value,title])=>`<option value="${value}">${title}</option>`).join('');
 $('#tFormat').onchange=e=>{checkpoint();[project.width,project.height]=e.target.value.split(',').map(Number);changed();};
-const addText=preset=>{const p=THUMBNAIL_TEXT_PRESETS[preset];addLayer('text',{...p.style,text:p.sample,name:p.name,w:64,h:preset==='headline'?28:preset==='subtitle'?18:12});};
+const addText=preset=>{if(project.language==='bn')preset={headline:'bnGold',subtitle:'bnSubtitle',caption:'bnCaption'}[preset]||preset;const p=THUMBNAIL_TEXT_PRESETS[preset];addLayer('text',{...p.style,text:p.sample,name:p.name,w:76,h:preset==='caption'||preset==='bnCaption'?16:preset==='subtitle'||preset==='bnSubtitle'?20:34});loadFont(p.style.font).then(draw);};
 $('#tAddText').textContent='Headline';$('#tAddText').onclick=()=>addText('headline');
 $('#tAddSubtitle').onclick=()=>addText('subtitle');$('#tAddCaption').onclick=()=>addText('caption');
+$('#tTextLanguage').onchange=e=>{checkpoint();project.language=e.target.value;changed();toast(project.language==='bn'?'নতুন লেখা ও লেআউটে বাংলা ব্যবহার হবে।':'New text and layouts will use English.');};
+$('#tBanglaStyles').innerHTML=Object.entries(THUMBNAIL_TEXT_PRESETS).filter(([,p])=>p.lang==='bn').map(([key,p])=>`<button type="button" data-add-bangla-style="${key}"><canvas width="320" height="100" aria-hidden="true"></canvas><span>${esc(p.name)}</span></button>`).join('');
+$$('[data-add-bangla-style]').forEach(button=>{
+  const preset=THUMBNAIL_TEXT_PRESETS[button.dataset.addBanglaStyle],preview=()=>{const c=button.querySelector('canvas'),context=c.getContext('2d'),l=thumbnailLayer('text',{...preset.style,text:preset.sample,align:'center'});context.clearRect(0,0,c.width,c.height);context.save();context.translate(160,50);context.lineWidth=l.strokeWidth*.35;context.strokeStyle=l.stroke;drawThumbnailText(context,l,{w:300,h:84},.35);context.restore();};
+  preview();loadFont(preset.style.font).then(preview);button.onclick=()=>{addText(button.dataset.addBanglaStyle);};
+});
+function renderFontLibrary(){
+  const fill=(selector,fonts)=>{$(selector).innerHTML=fonts.map(name=>`<button type="button" data-use-font="${esc(name)}"><strong style="font-family:${esc(fontStack(name))}" lang="bn">বাংলার গল্প</strong><span>${esc(name)}</span></button>`).join('');};
+  fill('#tBanglaFonts',Object.keys(BUNDLED_BANGLA_FONTS));fill('#tUploadedFonts',(project.fonts||[]).map(f=>f.name));
+  $$('[data-use-font]').forEach(button=>button.onclick=()=>{const l=current(),font=button.dataset.useFont;if(l?.type==='text'){checkpoint();l.font=font;changed();}else addLayer('text',{...THUMBNAIL_TEXT_PRESETS.bnGold.style,font,text:'আপনার শিরোনাম',name:font,w:80,h:34});loadFont(font).then(draw);});
+}
+$('.t-font-library').ontoggle=e=>{if(e.target.open)loadFonts(Object.keys(BUNDLED_BANGLA_FONTS)).then(draw);};
+$('#tUploadFont').onclick=()=>$('#tFontFile').click();
+$('#tFontFile').onchange=async e=>{const file=e.target.files?.[0],version=generation;e.target.value='';if(!file)return;try{const {font,fonts}=await importThumbnailFont(file,project);if(version!==generation)return;checkpoint();project.fonts=fonts;if(current()?.type==='text')current().font=font.name;renderFontLibrary();changed();toast('Font added and saved in this project.');}catch(error){toast(error.message);}};
 $('#tTextStyles').innerHTML=['editorial','kicker'].map(key=>`<button type="button" data-add-text-style="${key}" style="font-family:${THUMBNAIL_TEXT_PRESETS[key].style.font};${key==='editorial'?'font-size:20px':'letter-spacing:2px;font-size:11px'}">${key==='editorial'?'Editorial title':'SMALL LABEL'}</button>`).join('');
 $$('[data-add-text-style]').forEach(button=>button.onclick=()=>addText(button.dataset.addTextStyle));
 $('#tTextStyles').insertAdjacentHTML('afterend','<h2>Creative text</h2><div class="t-effect-presets">'+['arc','wave','sunset','depth','chrome'].map(key=>`<button type="button" data-add-text-effect="${key}"><span class="t-effect-sample t-effect-sample-${key}" aria-hidden="true">Aa</span>${THUMBNAIL_TEXT_EFFECT_PRESETS[key].name}</button>`).join('')+'</div>');
@@ -351,6 +391,7 @@ $$('[data-add-text-effect]').forEach(button=>button.onclick=()=>{
 });
 $('#tAddRect').onclick=()=>addLayer('rect',{w:48,h:30});$('#tAddCircle').onclick=()=>addLayer('circle',{w:30,h:53.33,fill:'transparent',stroke:'#ffd166',strokeWidth:10});$('#tAddArrow').onclick=()=>addLayer('arrow',{w:32,h:14,fill:'#ffd166'});
 $('#tAddImage').onclick=()=>{imageTarget='layer';$('#tImageFile').click();};
+$('#tAddPortrait').onclick=()=>{imageTarget='portrait';$('#tImageFile').click();};
 $('#tPhotoStart').onclick=()=>{imageTarget='background';$('#tImageFile').click();};
 $('#tElementCategory').innerHTML='<option value="">All elements</option>'+Object.entries(THUMBNAIL_ELEMENT_GROUPS).filter(([key])=>key!=='textures').map(([key,name])=>`<option value="${key}">${name}</option>`).join('');
 function renderElementLibrary(texture=false){
@@ -359,7 +400,7 @@ function renderElementLibrary(texture=false){
   grid.innerHTML=entries.length?entries.map(([key,s])=>`<button type="button" data-add-element="${key}" title="Add ${s.name}"><canvas width="160" height="${texture?120:90}" aria-hidden="true"></canvas><span>${s.name}</span></button>`).join(''):`<p class="t-help">No matching ${texture?'textures':'elements'}. Try another search.</p>`;
   grid.querySelectorAll('[data-add-element]').forEach(button=>{
     const key=button.dataset.addElement,spec=THUMBNAIL_ELEMENTS[key],c=button.querySelector('canvas'),context=c.getContext('2d'),l=thumbnailLayer(spec.group==='textures'?'texture':'element',thumbnailElementDefaults(key));
-    const gradient=context.createLinearGradient(0,0,160,c.height);gradient.addColorStop(0,texture?'#686b69':'#30343a');gradient.addColorStop(1,texture?'#303435':'#25282d');context.fillStyle=gradient;context.fillRect(0,0,160,c.height);context.translate(80,c.height/2);
+    const gradient=context.createLinearGradient(0,0,160,c.height);gradient.addColorStop(0,spec.group==='shades'?'#d5bd99':texture?'#686b69':'#30343a');gradient.addColorStop(1,spec.group==='shades'?'#8a9ca4':texture?'#303435':'#25282d');context.fillStyle=gradient;context.fillRect(0,0,160,c.height);context.translate(80,c.height/2);
     if(l.type==='texture'){context.globalAlpha=.65;drawThumbnailTexture(context,{...l,blendMode:'overlay'}, {w:160,h:c.height},1);}
     else{
       const k=Math.min(138/(spec.w*1.6),68/(spec.h*.9));context.globalAlpha=l.opacity;drawThumbnailElement(context,l,{w:spec.w*1.6*k,h:spec.h*.9*k});
@@ -401,24 +442,25 @@ $('#tImageFile').onchange=async e=>{
   try{
     const source=await importObjectImage(file,1536);await thumbnailImage(source).decode();if(version!==generation)return;
     if(target==='background'){checkpoint();project.background.source=source;selected=null;changed();}
-    else if(target==='layer'){
+    else if(target==='layer'||target==='portrait'){
       const image=thumbnailImage(source),scale=Math.min(project.width*.55/image.naturalWidth,project.height*.65/image.naturalHeight);
-      addLayer('image',{source,name:file.name.slice(0,100),fit:'contain',w:Math.max(1,image.naturalWidth*scale/project.width*100),h:Math.max(1,image.naturalHeight*scale/project.height*100)});
+      addLayer('image',{source,name:file.name.slice(0,100),fit:'contain',w:Math.max(1,image.naturalWidth*scale/project.width*100),h:Math.max(1,image.naturalHeight*scale/project.height*100),...(target==='portrait'?{cutoutOutline:5,cutoutColor:'#ffffff',imageGlow:22,glowColor:'#ffc23b',imageShadow:true,fadeBottom:.1}:{})});
     }
     else{const l=project.layers.find(l=>l.id===target);if(l){checkpoint();l.source=source;changed();}}
   }catch(error){toast(error.message);}
 };
 $('#tUseMap').disabled=!mapFrame;
 $('#tUseMap').onclick=async()=>{try{await thumbnailImage(mapFrame).decode();checkpoint();project.background.source=mapFrame;project.background.dim=0;selected=null;changed();toast('Map frame added as the background.');}catch{toast('The map frame could not be read. Open this studio from Map Studio again.');}};
-$('#tNew').onclick=()=>{checkpoint();project=newThumbnailProject('blank');generation++;selected=null;syncProject();changed();};
+$('#tNew').onclick=()=>{checkpoint();const previous=project;project=newThumbnailProject('blank',previous.language||'en');project.fonts=(previous.fonts||[]).map(f=>({...f}));generation++;selected=null;syncProject();changed();};
 $('#tSave').onclick=saveProject;$('#tExport').onclick=exportImage;$('#tOpen').onclick=()=>$('#tProjectFile').click();
 $('#tProjectFile').onchange=async e=>{
   const file=e.target.files?.[0];e.target.value='';if(!file)return;
-  try{if(file.size>50e6)throw Error('That project is larger than 50 MB.');const next=validateThumbnailProject(JSON.parse(await file.text()));await prepareThumbnailImages(next);checkpoint();project=next;generation++;selected=null;syncProject();loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);changed();toast('Thumbnail project opened.');}catch(error){toast(error.message);}
+  try{if(file.size>50e6)throw Error('That project is larger than 50 MB.');const next=validateThumbnailProject(JSON.parse(await file.text()));await prepareThumbnailFonts(next);await prepareThumbnailImages(next);checkpoint();project=next;generation++;selected=null;syncProject();loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);changed();toast('Thumbnail project opened.');}catch(error){toast(error.message);}
 };
 $('#tTemplates').innerHTML=THUMBNAIL_TEMPLATES.map(t=>`<button type="button" data-template="${t.id}" title="${esc(t.hint)}"><canvas width="240" height="135" aria-hidden="true"></canvas><span>${esc(t.name)}</span></button>`).join('');
+$('#tDesignSearch').oninput=e=>{const search=e.target.value.trim().toLowerCase();$$('[data-template]').forEach(button=>{const t=THUMBNAIL_TEMPLATES.find(t=>t.id===button.dataset.template);button.hidden=!`${t.name} ${t.hint}`.toLowerCase().includes(search);});};
 $$('[data-template]').forEach(button=>{
-  const p=newThumbnailProject(button.dataset.template),c=button.querySelector('canvas'),cctx=c.getContext('2d');cctx.scale(c.width/p.width,c.height/p.height);drawThumbnail(cctx,p);prepareThumbnailImages(p).then(()=>{drawThumbnail(cctx,p);button.dataset.previewReady='true';}).catch(()=>{button.dataset.previewReady='error';});button.onclick=()=>applyTemplate(button.dataset.template);
+  const p=newThumbnailProject(button.dataset.template),c=button.querySelector('canvas'),cctx=c.getContext('2d');cctx.scale(c.width/p.width,c.height/p.height);drawThumbnail(cctx,p);Promise.all([prepareThumbnailImages(p),loadFonts(p.layers.filter(l=>l.type==='text').map(l=>l.font))]).then(()=>{drawThumbnail(cctx,p);button.dataset.previewReady='true';}).catch(()=>{button.dataset.previewReady='error';});button.onclick=()=>applyTemplate(button.dataset.template);
 });
 document.addEventListener('keydown',e=>{
   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
@@ -436,5 +478,5 @@ document.addEventListener('keydown',e=>{
   }
 });
 viewport=installThumbnailViewport({stage:$('#tStage'),canvas,overlay,onChange:()=>{updateTextEditor();drawOverlay();}});
-try{store=await openStore();const saved=await readProject();if(saved)project=validateThumbnailProject(saved);await prepareThumbnailImages(project);}catch{toast('Start a new design, or open a saved project backup.');}
+try{store=await openStore();const saved=await readProject();if(saved)project=validateThumbnailProject(saved);await prepareThumbnailFonts(project);await prepareThumbnailImages(project);}catch{toast('Start a new design, or open a saved project backup.');}
 syncProject();renderLayers();renderInspector();updateHistory();draw();loadFonts(project.layers.filter(l=>l.type==='text').map(l=>l.font)).then(draw);$('#tSaveState').textContent=store?'Saved on this device':'Use Save project to keep a backup';document.body.dataset.thumbnailReady='true';

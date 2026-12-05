@@ -6,7 +6,7 @@ for(const [key,spec] of Object.entries(THUMBNAIL_ELEMENTS)){
   const project=newThumbnailProject('blank'),layer=thumbnailLayer(spec.group==='textures'?'texture':'element',thumbnailElementDefaults(key));
   project.layers.push(layer);
   assert.deepEqual(validateThumbnailProject(JSON.parse(JSON.stringify(project))),project,`${key} remains editable after saving`);
-  assert.equal(layer.locked,spec.group==='textures','only textures start locked');
+  assert.equal(layer.locked,['textures','shades'].includes(spec.group),'full-canvas textures and shades start locked');
 }
 const sequence=seed=>{const random=thumbnailRandom(seed);return Array.from({length:20},()=>random());};
 assert.deepEqual(sequence(217),sequence(217),'variation is repeatable');

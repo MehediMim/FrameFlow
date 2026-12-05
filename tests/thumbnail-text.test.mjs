@@ -23,7 +23,7 @@ const fitted=layoutThumbnailText(ctx,l,220,80);assert.ok(fitted.fontSize<80&&fit
 const manual=layoutThumbnailText(ctx,{...l,autoFit:false},220,80);assert.equal(manual.fontSize,80);assert.equal(manual.overflow,true,'fixed font sizes remain fixed');
 layoutThumbnailText(ctx,{...l,letterSpacing:3},1000,300);assert.equal(ctx.letterSpacing,'3px');
 for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS)){const p=newThumbnailProject('blank');p.layers=[thumbnailLayer('text',{...preset.style,text:preset.sample})];validateThumbnailProject(p);}
-for(const invalid of [{lineHeight:0},{letterSpacing:31},{verticalAlign:'side'},{shadowBlur:-1},{shadowOpacity:2},{highlightMode:'glow'},{highlightText:'x'.repeat(151)},{boxColor:'red'},{autoFit:'yes'},{warp:'unknown'},{warp:'toString'},{warpAmount:101},{skewX:46},{skewY:-31},{textFill:'url'},{gradientStart:'red'},{gradientMiddle:'yes'},{depth:81},{depthAngle:Infinity},{depthColor:'transparent'},{depth3d:1},{flipX:'yes'}]){
+for(const invalid of [{lineHeight:0},{letterSpacing:31},{verticalAlign:'side'},{shadowBlur:-1},{shadowOpacity:2},{highlightMode:'glow'},{highlightText:'x'.repeat(151)},{boxColor:'red'},{autoFit:'yes'},{warp:'unknown'},{warp:'toString'},{warpAmount:101},{skewX:46},{skewY:-31},{textFill:'url'},{gradientStart:'red'},{gradientMiddle:'yes'},{depth:81},{depthAngle:Infinity},{depthColor:'transparent'},{depth3d:1},{flipX:'yes'},{textWear:1.1},{textWearSeed:1.5},{textWearColor:'red'}]){
   const p=newThumbnailProject('blank');p.layers=[thumbnailLayer('text',invalid)];assert.throws(()=>validateThumbnailProject(p));
 }
 for(const preset of Object.values(THUMBNAIL_TEXT_EFFECT_PRESETS)){

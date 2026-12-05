@@ -68,9 +68,25 @@ try {
   assert.equal(await evaluate(`document.querySelector('#landing a[href="thumbnail.html"]').textContent`),'Thumbnail Studio');
   await evaluate(`document.querySelector('#mThumbnailLink').click()`);
   await waitFor(`document.body.dataset.thumbnailReady==='true'`);
-  await waitFor(`document.querySelectorAll('[data-template][data-preview-ready="true"]').length===10`);
+  await waitFor(`document.querySelectorAll('[data-template][data-preview-ready="true"]').length===24`);
   assert.ok(await evaluate(`document.querySelector('#tCanvas').getContext('2d').getImageData(200,100,1,1).data[2]>0`),'photo-led default preview renders');
   await writeFile(join(tmpdir(),'frameflow-thumbnail-default.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  const styleSheet=await evaluate(`(async()=>{
+    const M=await import('./thumbnail-project.mjs'),R=await import('./thumbnail-renderer.mjs'),keys=['retro','retroPrint','noir','investigation','cinematic','travel','darkDocumentary','archive','documentary'];
+    const sheet=document.createElement('canvas');sheet.width=1440;sheet.height=918;const context=sheet.getContext('2d');context.fillStyle='#1c1e21';context.fillRect(0,0,sheet.width,sheet.height);
+    for(const [i,key] of keys.entries()){const p=M.newThumbnailProject(key);await R.prepareThumbnailImages(p);const c=document.createElement('canvas');c.width=1280;c.height=720;R.drawThumbnail(c.getContext('2d'),p);const x=i%3*480,y=Math.floor(i/3)*306;context.drawImage(c,x,y,480,270);context.font='16px Arial';context.fillStyle='#eee5d6';context.fillText(M.THUMBNAIL_TEMPLATES.find(t=>t.id===key).name,x+12,y+293);}
+    return sheet.toDataURL();
+  })()`);
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-style-library.png'),Buffer.from(styleSheet.split(',')[1],'base64'));
+  const banglaSheet=await evaluate(`(async()=>{
+    const M=await import('./thumbnail-project.mjs'),R=await import('./thumbnail-renderer.mjs'),F=await import('./fonts.mjs'),keys=['banglaHistory','banglaGeopolitics','banglaCrisis','banglaEvidence','banglaDocumentary','banglaPoster'];
+    const sheet=document.createElement('canvas');sheet.width=1440;sheet.height=612;const context=sheet.getContext('2d');context.fillStyle='#1c1e21';context.fillRect(0,0,sheet.width,sheet.height);
+    for(const [i,key]of keys.entries()){const p=M.newThumbnailProject(key);await Promise.all([R.prepareThumbnailImages(p),F.loadFonts(p.layers.filter(l=>l.type==='text').map(l=>l.font))]);const c=document.createElement('canvas');c.width=1280;c.height=720;R.drawThumbnail(c.getContext('2d'),p);const x=i%3*480,y=Math.floor(i/3)*306;context.drawImage(c,x,y,480,270);context.font='600 15px "Hind Siliguri"';context.fillStyle='#eee5d6';context.fillText(M.THUMBNAIL_TEMPLATES.find(t=>t.id===key).name,x+12,y+294);}return sheet.toDataURL();
+  })()`);
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-bangla-designs.png'),Buffer.from(banglaSheet.split(',')[1],'base64'));
+  await evaluate(`document.querySelector('#tDesignSearch').value='retro';document.querySelector('#tDesignSearch').dispatchEvent(new Event('input'))`);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-template]:not([hidden])').length`),2,'design styles are searchable');
+  await evaluate(`document.querySelector('#tDesignSearch').value='';document.querySelector('#tDesignSearch').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.querySelector('#tUseMap').disabled`),false,'Map Studio supplies a clean map frame');
   const stored=()=>evaluate(`new Promise((resolve,reject)=>{const r=indexedDB.open('frameflow-thumbnail-v1',1);r.onsuccess=()=>{const db=r.result,q=db.transaction('projects').objectStore('projects').get('latest');q.onsuccess=()=>{resolve(q.result);db.close();};q.onerror=()=>reject(q.error);};r.onerror=()=>reject(r.error);})`);
   const settle=()=>waitFor(`document.querySelector('#tSaveState').textContent==='Saved on this device'`);
@@ -80,9 +96,9 @@ try {
   const drag=async(a,b)=>{await mouse('mousePressed',a);await mouse('mouseMoved',b);await mouse('mouseReleased',b);await settle();};
   const beforeNavigation=await evaluate(`document.querySelector('#tCanvas').toDataURL()`);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.t-library')).backgroundColor`),'rgb(28, 30, 33)','sidebars use the neutral studio palette');
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),22);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
   assert.equal(await evaluate(`document.querySelector('#tElementCategory option[value="textures"]')===null`),true,'textures are not mixed into element categories');
-  await click('#tTexturesButton');assert.equal(await evaluate(`document.querySelectorAll('#tTextures [data-add-element]').length`),6);assert.equal(await evaluate(`document.querySelector('#tElementLibrary').hidden`),true);
+  await click('#tTexturesButton');assert.equal(await evaluate(`document.querySelectorAll('#tTextures [data-add-element]').length`),14);assert.equal(await evaluate(`document.querySelector('#tElementLibrary').hidden`),true);
   await writeFile(join(tmpdir(),'frameflow-thumbnail-textures-ui.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await click('#tElementsButton');await evaluate(`document.querySelector('#tElementsButton').focus()`);await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});assert.equal(await evaluate(`document.querySelector('#tTexturesButton').getAttribute('aria-selected')`),'true','library tabs support keyboard navigation');
   for(const tab of ['text','photos','layers','design']){await click(`[data-library-tab="${tab}"]`);assert.equal(await evaluate(`document.querySelectorAll('[data-library-panel]:not([hidden])').length`),1);}
@@ -107,11 +123,12 @@ try {
   await click('#tUseMap');
   for(let i=0;i<100;i++){const p=await stored();if(p?.background.source.startsWith('data:image/jpeg'))break;await sleep(50);}await settle();
   assert.ok((await stored()).background.source.startsWith('data:image/jpeg'),'map frame is embedded in the thumbnail');
-  for(const template of ['bold','split','documentary','breaking','minimal','beforeAfter','number','journal','focus','blank']){
+  for(const template of ['bold','split','documentary','breaking','minimal','beforeAfter','number','journal','focus','retro','retroPrint','noir','investigation','cinematic','travel','darkDocumentary','archive','blank']){
     await click(`[data-template="${template}"]`);await settle();
     const p=await stored();assert.equal(p.kind,'frameflow-thumbnail');assert.ok(p.background.source,'layout selection preserves the map background');
   }
   await click('#tDesignButton');await click('#tNew');await settle();assert.equal((await stored()).layers.length,0);
+  await change('#tTextLanguage','en');await settle();
   await change('#tName','Thumbnail test');await settle();
   await click('#tTextButton');await click('#tAddText');await settle();
   await change('[data-field="text"]','A BETTER\nTHUMBNAIL');await change('#tFont','Arial');await change('[data-field="color"]','#ffd166');await settle();
@@ -187,13 +204,37 @@ try {
   await click('#tPhotosButton');await click('#tAddImage');await upload('#tImageFile',fixture);
   await waitFor(`document.querySelector('#tInspectorTitle').textContent==='Image'`);await settle();
   p=await stored();assert.equal(p.layers.at(-1).type,'image');assert.equal(p.layers.at(-1).fit,'contain');assert.ok(p.layers.at(-1).source.startsWith('data:image/png'),'uploaded SVG artwork is safely embedded as raster image');
+  const beforePhotoLook=await stored();await click('[data-photo-look="soft"]');await settle();
+  assert.equal((await stored()).layers.at(-1).blur,12,'photo looks apply to the selected image');
+  assert.deepEqual((await stored()).background,beforePhotoLook.background,'photo-layer looks keep the background independent');
+  await click('#tUndo');await settle();assert.deepEqual(await stored(),beforePhotoLook,'a photo look is one undo step');
   await click('#tDeselect');await click('[data-background-image]');await upload('#tImageFile',fixture);await settle();
   await waitFor(`document.querySelector('[data-remove-background]')!==null`);await settle();assert.ok((await stored()).background.source);
+  for(const key of ['retro','documentary','noir','faded','cinematic','dusk','soft']){
+    const before=await stored();await click(`[data-photo-look="${key}"]`);await settle();
+    const style=await evaluate(`(async()=>{const E=await import('./thumbnail-photo-effects.mjs');return E.THUMBNAIL_PHOTO_LOOKS['${key}'].style;})()`),after=await stored();
+    for(const [field,value] of Object.entries(style))assert.equal(after.background[field],value,key+': '+field);
+    assert.deepEqual(after.layers,before.layers,'background looks preserve editable layers');
+    await click('#tUndo');await settle();assert.deepEqual(await stored(),before,key+' undoes in one step');
+  }
   await change('[data-field="background.dim"]',.4);await settle();assert.equal((await stored()).background.dim,.4);
   await change('[data-field="background.zoom"]',1.4);await change('[data-field="background.focusX"]',65);await change('[data-field="background.focusY"]',40);await change('[data-field="background.contrast"]',1.1);await change('[data-field="background.brightness"]',1.05);await change('[data-field="background.saturation"]',0);await settle();
   const gray=await evaluate(`[...document.querySelector('#tCanvas').getContext('2d').getImageData(4,4,1,1).data]`);assert.ok(Math.abs(gray[0]-gray[1])<=1&&Math.abs(gray[1]-gray[2])<=1,'photo saturation controls the actual pixels');
   await change('[data-field="background.saturation"]',1);await change('[data-field="background.scrim"]','bottom');await change('[data-field="background.scrimOpacity"]',.55);await settle();
   const adjusted=(await stored()).background;assert.equal(adjusted.zoom,1.4);assert.equal(adjusted.focusX,65);assert.equal(adjusted.focusY,40);assert.equal(adjusted.scrim,'bottom');assert.equal(adjusted.scrimOpacity,.55);
+  const beforeBlur=await evaluate(`document.querySelector('#tCanvas').toDataURL()`);
+  await change('[data-field="background.blur"]',8);await settle();
+  assert.notEqual(await evaluate(`document.querySelector('#tCanvas').toDataURL()`),beforeBlur,'blur changes the actual photo pixels');
+  for(const [field,value] of [['sepia',.3],['tintColor','#457084'],['tintOpacity',.15],['vignette',.45],['scrim','top'],['shadeColor','#101b2b'],['shadeSoftness',.8],['letterbox',.06]])await change(`[data-field="background.${field}"]`,value);
+  await settle();assert.equal((await stored()).background.letterbox,.06);assert.equal((await stored()).background.sepia,.3);
+  const shadePixels=await evaluate(`(async()=>{
+    const M=await import('./thumbnail-project.mjs'),R=await import('./thumbnail-renderer.mjs');
+    const sample=kind=>{const p=M.newThumbnailProject('blank');p.width=320;p.height=180;p.background.color='#ffffff';p.background.scrim=kind;p.background.scrimOpacity=.8;const c=document.createElement('canvas');c.width=p.width;c.height=p.height;R.drawThumbnail(c.getContext('2d'),p);const at=(x,y)=>c.getContext('2d').getImageData(x,y,1,1).data[0];return{top:at(160,2),bottom:at(160,177),left:at(2,90),right:at(317,90),center:at(160,90)};};
+    return Object.fromEntries(['top','bottom','left','right','spotlight','center'].map(key=>[key,sample(key)]));
+  })()`);
+  assert.ok(shadePixels.top.top<shadePixels.top.bottom&&shadePixels.bottom.bottom<shadePixels.bottom.top);
+  assert.ok(shadePixels.left.left<shadePixels.left.right&&shadePixels.right.right<shadePixels.right.left);
+  assert.ok(shadePixels.spotlight.left<shadePixels.spotlight.center&&shadePixels.center.center<shadePixels.center.left,'radial shades darken the intended region');
   const renderedElements=await evaluate(`(async()=>{
     const E=await import('./thumbnail-elements.mjs'),M=await import('./thumbnail-project.mjs');
     const render=(key,seed=217,extra={})=>{const c=document.createElement('canvas');c.width=320;c.height=180;const ctx=c.getContext('2d'),s=E.THUMBNAIL_ELEMENTS[key],l=M.thumbnailLayer(s.group==='textures'?'texture':'element',{...E.thumbnailElementDefaults(key),seed,blendMode:'source-over',...extra});ctx.translate(160,90);ctx.globalAlpha=l.opacity;(s.group==='textures'?E.drawThumbnailTexture:E.drawThumbnailElement)(ctx,l,{w:300,h:160});return c;};
@@ -205,7 +246,7 @@ try {
   })()`);
   assert.ok(renderedElements.results.every(r=>r.visible&&r.stable),JSON.stringify(renderedElements.results));assert.ok(renderedElements.brushVariation&&renderedElements.grainVariation,'stored variations change the actual ink and texture pixels');assert.ok(renderedElements.opacityCorrect,'overlapping brush fibers respect the opacity of the whole layer');
   await writeFile(join(tmpdir(),'frameflow-thumbnail-elements.png'),Buffer.from(renderedElements.sheet.split(',')[1],'base64'));
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),22);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);
   await change('#tElementCategory','arrows');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),6);
   await change('#tElementCategory','');await evaluate(`document.querySelector('#tElementSearch').value='question';document.querySelector('#tElementSearch').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),1);
@@ -215,6 +256,10 @@ try {
   }
   await change('[data-field="fill"]','#ef476f');await change('[data-field="flipX"]',true);await change('[data-field="rotation"]',-15);await settle();
   assert.equal((await stored()).layers.at(-1).flipX,true);assert.equal((await stored()).layers.at(-1).fill,'#ef476f');
+  await click('#tElementsButton');await change('#tElementCategory','shades');
+  assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),6);
+  await click('[data-add-element="shade-bottom"]');await settle();assert.equal((await stored()).layers.at(-1).locked,true,'full-canvas shades do not intercept canvas editing');
+  await change('[data-field="roughness"]',.35);await change('[data-field="opacity"]',.5);await settle();
   await click('#tTexturesButton');await click('[data-add-element="grain"]');await settle();const textureId=(await stored()).layers.at(-1).id;
   assert.equal((await stored()).layers.at(-1).locked,true);assert.equal(await evaluate(`document.querySelector('#tInspectorTitle').textContent`),'Texture');
   await change('[data-field="opacity"]',.4);await change('[data-field="blendMode"]','overlay');await change('[data-field="textureScale"]',1.5);await change('[data-field="textureDensity"]',.65);
@@ -247,6 +292,35 @@ try {
   await click('#tOpen');await upload('#tProjectFile',backup);await waitFor(`document.querySelector('#tCanvas').width===1280`);await settle();assert.deepEqual(await stored(),saved,'opening a backup restores its editable layers and images');
   await evaluate('location.reload()');await waitFor(`document.body.dataset.thumbnailReady==='true'`);assert.deepEqual(await stored(),saved,'autosaved projects restore after reload');
   await writeFile(join(tmpdir(),'frameflow-thumbnail-studio.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  await cdp('Network.enable');await cdp('Network.setBlockedURLs',{urls:['https://fonts.googleapis.com/*','https://fonts.gstatic.com/*','https://db.onlinewebfonts.com/*']});
+  const localFonts=await evaluate(`(async()=>{const F=await import('./fonts.mjs'),B=await import('./assets/fonts/bangla/catalog.mjs');const result=await F.loadFonts(Object.keys(B.BUNDLED_BANGLA_FONTS));return{loaded:result.every(Boolean),families:Object.keys(B.BUNDLED_BANGLA_FONTS).filter(name=>[...document.fonts].some(face=>face.family.replace(/^['"]|['"]$/g,'')===name&&face.status==='loaded'))};})()`);
+  assert.equal(localFonts.loaded,true);assert.equal(localFonts.families.length,11,'all bundled Bangla families load without Google Fonts');
+  await click('#tTextButton');await change('#tTextLanguage','bn');await settle();
+  assert.equal(await evaluate(`document.querySelectorAll('[data-add-bangla-style]').length`),10);
+  for(const key of ['bnGold','bnWhite','bnCrisis','bnRed','bnDocumentary','bnPoster','bnRounded','bnHand','bnSubtitle','bnCaption']){
+    await click(`[data-add-bangla-style="${key}"]`);await settle();const text=(await stored()).layers.at(-1);assert.match(text.text,/[\u0980-\u09ff]/);assert.equal(text.letterSpacing,0,'Bangla presets preserve connected glyphs');
+  }
+  await click('[data-add-bangla-style="bnGold"]');await change('[data-field="text"]','রাষ্ট্রশক্তির দ্বন্দ্ব ও স্বাধীনতা');await settle();
+  const banglaBeforeUpload=await stored();await click('#tUploadFont');await upload('#tFontFile',resolve(workspace,'assets/fonts/bangla/Alkatra[wght].ttf'));await settle();
+  await waitFor(`document.querySelector('#tUploadedFonts [data-use-font]')!==null`);await settle();
+  assert.equal((await stored()).fonts.length,1);assert.ok((await stored()).fonts[0].source.startsWith('data:font/ttf;base64,'),'custom font bytes are embedded in the project');
+  assert.equal((await stored()).layers.at(-1).font,(await stored()).fonts[0].name);
+  await click('#tUndo');await settle();assert.deepEqual(await stored(),banglaBeforeUpload,'font import is one undo step');await click('#tRedo');await settle();
+  const cutoutFixture=join(profile,'portrait.svg');await writeFile(cutoutFixture,'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><ellipse cx="200" cy="130" rx="90" ry="110" fill="#efbd83"/><path d="M65 600V350Q65 240 200 240T335 350V600Z" fill="#1c5267"/></svg>');
+  await click('#tPhotosButton');await click('#tAddPortrait');await upload('#tImageFile',cutoutFixture);await waitFor(`document.querySelector('[data-field="cutoutOutline"]')!==null`);await settle();
+  assert.equal((await stored()).layers.at(-1).cutoutOutline,5);assert.equal((await stored()).layers.at(-1).imageShadow,true);
+  await change('[data-field="imageGlow"]',30);await change('[data-field="cutoutColor"]','#ffd166');await change('[data-field="photoFrame"]','torn');await change('[data-field="frameWidth"]',16);await settle();
+  const photoOpacity=await evaluate(`(async()=>{const E=await import('./thumbnail-image-effects.mjs'),c=document.createElement('canvas');c.width=500;c.height=500;const context=c.getContext('2d');context.translate(250,250);context.globalAlpha=.25;E.drawThumbnailImageEffects(context,{source:'opacity-test',cutoutOutline:10,imageGlow:20,imageShadow:true},{w:180,h:220},1,ink=>{ink.fillStyle='#fff';ink.beginPath();ink.ellipse(0,0,70,90,0,0,Math.PI*2);ink.fill();});return context.getImageData(0,0,500,500).data.every((n,i)=>i%4!==3||n<=64);})()`);
+  assert.equal(photoOpacity,true,'portrait glow, outline and shadow composite once at the layer opacity');
+  await change('#tName','Bangla collage test');await settle();await click('#tSave');
+  const banglaBackup=join(profile,'Bangla collage test.framethumb.json');for(let i=0;i<100&&!existsSync(banglaBackup);i++)await sleep(100);
+  const banglaSaved=JSON.parse(await readFile(banglaBackup,'utf8'));assert.deepEqual(banglaSaved,await stored());
+  await change('#tExportType','image/png');await click('#tExport');await waitFor(`!document.querySelector('#tExport').disabled&&document.querySelector('#tToast').textContent.includes('Exported')`);
+  const banglaPNG=join(profile,'Bangla collage test.png');for(let i=0;i<100&&!existsSync(banglaPNG);i++)await sleep(100);
+  const banglaBytes=await readFile(banglaPNG);assert.ok(banglaBytes.length>1000);
+  assert.equal(await evaluate(`(async()=>{const image=new Image();image.src=${JSON.stringify('data:image/png;base64,'+banglaBytes.toString('base64'))};await image.decode();const c=document.createElement('canvas');c.width=1280;c.height=720;c.getContext('2d').drawImage(image,0,0);return c.toDataURL()===document.querySelector('#tCanvas').toDataURL();})()`),true,'Bangla fonts, print texture and portrait effects export exactly as previewed');
+  await evaluate('location.reload()');await waitFor(`document.body.dataset.thumbnailReady==='true'`);assert.deepEqual(await stored(),banglaSaved,'embedded fonts and Bangla styles restore offline after reload');
+  await click('#tOpen');await upload('#tProjectFile',banglaBackup);await settle();assert.deepEqual(await stored(),banglaSaved,'Bangla font and portrait backups reopen');
   for(const width of [820,390,360]){
     await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});await sleep(150);
     const layout=await evaluate(`(()=>{const s=document.querySelector('#tStage').getBoundingClientRect(),c=document.querySelector('#tCanvas').getBoundingClientRect();return{page:document.documentElement.scrollWidth,viewport:innerWidth,canvas:c.width,stage:s.width,height:c.height,stageHeight:s.height};})()`);

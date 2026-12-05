@@ -174,6 +174,8 @@ summary{cursor:pointer}
 .t-text-presets button{font-size:10px;min-width:0;padding:0 0 6px;overflow:hidden;background:linear-gradient(135deg,#2c3039,#171a20)}
 .t-text-presets canvas{display:block;width:100%;height:auto}
 .t-text-presets span{display:block;padding:0 4px}
+.t-map-assets img{display:block;width:100%;height:100px;object-fit:contain;background:linear-gradient(135deg,#30343a,#25282d)}
+.t-map-assets canvas{background:linear-gradient(135deg,#30343a,#25282d)}
 #tTextStyles>button{padding:0 0 8px;overflow:hidden;background:linear-gradient(135deg,#2c3039,#171a20)}
 #tTextStyles canvas{display:block;width:100%;height:auto}
 #tTextStyles span{font-size:12px}
@@ -227,7 +229,7 @@ summary{cursor:pointer}
   .t-preview{order:-1;height:490px;min-height:490px}
   .t-library{display:flex;flex-direction:column;border-right:0;border-top:1px solid var(--ff-border)}
   .t-library-tabs{flex-direction:row;border-right:0;border-bottom:1px solid var(--ff-border);padding:5px;gap:3px;justify-content:space-around;overflow:auto}
-  .t-library-tabs>button{width:calc((100% - 15px)/6);min-width:46px;min-height:57px;gap:4px;font-size:9px;padding:7px 1px}
+  .t-library-tabs>button{width:calc((100% - 18px)/7);min-width:40px;min-height:57px;gap:4px;font-size:9px;padding:7px 1px}
   .t-library-tabs>button svg{width:19px;height:19px}
   .t-library-body{max-height:430px;padding:20px}
   .t-panel-heading{margin-bottom:16px}.t-panel-heading h1{font-size:22px}

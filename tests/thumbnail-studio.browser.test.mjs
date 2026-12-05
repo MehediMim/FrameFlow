@@ -96,7 +96,7 @@ try {
   const drag=async(a,b)=>{await mouse('mousePressed',a);await mouse('mouseMoved',b);await mouse('mouseReleased',b);await settle();};
   const beforeNavigation=await evaluate(`document.querySelector('#tCanvas').toDataURL()`);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.t-library')).backgroundColor`),'rgb(28, 30, 33)','sidebars use the neutral studio palette');
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),52);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
   assert.equal(await evaluate(`document.querySelector('#tElementCategory option[value="textures"]')===null`),true,'textures are not mixed into element categories');
   await click('#tTexturesButton');assert.equal(await evaluate(`document.querySelectorAll('#tTextures [data-add-element]').length`),14);assert.equal(await evaluate(`document.querySelector('#tElementLibrary').hidden`),true);
   await writeFile(join(tmpdir(),'frameflow-thumbnail-textures-ui.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
@@ -258,7 +258,7 @@ try {
   })()`);
   assert.ok(renderedElements.results.every(r=>r.visible&&r.stable),JSON.stringify(renderedElements.results));assert.ok(renderedElements.brushVariation&&renderedElements.grainVariation,'stored variations change the actual ink and texture pixels');assert.ok(renderedElements.opacityCorrect,'overlapping brush fibers respect the opacity of the whole layer');
   await writeFile(join(tmpdir(),'frameflow-thumbnail-elements.png'),Buffer.from(renderedElements.sheet.split(',')[1],'base64'));
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),52);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);
   await change('#tElementCategory','arrows');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),6);
   await change('#tElementCategory','');await evaluate(`document.querySelector('#tElementSearch').value='question';document.querySelector('#tElementSearch').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),1);

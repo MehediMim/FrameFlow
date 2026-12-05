@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Thumbnail Studio — FrameFlow</title>
   <meta name="description" content="Create photographic thumbnails with editable text, elements, and textures.">
-  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css?v=png-outline-text-styles-2">
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css?v=shared-map-assets-1">
 </head>
 <body class="thumbnail-studio">
   <header class="t-header">
@@ -20,6 +20,7 @@
         <button id="tDesignButton" role="tab" data-library-tab="design" aria-controls="tDesignPanel" aria-selected="true">Design</button>
         <button id="tTextButton" role="tab" data-library-tab="text" aria-controls="tTextPanel" aria-selected="false" tabindex="-1">Text</button>
         <button id="tPhotosButton" role="tab" data-library-tab="photos" aria-controls="tPhotosPanel" aria-selected="false" tabindex="-1">Photos</button>
+        <button id="tMapsButton" role="tab" data-library-tab="maps" aria-controls="tMapsPanel" aria-selected="false" tabindex="-1">Maps</button>
         <button id="tElementsButton" role="tab" data-library-tab="elements" aria-controls="tElementLibrary" aria-selected="false" tabindex="-1">Elements</button>
         <button id="tTexturesButton" role="tab" data-library-tab="textures" aria-controls="tTextureLibrary" aria-selected="false" tabindex="-1">Textures</button>
         <button id="tLayersButton" role="tab" data-library-tab="layers" aria-controls="tLayersPanel" aria-selected="false" tabindex="-1">Layers <span id="tLayerCount" class="t-count">0</span></button>
@@ -49,6 +50,16 @@
           <button id="tAddPortrait" class="t-full">Add portrait / PNG cutout</button><p class="t-help">Use a transparent PNG for a shaped outline and glow. Photo masks, paper frames, shadows and fades are in Properties.</p>
           <h2>Sample photographs</h2><div id="tSamplePhotos" class="t-sample-photos"></div>
           <p class="t-help">Samples set the background. Your text and other layers stay in place.</p>
+        </section>
+        <section id="tMapsPanel" role="tabpanel" aria-labelledby="tMapsButton" data-library-panel="maps" tabindex="0" hidden>
+          <div class="t-panel-heading"><span class="t-eyebrow">From Map Studio</span><h1>Map assets</h1><p>Use map objects, paths and region shapes as separate editable layers.</p></div>
+          <label>Browse<select id="tMapAssetKind"><option value="objects">Map objects</option><option value="paths">Map paths</option><option value="regions">Countries &amp; regions</option><option value="project">My map project</option></select></label>
+          <div id="tMapObjectFilters"><label>Category<select id="tMapObjectCategory"></select></label><label>View<select id="tMapObjectView"></select></label></div>
+          <div id="tMapRegionFilters" hidden><button id="tMapLoadCountries" class="t-full">Load country outlines</button><label>Country / administrative regions<select id="tMapRegionCountry"><option value="">Country outlines</option></select></label></div>
+          <div id="tMapProjectControls" hidden><div class="t-add"><button id="tMapLoadSaved">Use saved map</button><button id="tMapOpenFile">Open map file</button></div><p id="tMapImportStatus" class="t-help">Bring objects, paths and region layers from Map Studio.</p><div class="t-add"><button id="tMapImportSelection" disabled>Add map selection</button><button id="tMapImportAll" disabled>Add all map assets</button></div></div>
+          <label class="t-search-label"><span class="t-sr-only">Find a map asset</span><input id="tMapAssetSearch" type="search" placeholder="Search map assets"></label>
+          <p id="tMapAssetCount" class="t-help" role="status"></p><div id="tMapAssets" class="t-element-grid t-map-assets"></div><button id="tMapAssetMore" class="t-full" hidden>Show more</button>
+          <p class="t-help">Select an added layer to edit its colors and style. Drag map path points to reshape them. Regions keep their full boundary geometry in your project.</p>
         </section>
         <section id="tElementLibrary" role="tabpanel" aria-labelledby="tElementsButton" data-library-panel="elements" tabindex="0" hidden>
           <div class="t-panel-heading"><span class="t-eyebrow">Point. Mark. Highlight.</span><h1>Elements</h1><p>Brush marks, arrows, documentary details, vintage frames and dark shades.</p></div>
@@ -94,7 +105,7 @@
     </aside>
   </main>
   <div id="tToast" role="status" hidden></div>
-  <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden><input type="file" id="tFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
-  <script type="module" src="thumbnail-studio.mjs?v=png-outline-text-styles-2"></script>
+  <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden><input type="file" id="tMapProjectFile" accept=".json,application/json" hidden><input type="file" id="tFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+  <script type="module" src="thumbnail-studio.mjs?v=shared-map-assets-1"></script>
 </body>
 </html>

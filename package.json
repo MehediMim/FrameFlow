@@ -87,9 +87,10 @@
     "test:map-pakistan:browser": "node tests/map-pakistan.browser.test.mjs",
     "test:map-camera-pairs": "node tests/map-camera-pairs.test.mjs",
     "test:map-camera-pairs:browser": "node tests/map-camera-pairs.browser.test.mjs",
-    "test:thumbnail": "node tests/thumbnail-project.test.mjs && node tests/thumbnail-text.test.mjs && node tests/thumbnail-elements.test.mjs",
+    "test:thumbnail": "node tests/thumbnail-project.test.mjs && node tests/thumbnail-text.test.mjs && node tests/thumbnail-elements.test.mjs && node tests/thumbnail-map-assets.test.mjs",
     "test:thumbnail:browser": "node tests/thumbnail-studio.browser.test.mjs",
     "test:thumbnail:uploads": "node tests/thumbnail-upload.browser.test.mjs",
-    "test:thumbnail:objects": "node tests/thumbnail-objects.browser.test.mjs"
+    "test:thumbnail:objects": "node tests/thumbnail-objects.browser.test.mjs",
+    "test:thumbnail:maps": "node tests/thumbnail-map-assets.browser.test.mjs"
   }
 }

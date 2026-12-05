@@ -1,7 +1,7 @@
 export const THUMBNAIL_ARROW_STYLES={solid:'Solid',dashed:'Dashed',dotted:'Dotted',double:'Double line',ribbon:'Ribbon',neon:'Neon'};
 export const THUMBNAIL_ARROW_CURVES={circular:'Circular / rounded',smooth:'Smooth curve',straight:'Straight segments',step:'Right-angle steps'};
 export const THUMBNAIL_ARROW_HEADS={triangle:'Filled triangle',open:'Open head',chevron:'Chevron',none:'No head'};
-export const isThumbnailArrow=l=>l?.type==='arrow'||l?.type==='element'&&l.arrowPoints!==undefined;
+export const isThumbnailArrow=l=>l?.type==='arrow'||l?.type==='mapPath'||l?.type==='element'&&l.arrowPoints!==undefined;
 export function thumbnailArrowDefaults(key='curved-arrow'){
   const paths={
     'hand-arrow':[{x:6,y:80},{x:42,y:65},{x:93,y:20}],

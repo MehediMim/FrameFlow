@@ -2082,6 +2082,7 @@ $('#mThumbnailLink')?.addEventListener('click',()=>{
     c.width=Math.round(proj.width*k);c.height=Math.round(proj.height*k);
     drawMap(c.getContext('2d'),c.width,c.height,proj,frame,geo,previewCamera);
     sessionStorage.setItem('frameflow-thumbnail-map-frame',c.toDataURL('image/jpeg',.92));
+    sessionStorage.setItem('frameflow-thumbnail-map-context',JSON.stringify({frame,selectedIds:directMapEditing?.selectionIds()||[sel].filter(Boolean)}));
   }catch{try{sessionStorage.removeItem('frameflow-thumbnail-map-frame');}catch{}}
 });
 function setMode(m) {

@@ -36,6 +36,7 @@ import { validateThumbnailImageEffects } from './thumbnail-image-effects.mjs';
 import { validateThumbnailFonts } from './thumbnail-fonts.mjs';
 import { thumbnailArrowDefaults,validateThumbnailArrow } from './thumbnail-arrows.mjs';
 import { validateThumbnailObjectEffects } from './thumbnail-object-effects.mjs';
+import { isThumbnailMapLayer,validateThumbnailMapAsset } from './thumbnail-map-assets.mjs';
 const uid=()=>globalThis.crypto.randomUUID();
 export function thumbnailLayer(type,extra={}){
   const base={id:uid(),type,name:{text:'Text',image:'Image',rect:'Panel',circle:'Circle',arrow:'Arrow',element:'Element',texture:'Texture'}[type],x:50,y:50,w:60,h:24,rotation:0,opacity:1,visible:true};
@@ -170,7 +171,7 @@ export function newThumbnailProject(template='banglaHistory',language){
   }
   return p;
 }
-export const copyThumbnailLayer=l=>({...l,...(Array.isArray(l.arrowPoints)?{arrowPoints:l.arrowPoints.map(p=>({...p}))}:{})});
+export const copyThumbnailLayer=l=>({...l,...(Array.isArray(l.arrowPoints)?{arrowPoints:l.arrowPoints.map(p=>({...p}))}:{}),...(Array.isArray(l.regionRings)?{regionRings:l.regionRings.map(r=>r.map(p=>({...p})))}:{})});
 export function copyThumbnailProject(p){return {...p,...(p.fonts?{fonts:p.fonts.map(font=>({...font}))}:{}),background:{...p.background},layers:p.layers.map(copyThumbnailLayer)};}
 export function thumbnailLayerBox(p,l){return{x:l.x/100*p.width,y:l.y/100*p.height,w:l.w/100*p.width,h:l.h/100*p.height};}
 export function hitThumbnailLayer(p,x,y){
@@ -194,12 +195,14 @@ export function validateThumbnailProject(p){
   if(!Array.isArray(p.layers)||p.layers.length>60)throw Error('A thumbnail supports up to 60 layers.');
   const ids=new Set();
   for(const l of p.layers){
-    if(!l||typeof l.id!=='string'||ids.has(l.id)||!['text','image','rect','circle','arrow','element','texture'].includes(l.type)||typeof l.name!=='string'||l.name.length>100)throw Error('Invalid thumbnail layer.');ids.add(l.id);
+    if(!l||typeof l.id!=='string'||ids.has(l.id)||!['text','image','rect','circle','arrow','element','texture','mapObject','mapPath','mapRegion'].includes(l.type)||typeof l.name!=='string'||l.name.length>100)throw Error('Invalid thumbnail layer.');ids.add(l.id);
     if(l.locked!==undefined&&typeof l.locked!=='boolean')throw Error('Invalid layer lock.');
     if(!number(l.x,-100,200)||!number(l.y,-100,200)||!number(l.w,1,300)||!number(l.h,1,300)||!number(l.rotation,-180,180)||!number(l.opacity,0,1)||typeof l.visible!=='boolean')throw Error('Invalid layer position or size.');
     if(!color(l.stroke)||!number(l.strokeWidth,0,30))throw Error('Invalid layer outline.');
     validateThumbnailObjectEffects(l);if(l.type==='arrow'||l.arrowPoints!==undefined)validateThumbnailArrow(l);
-    if(l.type==='text'){
+    if(isThumbnailMapLayer(l)){
+      validateThumbnailMapAsset(l);if(l.fill!=='transparent'&&!color(l.fill)||l.type==='mapObject'&&l.fill==='transparent')throw Error('Invalid map asset color.');
+    }else if(l.type==='text'){
       validateThumbnailTextEffects(l);
       if(typeof l.text!=='string'||l.text.length>500||typeof l.font!=='string'||l.font.length>60||!number(l.fontSize,8,400)||![400,600,700,800].includes(l.weight)||!color(l.color)||!['left','center','right'].includes(l.align)||typeof l.shadow!=='boolean'||typeof l.italic!=='boolean')throw Error('Invalid thumbnail text.');
       for(const [key,min,max] of [['lineHeight',.7,2.5],['letterSpacing',-5,30],['shadowOpacity',0,1],['shadowBlur',0,80],['shadowX',-80,80],['shadowY',-80,80],['boxOpacity',0,1],['boxPadding',0,60]])if(l[key]!==undefined&&!number(l[key],min,max))throw Error('Invalid text spacing or effect.');

@@ -12,6 +12,10 @@ import { THUMBNAIL_PHOTO_LOOKS,THUMBNAIL_SHADES } from './thumbnail-photo-effect
 import { THUMBNAIL_IMAGE_MASKS,THUMBNAIL_PHOTO_FRAMES } from './thumbnail-image-effects.mjs';
 import { prepareThumbnailFonts,importThumbnailFont } from './thumbnail-fonts.mjs';
 import { THUMBNAIL_ARROW_STYLES,THUMBNAIL_ARROW_CURVES,THUMBNAIL_ARROW_HEADS,thumbnailArrowDefaults,isThumbnailArrow,thumbnailArrowLocalPoints,fitThumbnailArrow,simplifyThumbnailArrow,drawThumbnailArrow } from './thumbnail-arrows.mjs';
+import { installThumbnailMapLibrary } from './thumbnail-map-library.mjs';
+import { isThumbnailMapLayer,THUMBNAIL_MAP_PATHS } from './thumbnail-map-assets.mjs';
+import { OBJECT_VIEWS } from './map-object-view.mjs';
+import { ROAD_STYLES,RAIL_STYLES,ROAD_MARKINGS } from './map-network-style.mjs';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -180,6 +184,11 @@ function elementFields(l){
   return html;
 }
 function arrowFields(l){
+  if(l.type==='mapPath')return '<h2>Map path</h2>'+options('mapShape','Path style',l.mapShape,Object.entries(THUMBNAIL_MAP_PATHS).map(([key,s])=>[key,s.label]))
+    +number('arrowWidth','Path width',l.arrowWidth,2,80)+options('arrowCurve','Path shape',l.arrowCurve,Object.entries(THUMBNAIL_ARROW_CURVES))
+    +(['zone','noFly'].includes(l.mapShape)?number('fillAlpha','Fill opacity',l.fillAlpha??.4,0,1,.05):'')
+    +(l.mapShape==='road'?options('roadStyle','Road surface',l.roadStyle||'asphalt',Object.entries(ROAD_STYLES).map(([key,s])=>[key,s.label]))+options('roadMarkings','Road markings',l.roadMarkings||'auto',Object.entries(ROAD_MARKINGS)):l.mapShape==='railway'?options('railStyle','Railway design',l.railStyle||'wood',Object.entries(RAIL_STYLES).map(([key,s])=>[key,s.label])):'')
+    +'<div class="t-add"><button type="button" data-arrow-add-point'+(l.arrowPoints.length>=32?' disabled':'')+'>Add bend</button><button type="button" data-arrow-remove-point'+(l.arrowPoints.length<=(['zone','noFly'].includes(l.mapShape)?3:2)?' disabled':'')+'>Remove point</button></div><p class="t-help">Drag the blue points to reshape the path. Double-click the path to add a point.</p>';
   if(!l.arrowPoints)return '<h2>Arrow path</h2><button type="button" data-arrow-enable class="t-full">Make arrow editable</button>';
   return '<h2>Arrow path</h2><div class="t-arrow-styles">'+Object.entries(THUMBNAIL_ARROW_STYLES).map(([key,name])=>`<button type="button" data-arrow-look="${key}" aria-pressed="${(l.arrowStyle||'solid')===key}">${name}</button>`).join('')+'</div>'
     +options('arrowCurve','Path shape',l.arrowCurve||'smooth',Object.entries(THUMBNAIL_ARROW_CURVES))+number('arrowWidth','Line thickness',l.arrowWidth??12,2,80)
@@ -237,7 +246,7 @@ function textFields(l){
     +'<h2>Place on canvas</h2><div class="t-text-placement" role="group" aria-label="Place text on canvas">'+[['top-left','Top left'],['top-center','Top center'],['top-right','Top right'],['middle-left','Middle left'],['middle-center','Center'],['middle-right','Middle right'],['bottom-left','Bottom left'],['bottom-center','Bottom center'],['bottom-right','Bottom right']].map(([value,title])=>`<button type="button" data-text-place="${value}">${title}</button>`).join('')+'</div>';
 }
 function renderInspector(){
-  const l=current(),box=$('#tInspector'),scroll=box.dataset.layer===(l?.id||'canvas')?box.scrollTop:0;box.dataset.layer=l?.id||'canvas';$('#tInspectorTitle').textContent=l?({text:'Text',image:'Image',element:'Element',texture:'Texture'}[l.type]||'Shape'):'Design settings';$('#tDeselect').hidden=!l;
+  const l=current(),box=$('#tInspector'),scroll=box.dataset.layer===(l?.id||'canvas')?box.scrollTop:0;box.dataset.layer=l?.id||'canvas';$('#tInspectorTitle').textContent=l?({text:'Text',image:'Image',element:'Element',texture:'Texture',mapObject:'Map object',mapPath:'Map path',mapRegion:'Map region'}[l.type]||'Shape'):'Design settings';$('#tDeselect').hidden=!l;
   if(!l){
     box.innerHTML='<p class="t-help">Use a real photo or screenshot as the background. Keep the headline short and let the image tell the story.</p>'
       +'<button type="button" data-background-image class="t-full">Choose your photograph</button>'
@@ -252,10 +261,12 @@ function renderInspector(){
     if(l.type==='text')html+=textFields(l);
     else if(l.type==='image')html+=`<button type="button" data-replace-image class="t-full">Replace photograph</button><label>Image fit<select data-field="fit"><option value="cover" ${l.fit==='cover'?'selected':''}>Fill frame (crop)</option><option value="contain" ${l.fit==='contain'?'selected':''}>Show whole image</option></select></label>`+portraitFields(l)+photoFields(l);
     else if(l.type==='element'||l.type==='texture')html+=elementFields(l);
+    else if(isThumbnailMapLayer(l))html+=color('fill','Map asset color',l.fill==='transparent'?'#e9b44c':l.fill)
+      +(l.type==='mapObject'?options('objectView','Object view',l.objectView,Object.entries(OBJECT_VIEWS)):l.type==='mapRegion'?number('fillAlpha','Fill opacity',l.fillAlpha??.8,0,1,.05):'');
     else html+=color('fill','Shape color',l.fill==='transparent'?'#b6f36e':l.fill)+`<label class="t-chk"><input data-no-fill type="checkbox" ${l.fill==='transparent'?'checked':''}>Outline only</label>`;
     if(isThumbnailArrow(l)||l.type==='element'&&THUMBNAIL_ELEMENTS[l.element].group==='arrows')html+=arrowFields(l);
-    if(['element','arrow','rect','circle'].includes(l.type))html+=objectEffectFields(l);
-    if(!['element','texture'].includes(l.type))html+='<h2>'+(l.type==='image'?'Frame border':'Outline')+'</h2><div class="t-two">'+color('stroke',l.type==='image'?'Border color':'Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
+    if(['element','arrow','rect','circle'].includes(l.type)||isThumbnailMapLayer(l))html+=objectEffectFields(l);
+    if(!['element','texture','mapObject','mapPath'].includes(l.type))html+='<h2>'+(l.type==='image'?'Frame border':'Outline')+'</h2><div class="t-two">'+color('stroke',l.type==='image'?'Border color':'Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
     html+='<h2>Position & size</h2><div class="t-two">'+number('x','Horizontal (%)',l.x,-100,200,.1)+number('y','Vertical (%)',l.y,-100,200,.1)+number('w','Width (%)',l.w,1,300,.1)+number('h','Height (%)',l.h,1,300,.1)+'</div>'
       +(l.type==='text'?'':number('rotation','Rotation',l.rotation,-180,180))+(l.type==='texture'?'':number('opacity','Opacity',l.opacity,0,1,.05))+check('locked','Lock layer on canvas',!!l.locked)
       +'<div class="t-actions"><button type="button" data-layer-action="front">To front</button><button type="button" data-layer-action="back">To back</button><button type="button" data-layer-action="duplicate">Duplicate</button><button type="button" data-layer-action="delete" class="t-danger">Delete</button></div>'
@@ -267,7 +278,7 @@ function renderInspector(){
     box.querySelector('[data-arrow-add-point]')?.addEventListener('click',()=>{
       if(l.arrowPoints.length>=32)return;checkpoint();const points=l.arrowPoints.map(p=>({...p}));let index=0,best=-1;for(let i=0;i<points.length-1;i++){const d=Math.hypot((points[i+1].x-points[i].x)*l.w,(points[i+1].y-points[i].y)*l.h);if(d>best){best=d;index=i;}}points.splice(index+1,0,{x:(points[index].x+points[index+1].x)/2,y:(points[index].y+points[index+1].y)/2-(points.length===2?18:0)});Object.assign(l,fitThumbnailArrow(project,l,points));l.arrowCurve='smooth';arrowPointIndex=index+1;changed();
     });
-    box.querySelector('[data-arrow-remove-point]')?.addEventListener('click',()=>{if(l.arrowPoints.length<=2)return;checkpoint();const points=l.arrowPoints.map(p=>({...p})),index=arrowPointIndex!==null&&arrowPointIndex<points.length?arrowPointIndex:Math.floor(points.length/2);points.splice(index,1);Object.assign(l,fitThumbnailArrow(project,l,points));arrowPointIndex=null;changed();});
+    box.querySelector('[data-arrow-remove-point]')?.addEventListener('click',()=>{if(l.arrowPoints.length<=(l.type==='mapPath'&&['zone','noFly'].includes(l.mapShape)?3:2))return;checkpoint();const points=l.arrowPoints.map(p=>({...p})),index=arrowPointIndex!==null&&arrowPointIndex<points.length?arrowPointIndex:Math.floor(points.length/2);points.splice(index,1);Object.assign(l,fitThumbnailArrow(project,l,points));arrowPointIndex=null;changed();});
     box.querySelector('[data-arrow-straight]')?.addEventListener('click',()=>{checkpoint();l.arrowPoints=thumbnailArrowDefaults('straight').arrowPoints;l.arrowCurve='straight';arrowPointIndex=null;changed();});
     box.querySelector('[data-arrow-round]')?.addEventListener('click',()=>{
       checkpoint();l.arrowCurve='circular';const points=l.arrowPoints.map(p=>({...p}));
@@ -314,6 +325,7 @@ function renderInspector(){
         if(THUMBNAIL_ELEMENTS[value]?.group==='arrows')Object.assign(object,thumbnailArrowDefaults(value));
       }
       object[field]=value;
+      if(field==='mapShape'&&['zone','noFly'].includes(value)&&object.arrowPoints.length<3)object.arrowPoints.splice(1,0,{x:50,y:15});
       if(object.type==='text'&&field==='color'){object.textFill='solid';const fill=box.querySelector('[data-field="textFill"]');if(fill)fill.value='solid';}
       if(field==='arrowCurve'&&object.arrowPoints)Object.assign(object,fitThumbnailArrow(project,object,object.arrowPoints));
       if(input.type==='range'){const output=input.closest('label')?.querySelector('output');if(output)output.value=displayValue+(input.dataset.unit||'');const proxy=box.querySelector(`[data-proxy-field="${key}"]`);if(proxy)proxy.value=displayValue;}
@@ -330,7 +342,7 @@ function groupInspectorSections(box){
   for(const child of [...box.children]){
     if(child.tagName==='H2'){
       const title=child.textContent,key=(current()?.type||'canvas')+':'+title,section=document.createElement('details'),summary=document.createElement('summary');
-      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text fill','PNG outline','Text effects','Typography','Arrow path','Portrait & cutout','Photo looks','Photo crop','Headline readability'].includes(title);summary.textContent=title;
+      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text fill','PNG outline','Text effects','Typography','Arrow path','Map path','Portrait & cutout','Photo looks','Photo crop','Headline readability'].includes(title);summary.textContent=title;
       body=document.createElement('div');body.className='t-inspector-section-body';section.append(summary,body);child.replaceWith(section);
       section.ontoggle=()=>{if(section.isConnected)inspectorSections.set(key,section.open);};
     }else if(child.classList.contains('t-actions'))body=null;
@@ -347,6 +359,7 @@ function layerAction(action){
   changed();
 }
 function addLayer(type,extra={}){if(project.layers.length>=60){toast('A thumbnail supports up to 60 layers.');return;}if(arrowDrawing)stopArrowTool();checkpoint();const l=thumbnailLayer(type,extra);project.layers.push(l);selected=l.id;setPanelVisibility('properties',true);changed();}
+function addMapLayers(entries){if(!entries.length)return;if(project.layers.length+entries.length>60){toast('There is room for '+(60-project.layers.length)+' more layers. Add map assets individually.');return;}stopArrowTool();checkpoint();const layers=entries.map(({type,extra})=>thumbnailLayer(type,extra));project.layers.push(...layers);selected=layers.at(-1).id;setPanelVisibility('properties',true);changed();prepareThumbnailImages(project).then(draw).catch(()=>toast('An imported map image could not load.'));toast('Added '+layers.length+' map assets.');}
 function applyTemplate(id){
   stopArrowTool();checkpoint();const next=newThumbnailProject(id,project.language||'en');next.width=project.width;next.height=project.height;next.name=project.name;next.fonts=(project.fonts||[]).map(f=>({...f}));
   if(project.background.source.startsWith('data:')){
@@ -502,10 +515,10 @@ $('#tFinishArrowPath').onclick=()=>finishArrowPath();$('#tUndoArrowPath').onclic
 $('#tAddImage').onclick=()=>{imageTarget='layer';$('#tImageFile').click();};
 $('#tAddPortrait').onclick=()=>{imageTarget='portrait';$('#tImageFile').click();};
 $('#tPhotoStart').onclick=()=>{imageTarget='background';$('#tImageFile').click();};
-$('#tElementCategory').innerHTML='<option value="">All elements</option>'+Object.entries(THUMBNAIL_ELEMENT_GROUPS).filter(([key])=>key!=='textures').map(([key,name])=>`<option value="${key}">${name}</option>`).join('');
+$('#tElementCategory').innerHTML='<option value="">All elements</option>'+Object.entries(THUMBNAIL_ELEMENT_GROUPS).filter(([key])=>!['textures','objects'].includes(key)).map(([key,name])=>`<option value="${key}">${name}</option>`).join('');
 function renderElementLibrary(texture=false){
   const search=$(texture?'#tTextureSearch':'#tElementSearch').value.trim().toLowerCase(),category=texture?'textures':$('#tElementCategory').value,grid=$(texture?'#tTextures':'#tElements');
-  const entries=Object.entries(THUMBNAIL_ELEMENTS).filter(([key,s])=>(s.group==='textures')===texture&&(!category||category===s.group)&&(!search||`${key} ${s.name} ${THUMBNAIL_ELEMENT_GROUPS[s.group]}`.toLowerCase().includes(search)));
+  const entries=Object.entries(THUMBNAIL_ELEMENTS).filter(([key,s])=>s.group!=='objects'&&(s.group==='textures')===texture&&(!category||category===s.group)&&(!search||`${key} ${s.name} ${THUMBNAIL_ELEMENT_GROUPS[s.group]}`.toLowerCase().includes(search)));
   grid.innerHTML=entries.length?entries.map(([key,s])=>`<button type="button" data-add-element="${key}" title="Add ${s.name}"><canvas width="160" height="${texture?120:90}" aria-hidden="true"></canvas><span>${s.name}</span></button>`).join(''):`<p class="t-help">No matching ${texture?'textures':'elements'}. Try another search.</p>`;
   grid.querySelectorAll('[data-add-element]').forEach(button=>{
     const key=button.dataset.addElement,spec=THUMBNAIL_ELEMENTS[key],c=button.querySelector('canvas'),context=c.getContext('2d'),l=thumbnailLayer(spec.group==='textures'?'texture':'element',thumbnailElementDefaults(key));
@@ -518,6 +531,7 @@ function renderElementLibrary(texture=false){
   });
 }
 $('#tElementSearch').oninput=()=>renderElementLibrary();$('#tElementCategory').onchange=()=>renderElementLibrary();$('#tTextureSearch').oninput=()=>renderElementLibrary(true);
+const mapLibrary=installThumbnailMapLibrary({getProject:()=>project,addLayer:(type,extra)=>{addLayer(type,extra);if(type==='image')prepareThumbnailImages(project).then(draw).catch(()=>toast('The map image could not load.'));},addLayers:addMapLayers,toast});
 function setPanelVisibility(name,visible){
   $('.t-workspace').classList.toggle(name+'-collapsed',!visible);
   const button=$(name==='library'?'#tToggleLibrary':'#tToggleProperties'),label=(visible?(name==='library'?'Collapse':'Hide'):(name==='library'?'Expand':'Show'))+' '+(name==='library'?'library':'properties');
@@ -529,8 +543,9 @@ function openLibrary(tab,focus=false){
   $$('[data-library-panel]').forEach(panel=>panel.hidden=panel.dataset.libraryPanel!==tab);
   $('.t-library-body').scrollTop=libraryScroll.get(tab)||0;
   if(tab==='elements'||tab==='textures')renderElementLibrary(tab==='textures');
+  if(tab==='maps')mapLibrary.open();
 }
-const tabIcons={design:'scene',text:'text',photos:'snapshot',elements:'shape',textures:'texture',layers:'layers'};
+const tabIcons={design:'scene',text:'text',photos:'snapshot',maps:'map',elements:'shape',textures:'texture',layers:'layers'};
 $$('[data-library-tab]').forEach(button=>{
   button.insertAdjacentHTML('afterbegin',icon(tabIcons[button.dataset.libraryTab]));button.onclick=()=>openLibrary(button.dataset.libraryTab);
   button.onkeydown=e=>{

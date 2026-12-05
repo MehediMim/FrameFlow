@@ -101,7 +101,8 @@ const items = () => {
 function displayItems(){
   const all=[...proj.shots,...proj.actions],rank=new Map(all.map((a,i)=>[a.id,a.createdOrder??i+1]));
   const groups=proj.actions.filter(a=>a.type==='group'),members=new Set(groups.flatMap(g=>g.memberIds));
-  return all.filter(a=>!members.has(a.id)).sort((a,b)=>rank.get(b.id)-rank.get(a.id)).flatMap(a=>a.type==='group'?[a,...proj.actions.filter(child=>a.memberIds.includes(child.id)).sort((a,b)=>rank.get(b.id)-rank.get(a.id))]:[a]);
+  const background=a=>a.type==='border'||a.type==='highlight';
+  return all.filter(a=>!members.has(a.id)).sort((a,b)=>Number(background(a))-Number(background(b))||rank.get(b.id)-rank.get(a.id)).flatMap(a=>a.type==='group'?[a,...proj.actions.filter(child=>a.memberIds.includes(child.id)).sort((a,b)=>rank.get(b.id)-rank.get(a.id))]:[a]);
 }
 const nextCreationOrder=()=>Math.max(0,...[...proj.shots,...proj.actions].map((a,i)=>a.createdOrder??i+1))+1;
 function retimeEditorItem(it,start,dur,moveKeys=true){if(it.type==='group')retimeGroup(proj,it,start,dur,moveKeys);else retimeMapItem(it,start,dur,moveKeys);}

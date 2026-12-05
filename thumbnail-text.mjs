@@ -18,7 +18,7 @@ export const THUMBNAIL_TEXT_PRESETS={
   bnSubtitle:{name:'বাংলা · উপশিরোনাম',sample:'যে গল্প আগে শোনেননি',lang:'bn',style:{font:'Hind Siliguri',fontSize:42,weight:600,italic:false,align:'left',color:'#ffffff',lineHeight:1.3,letterSpacing:0,strokeWidth:0,shadow:true,box:false,textCase:'none',underline:false}},
   bnCaption:{name:'বাংলা · ছোট লেখা',sample:'একটি বিশেষ প্রতিবেদন',lang:'bn',style:{font:'Kalpurush',fontSize:32,weight:400,italic:false,align:'left',color:'#ffffff',lineHeight:1.35,letterSpacing:0,strokeWidth:0,shadow:false,box:true,boxColor:'#141519',boxOpacity:.8,boxPadding:12,textCase:'none',underline:false}},
 };
-for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS))if(preset.lang==='bn')preset.style={warp:'none',textFill:'solid',depth3d:false,textWear:0,skewX:0,skewY:0,flipX:false,flipY:false,...preset.style};
+for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS))if(preset.lang==='bn')preset.style={warp:'none',textFill:'solid',depth3d:false,textWear:0,skewX:0,skewY:0,textScaleX:1,textScaleY:1,flipX:false,flipY:false,...preset.style};
 const segmenter=new Intl.Segmenter('bn',{granularity:'grapheme'});
 export const thumbnailDisplayText=l=>l.textCase==='upper'?l.text.toUpperCase():l.textCase==='lower'?l.text.toLowerCase():l.text;
 /** Offsets refer to the original displayed string, including wrapped spaces. */

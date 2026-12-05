@@ -34,11 +34,13 @@ import { THUMBNAIL_TEXT_PRESETS } from './thumbnail-text.mjs';
 import { THUMBNAIL_BANGLA_COPY } from './thumbnail-localization.mjs';
 import { validateThumbnailImageEffects } from './thumbnail-image-effects.mjs';
 import { validateThumbnailFonts } from './thumbnail-fonts.mjs';
+import { thumbnailArrowDefaults,validateThumbnailArrow } from './thumbnail-arrows.mjs';
+import { validateThumbnailObjectEffects } from './thumbnail-object-effects.mjs';
 const uid=()=>globalThis.crypto.randomUUID();
 export function thumbnailLayer(type,extra={}){
   const base={id:uid(),type,name:{text:'Text',image:'Image',rect:'Panel',circle:'Circle',arrow:'Arrow',element:'Element',texture:'Texture'}[type],x:50,y:50,w:60,h:24,rotation:0,opacity:1,visible:true};
   const defaults=type==='text'?{text:'Your headline',font:'Arial',fontSize:80,weight:800,color:'#ffffff',stroke:'#111b19',strokeWidth:0,shadow:true,align:'left',italic:false}:type==='image'?{source:'',fit:'cover',stroke:'#ffffff',strokeWidth:0,focusX:50,focusY:50,zoom:1,brightness:1,contrast:1,saturation:1}:{fill:'#24282b',stroke:'#ffffff',strokeWidth:0};
-  return {...base,...defaults,...(['element','texture'].includes(type)?thumbnailElementDefaults(extra.element??(type==='texture'?'grain':'dry-brush')):{}),...extra};
+  return {...base,...defaults,...(type==='arrow'?thumbnailArrowDefaults('straight'):{}),...(['element','texture'].includes(type)?thumbnailElementDefaults(extra.element??(type==='texture'?'grain':'dry-brush')):{}),...extra,...(Array.isArray(extra.arrowPoints)?{arrowPoints:extra.arrowPoints.map(p=>({...p}))}:{})};
 }
 export function newThumbnailProject(template='banglaHistory',language){
   const p={kind:'frameflow-thumbnail',version:1,name:'Untitled thumbnail',width:1280,height:720,background:{color:'#181b1d',endColor:'#181b1d',gradient:false,source:template==='blank'?'':THUMBNAIL_PHOTOS.city,dim:0,focusX:50,focusY:50,zoom:1,brightness:1,contrast:1,saturation:1,scrim:template==='blank'?'none':'bottom',scrimOpacity:.7},layers:[]};
@@ -168,7 +170,8 @@ export function newThumbnailProject(template='banglaHistory',language){
   }
   return p;
 }
-export function copyThumbnailProject(p){return {...p,...(p.fonts?{fonts:p.fonts.map(font=>({...font}))}:{}),background:{...p.background},layers:p.layers.map(layer=>({...layer}))};}
+export const copyThumbnailLayer=l=>({...l,...(Array.isArray(l.arrowPoints)?{arrowPoints:l.arrowPoints.map(p=>({...p}))}:{})});
+export function copyThumbnailProject(p){return {...p,...(p.fonts?{fonts:p.fonts.map(font=>({...font}))}:{}),background:{...p.background},layers:p.layers.map(copyThumbnailLayer)};}
 export function thumbnailLayerBox(p,l){return{x:l.x/100*p.width,y:l.y/100*p.height,w:l.w/100*p.width,h:l.h/100*p.height};}
 export function hitThumbnailLayer(p,x,y){
   for(const l of [...p.layers].reverse()){
@@ -195,6 +198,7 @@ export function validateThumbnailProject(p){
     if(l.locked!==undefined&&typeof l.locked!=='boolean')throw Error('Invalid layer lock.');
     if(!number(l.x,-100,200)||!number(l.y,-100,200)||!number(l.w,1,300)||!number(l.h,1,300)||!number(l.rotation,-180,180)||!number(l.opacity,0,1)||typeof l.visible!=='boolean')throw Error('Invalid layer position or size.');
     if(!color(l.stroke)||!number(l.strokeWidth,0,30))throw Error('Invalid layer outline.');
+    validateThumbnailObjectEffects(l);if(l.type==='arrow'||l.arrowPoints!==undefined)validateThumbnailArrow(l);
     if(l.type==='text'){
       validateThumbnailTextEffects(l);
       if(typeof l.text!=='string'||l.text.length>500||typeof l.font!=='string'||l.font.length>60||!number(l.fontSize,8,400)||![400,600,700,800].includes(l.weight)||!color(l.color)||!['left','center','right'].includes(l.align)||typeof l.shadow!=='boolean'||typeof l.italic!=='boolean')throw Error('Invalid thumbnail text.');

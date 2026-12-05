@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Thumbnail Studio — FrameFlow</title>
   <meta name="description" content="Create photographic thumbnails with editable text, elements, and textures.">
-  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css?v=bangla-collage-1">
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="design-tokens.css"><link rel="stylesheet" href="thumbnail-studio.css?v=text-shear-1">
 </head>
 <body class="thumbnail-studio">
   <header class="t-header">
@@ -54,6 +54,7 @@
           <div class="t-panel-heading"><span class="t-eyebrow">Point. Mark. Highlight.</span><h1>Elements</h1><p>Brush marks, arrows, documentary details, vintage frames and dark shades.</p></div>
           <label class="t-search-label"><span class="t-sr-only">Find an element</span><input id="tElementSearch" type="search" placeholder="Search elements"></label>
           <label class="t-sr-only" for="tElementCategory">Element category</label><select id="tElementCategory"></select>
+          <button id="tDrawArrow" class="t-full" aria-pressed="false">Draw arrow path</button><p class="t-help">Click points along your path, then press Enter or double-click to finish. Or drag freehand. Drag the finished arrow's points to reshape it.</p>
           <div id="tElements" class="t-element-grid"></div>
           <details class="t-annotations"><summary>Basic shapes</summary><div class="t-add"><button id="tAddRect">Panel</button><button id="tAddCircle">Circle</button><button id="tAddArrow">Arrow</button></div></details>
         </section>
@@ -77,7 +78,8 @@
         <span id="tSaveState" role="status">Opening workspace…</span>
         <button id="tToggleProperties" class="t-icon-button" aria-label="Hide properties" aria-expanded="true" title="Hide properties"></button>
       </div>
-      <div class="t-stage" id="tStage" data-tool="select"><div class="t-stage-surface"><div class="t-canvas-wrap"><canvas id="tCanvas" width="1280" height="720" aria-label="Thumbnail canvas"></canvas><canvas id="tOverlay" width="1280" height="720" aria-label="Select, move, or resize a layer" tabindex="0"></canvas></div></div></div>
+      <div id="tArrowPathBar" class="t-arrow-path-bar" role="group" aria-label="Draw arrow path" hidden><span id="tArrowPathCount">Click to draw a path</span><label><span class="t-sr-only">Path shape</span><select id="tArrowPathCurve" aria-label="Path shape"></select></label><button id="tUndoArrowPath" type="button" disabled>Undo point</button><button id="tFinishArrowPath" type="button" disabled>Finish arrow</button><button id="tCancelArrowPath" type="button">Cancel</button></div>
+      <div class="t-stage" id="tStage" data-tool="select"><div class="t-stage-surface"><div class="t-canvas-wrap"><canvas id="tCanvas" width="1280" height="720" aria-label="Thumbnail canvas"></canvas><canvas id="tOverlay" width="1280" height="720" aria-label="Select, move, resize, rotate, or edit arrow points" tabindex="0"></canvas></div></div></div>
       <div class="t-preview-footer">
         <div class="t-view-tools" role="group" aria-label="Canvas tools"><button id="tSelectTool" class="t-icon-button" data-viewport-tool="select" aria-label="Select tool (V)" aria-pressed="true" title="Select (V)"></button><button id="tHandTool" class="t-icon-button" data-viewport-tool="hand" aria-label="Hand tool (H)" aria-pressed="false" title="Pan (H or hold Space)"></button></div>
         <div class="t-zoom" role="group" aria-label="Canvas zoom"><button id="tZoomOut" aria-label="Zoom out" title="Zoom out">−</button><label class="t-zoom-value"><input id="tZoomValue" aria-label="Canvas zoom percentage" type="number" min="10" max="400" step="5" value="100"><span>%</span></label><button id="tZoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="tZoomFit" aria-pressed="true" title="Fit canvas (Ctrl/Cmd 0)">Fit</button><button id="tZoomActual" title="Actual size (Ctrl/Cmd 1)">100%</button></div>
@@ -93,6 +95,6 @@
   </main>
   <div id="tToast" role="status" hidden></div>
   <input type="file" id="tImageFile" accept="image/*,.svg" hidden><input type="file" id="tProjectFile" accept=".json,application/json" hidden><input type="file" id="tFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
-  <script type="module" src="thumbnail-studio.mjs?v=bangla-collage-1"></script>
+  <script type="module" src="thumbnail-studio.mjs?v=text-shear-1"></script>
 </body>
 </html>

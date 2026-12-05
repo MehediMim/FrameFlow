@@ -3,6 +3,8 @@ import { thumbnailLayerBox } from './thumbnail-project.mjs';
 import { drawThumbnailElement,drawThumbnailTexture } from './thumbnail-elements.mjs';
 import { drawThumbnailPhotoOverlays } from './thumbnail-photo-effects.mjs';
 import { hasThumbnailImageEffects,drawThumbnailImageEffects } from './thumbnail-image-effects.mjs';
+import { drawThumbnailArrow } from './thumbnail-arrows.mjs';
+import { hasThumbnailObjectEffects,drawThumbnailObjectEffects } from './thumbnail-object-effects.mjs';
 const images=new Map();
 export function thumbnailImage(source){
   if(!source)return null;
@@ -43,15 +45,19 @@ export function drawThumbnail(ctx,p){
       const image=thumbnailImage(l.source),paint=context=>fitImage(context,image,x,y,b.w,b.h,l.fit,l,u);
       if(image?.complete&&image.naturalWidth){if(hasThumbnailImageEffects(l))drawThumbnailImageEffects(ctx,l,b,u,paint);else paint(ctx);}
       if(l.strokeWidth)ctx.strokeRect(x,y,b.w,b.h);
-    }else if(l.type==='element')drawThumbnailElement(ctx,l,b);
-    else if(l.type==='texture')drawThumbnailTexture(ctx,l,b,u);
+    }else if(l.type==='texture')drawThumbnailTexture(ctx,l,b,u);
     else{
+      const paint=ctx=>{
+      if(l.type==='element'){drawThumbnailElement(ctx,l,b,u);return;}
+      if(l.type==='arrow'&&l.arrowPoints){drawThumbnailArrow(ctx,l,b,u);return;}
       ctx.beginPath();
       if(l.type==='circle')ctx.ellipse(0,0,b.w/2,b.h/2,0,0,Math.PI*2);
       else if(l.type==='arrow'){
         for(const [i,point] of [[x,-b.h*.2],[b.w*.12,-b.h*.2],[b.w*.12,y],[b.w/2,0],[b.w*.12,b.h/2],[b.w*.12,b.h*.2],[x,b.h*.2]].entries())i?ctx.lineTo(...point):ctx.moveTo(...point);ctx.closePath();
       }else ctx.rect(x,y,b.w,b.h);
       if(l.fill!=='transparent'){ctx.fillStyle=l.fill;ctx.fill();}if(l.strokeWidth)ctx.stroke();
+      };
+      if(hasThumbnailObjectEffects(l)||l.arrowPoints)drawThumbnailObjectEffects(ctx,l,b,u,paint);else paint(ctx);
     }
     ctx.restore();
   }

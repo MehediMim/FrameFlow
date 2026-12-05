@@ -96,7 +96,7 @@ try {
   const drag=async(a,b)=>{await mouse('mousePressed',a);await mouse('mouseMoved',b);await mouse('mouseReleased',b);await settle();};
   const beforeNavigation=await evaluate(`document.querySelector('#tCanvas').toDataURL()`);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.t-library')).backgroundColor`),'rgb(28, 30, 33)','sidebars use the neutral studio palette');
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),52);assert.equal(await evaluate(`document.querySelector('#tTextureLibrary').hidden`),true);
   assert.equal(await evaluate(`document.querySelector('#tElementCategory option[value="textures"]')===null`),true,'textures are not mixed into element categories');
   await click('#tTexturesButton');assert.equal(await evaluate(`document.querySelectorAll('#tTextures [data-add-element]').length`),14);assert.equal(await evaluate(`document.querySelector('#tElementLibrary').hidden`),true);
   await writeFile(join(tmpdir(),'frameflow-thumbnail-textures-ui.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
@@ -179,9 +179,19 @@ try {
   await click('#tUndo');await settle();await click(`[data-select="${textId}"]`);
   await click('[data-text-effect="sunset"]');await settle();assert.equal((await stored()).layers.find(l=>l.id===textId).textFill,'linear');assert.equal((await stored()).layers.find(l=>l.id===textId).text,rotationProject.layers.find(l=>l.id===textId).text,'effect presets preserve editable wording');
   await click('[data-open-text-section="Text fill"]');await change('[data-field="textFill"]','radial');await change('[data-field="gradientStart"]','#fff3a2');await change('[data-field="gradientEnd"]','#e63883');await change('[data-field="gradientMiddle"]',true);await change('[data-field="gradientMid"]','#ff9f43');
-  await click('[data-open-text-section="Warp & rotation"]');await change('[data-field="warp"]','flag');await change('[data-field="warpAmount"]',55);await change('[data-field="skewX"]',12);await change('[data-field="skewY"]',-6);await change('[data-field="flipX"]',true);
+  await click('[data-open-text-section="Warp & rotation"]');await change('[data-field="warp"]','flag');await change('[data-field="warpAmount"]',55);
   await click('[data-open-text-section="3D depth"]');await change('[data-field="depth3d"]',true);await change('[data-field="depth"]',28);await change('[data-field="depthAngle"]',35);await change('[data-field="depthColor"]','#283950');await settle();
-  const effectsProject=await stored(),effectText=effectsProject.layers.find(l=>l.id===textId);assert.equal(effectText.warp,'flag');assert.equal(effectText.depth,28);assert.equal(effectText.skewX,12);assert.equal(effectText.gradientMiddle,true);
+  await click('[data-open-text-section="Skew, shear & stretch"]');
+  assert.equal(await evaluate(`document.querySelector('[data-field="skewX"]').closest('details').open`),true,'Skew / shear opens the dedicated transform controls');
+  const beforeShear=await stored();await click('[data-text-shear="poster"]');await settle();
+  const posterShear=await stored(),expectedShear=structuredClone(beforeShear);Object.assign(expectedShear.layers.find(l=>l.id===textId),{skewX:-14,skewY:-6,textScaleX:1.12,textScaleY:1.1});assert.deepEqual(posterShear,expectedShear,'shear preset preserves wording, typography, rotation, warp, gradient and 3D');
+  await click('#tUndo');await settle();assert.deepEqual(await stored(),beforeShear,'a shear preset is one undo step');await click('#tRedo');await settle();assert.deepEqual(await stored(),posterShear);await click(`[data-select="${textId}"]`);
+  await click('[data-text-shear="reset"]');await settle();const upright=structuredClone(posterShear);Object.assign(upright.layers.find(l=>l.id===textId),{skewX:0,skewY:0,textScaleX:1,textScaleY:1});assert.deepEqual(await stored(),upright,'upright reset preserves the other effects');
+  await evaluate(`(()=>{const r=document.querySelector('[data-field="textScaleX"]');for(const value of [110,120,135]){r.value=value;r.dispatchEvent(new Event('input',{bubbles:true}));}r.dispatchEvent(new Event('change',{bubbles:true}));})()`);await settle();
+  const stretched=await stored();assert.equal(stretched.layers.find(l=>l.id===textId).textScaleX,1.35);assert.equal(await evaluate(`Number(document.querySelector('[data-proxy-field="textScaleX"]').value)`),135,'live slider synchronizes its precise percent value');
+  await click('#tUndo');await settle();assert.deepEqual(await stored(),upright,'a live stretch gesture is one undo step');await click('#tRedo');await settle();assert.deepEqual(await stored(),stretched);await click(`[data-select="${textId}"]`);
+  await change('[data-proxy-field="textScaleY"]',125);await change('[data-proxy-field="skewX"]',12);await change('[data-field="skewY"]',-6);await change('[data-field="flipX"]',true);await settle();
+  const effectsProject=await stored(),effectText=effectsProject.layers.find(l=>l.id===textId);assert.equal(effectText.warp,'flag');assert.equal(effectText.depth,28);assert.equal(effectText.skewX,12);assert.equal(effectText.gradientMiddle,true);assert.equal(effectText.textScaleX,1.35);assert.equal(effectText.textScaleY,1.25);assert.equal(await evaluate(`Number(document.querySelector('[data-field="textScaleY"]').value)`),125,'precise value updates the slider');
   await click('[data-edit-canvas]');assert.ok(await evaluate(`document.querySelector('#tTextEditHint').textContent.includes('effects')`),'source text remains directly editable while effects are active');await click('#tTextCancel');await settle();assert.deepEqual(await stored(),effectsProject);
   await writeFile(join(tmpdir(),'frameflow-thumbnail-text-effects-ui.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   const effectRendering=await evaluate(`(async()=>{
@@ -189,13 +199,15 @@ try {
     const render=extra=>{const c=document.createElement('canvas');c.width=640;c.height=300;const ctx=c.getContext('2d');ctx.translate(320,150);ctx.globalAlpha=extra.opacity??1;const l=M.thumbnailLayer('text',{text:'বাংলা TYPE',font:'Arial',fontSize:76,align:'center',shadow:false,...extra});ctx.strokeStyle=l.stroke;ctx.lineWidth=l.strokeWidth;T.drawThumbnailText(ctx,l,{w:580,h:230},1);return c;};
     const pixels=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
     const flat=render({}).toDataURL(),keys=['arc','wave','flag','bulge','pinch'],warps=keys.map(warp=>{const c=render({warp,warpAmount:85,strokeWidth:2});let outside=0,ink=0;const d=pixels(c);for(let y=0;y<300;y++)for(let x=0;x<640;x++)if(d[(y*640+x)*4+3]){ink++;if(x<28||x>612||y<33||y>267)outside++;}return{warp,changed:c.toDataURL()!==flat,stable:c.toDataURL()===render({warp,warpAmount:85,strokeWidth:2}).toDataURL(),ink,outside};});
+    const transforms=[{skewX:45,skewY:30},{skewX:-45,skewY:-30},{textScaleX:.5,textScaleY:2},{textScaleX:2,textScaleY:.5},{skewX:18,skewY:-10,textScaleX:1.35,textScaleY:1.25,warp:'flag',depth3d:true,depth:24}],shears=transforms.map(style=>{const c=render(style),d=pixels(c);let ink=0,outside=0;for(let y=0;y<300;y++)for(let x=0;x<640;x++)if(d[(y*640+x)*4+3]){ink++;if(x<28||x>612||y<33||y>267)outside++;}return{changed:c.toDataURL()!==flat,stable:c.toDataURL()===render(style).toDataURL(),ink,outside};});
     const gradient=pixels(render({text:'GRADIENT',textFill:'linear',gradientStart:'#ff0000',gradientEnd:'#0000ff',gradientAngle:0}));let red=0,blue=0;for(let i=0;i<gradient.length;i+=4)if(gradient[i+3]>100){if(gradient[i]>gradient[i+2]*1.5)red++;if(gradient[i+2]>gradient[i]*1.5)blue++;}
     const depth=pixels(render({text:'DEPTH',depth3d:true,depth:30,depthColor:'#ff0000',depthShade:false}));let sides=0;for(let i=0;i<depth.length;i+=4)if(depth[i]>150&&depth[i+1]<50&&depth[i+2]<50&&depth[i+3]>100)sides++;
     const opacity=pixels(render({warp:'arc',depth3d:true,depth:24,opacity:.25})).every((n,i)=>i%4!==3||n<=64);
     const variants=[['Arc',{warp:'arc',warpAmount:80}],['Wave',{warp:'wave',warpAmount:65}],['Flag',{warp:'flag',warpAmount:65}],['Bulge',{warp:'bulge',warpAmount:90}],['Pinch',{warp:'pinch',warpAmount:90}],['Gradient',{textFill:'linear',gradientStart:'#ffe699',gradientEnd:'#ff527e',gradientAngle:90}],['3D depth',{depth3d:true,depth:30,depthColor:'#364d74'}],['Warp + gradient + 3D',{warp:'arc',warpAmount:60,textFill:'linear',gradientStart:'#bcecff',gradientEnd:'#4c8fff',depth3d:true,depth:20,depthColor:'#20365a',skewX:12}]],sheet=document.createElement('canvas');sheet.width=960;sheet.height=800;const sc=sheet.getContext('2d');sc.fillStyle='#1c1e21';sc.fillRect(0,0,960,800);variants.forEach(([name,style],i)=>{const x=i%2*480,y=Math.floor(i/2)*200;sc.drawImage(render({text:'WARP & TYPE',...style}),x,y,480,175);sc.fillStyle='#a7adb7';sc.font='13px Arial';sc.fillText(name,x+22,y+190);});
-    return{warps,red,blue,sides,opacity,sheet:sheet.toDataURL()};
+    return{warps,shears,red,blue,sides,opacity,sheet:sheet.toDataURL()};
   })()`);
   assert.ok(effectRendering.warps.every(w=>w.changed&&w.stable&&w.ink>300&&w.outside===0),JSON.stringify(effectRendering.warps));assert.ok(effectRendering.red>300&&effectRendering.blue>300,'gradient paints both colors into the actual glyphs');assert.ok(effectRendering.sides>100,'3D depth creates visible colored sides');assert.ok(effectRendering.opacity,'combined effects composite once at the layer opacity');
+  assert.ok(effectRendering.shears.every(s=>s.changed&&s.stable&&s.ink>300&&s.outside===0),'shear and independent stretch render visibly, deterministically and within the frame: '+JSON.stringify(effectRendering.shears));
   await writeFile(join(tmpdir(),'frameflow-thumbnail-text-effects.png'),Buffer.from(effectRendering.sheet.split(',')[1],'base64'));
   await click('[data-layer-action="duplicate"]');await settle();const duplicated=await stored();assert.equal(duplicated.layers.length,3);
   await click('#tUndo');await settle();assert.equal((await stored()).layers.length,2);await click('#tRedo');await settle();assert.deepEqual(await stored(),duplicated,'duplicate supports undo and redo');
@@ -246,7 +258,7 @@ try {
   })()`);
   assert.ok(renderedElements.results.every(r=>r.visible&&r.stable),JSON.stringify(renderedElements.results));assert.ok(renderedElements.brushVariation&&renderedElements.grainVariation,'stored variations change the actual ink and texture pixels');assert.ok(renderedElements.opacityCorrect,'overlapping brush fibers respect the opacity of the whole layer');
   await writeFile(join(tmpdir(),'frameflow-thumbnail-elements.png'),Buffer.from(renderedElements.sheet.split(',')[1],'base64'));
-  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),40);
+  await click('#tElementsButton');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),52);
   await change('#tElementCategory','arrows');assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),6);
   await change('#tElementCategory','');await evaluate(`document.querySelector('#tElementSearch').value='question';document.querySelector('#tElementSearch').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.querySelectorAll('#tElements [data-add-element]').length`),1);
@@ -301,6 +313,7 @@ try {
     await click(`[data-add-bangla-style="${key}"]`);await settle();const text=(await stored()).layers.at(-1);assert.match(text.text,/[\u0980-\u09ff]/);assert.equal(text.letterSpacing,0,'Bangla presets preserve connected glyphs');
   }
   await click('[data-add-bangla-style="bnGold"]');await change('[data-field="text"]','রাষ্ট্রশক্তির দ্বন্দ্ব ও স্বাধীনতা');await settle();
+  await click('[data-open-text-section="Skew, shear & stretch"]');await click('[data-text-shear="poster"]');await change('[data-proxy-field="textScaleX"]',135);await change('[data-proxy-field="textScaleY"]',125);await settle();
   const banglaBeforeUpload=await stored();await click('#tUploadFont');await upload('#tFontFile',resolve(workspace,'assets/fonts/bangla/Alkatra[wght].ttf'));await settle();
   await waitFor(`document.querySelector('#tUploadedFonts [data-use-font]')!==null`);await settle();
   assert.equal((await stored()).fonts.length,1);assert.ok((await stored()).fonts[0].source.startsWith('data:font/ttf;base64,'),'custom font bytes are embedded in the project');
@@ -330,7 +343,7 @@ try {
     await writeFile(join(tmpdir(),`frameflow-thumbnail-${width}.png`),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   }
   assert.deepEqual(errors,[],'thumbnail editing has no runtime errors');
-  console.log('Thumbnail Studio: text warps, gradients, 3D depth, rotation handle and snapping, zoomed editing, responsive layout, undo, persistence and exact PNG/JPEG exports passed');
+  console.log('Thumbnail Studio: skew, shear, stretch, Bangla text, warps, gradients, 3D depth, rotation, undo, persistence and exact PNG/JPEG exports passed');
 } finally {
   ws?.close(); chrome.kill(); server.closeAllConnections(); server.close();
   await new Promise(r => chrome.exitCode !== null ? r() : chrome.once('exit', r));

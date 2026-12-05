@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { wrapThumbnailText,thumbnailHighlights,thumbnailDisplayText,thumbnailContrastColor,layoutThumbnailText,THUMBNAIL_TEXT_PRESETS } from '../thumbnail-text.mjs';
 import { newThumbnailProject,thumbnailLayer,validateThumbnailProject } from '../thumbnail-project.mjs';
-import { THUMBNAIL_TEXT_EFFECT_PRESETS,thumbnailWarpProfile } from '../thumbnail-text-effects.mjs';
+import { THUMBNAIL_TEXT_EFFECT_PRESETS,THUMBNAIL_TEXT_SHEAR_PRESETS,thumbnailTextTransform,thumbnailWarpProfile } from '../thumbnail-text-effects.mjs';
 
 const wrapped=wrapThumbnailText(s=>s.length,'A red fox jumps',6);
 assert.deepEqual(wrapped,[{text:'A red',start:0},{text:'fox',start:6},{text:'jumps',start:10}],'wrapping retains source offsets for word styling');
@@ -37,3 +37,13 @@ for(const type of ['arc','wave','flag','bulge','pinch'])for(const amount of [-10
   const profile=thumbnailWarpProfile(type,amount,i/100);assert.ok(Number.isFinite(profile.offset)&&profile.scale>=.34&&profile.scale<=1.66,'warp remains bounded and never folds the text');
 }
 console.log('Thumbnail typography: Unicode wrapping, phrase highlights, auto-fit, effect presets, warp bounds and validation passed');
+for(const preset of Object.values(THUMBNAIL_TEXT_SHEAR_PRESETS)){
+  const project=newThumbnailProject('blank');project.layers=[thumbnailLayer('text',{text:'রাষ্ট্রশক্তির গল্প',...preset.style})];assert.deepEqual(validateThumbnailProject(JSON.parse(JSON.stringify(project))),project);
+}
+for(const scale of [0,NaN,Infinity,.49,2.01])for(const key of ['textScaleX','textScaleY']){const project=newThumbnailProject('blank');project.layers=[thumbnailLayer('text',{[key]:scale})];assert.throws(()=>validateThumbnailProject(project));}
+for(const skewX of [-45,0,45])for(const skewY of [-30,0,30])for(const textScaleX of [.5,1,2])for(const textScaleY of [.5,1,2]){
+  const m=thumbnailTextTransform({skewX,skewY,textScaleX,textScaleY},600,150,{w:640,h:260});
+  assert.ok(m.a*m.d-m.b*m.c>0,'combined shear and stretch do not fold or collapse text');
+  for(const x of [-300,300])for(const y of [-75,75])assert.ok(Math.abs((m.a*x+m.c*y)*m.fit)<=320+1e-7&&Math.abs((m.b*x+m.d*y)*m.fit)<=130+1e-7,'transformed text stays within its frame');
+}
+console.log('Text shear presets, Bangla roundtrips, independent stretch, valid bounds and non-collapsing transforms passed');

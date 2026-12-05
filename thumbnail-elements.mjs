@@ -1,5 +1,6 @@
 import { drawThumbnailShade } from './thumbnail-photo-effects.mjs';
-export const THUMBNAIL_ELEMENT_GROUPS={brush:'Brush & paint',arrows:'Arrows',highlights:'Highlights',symbols:'Symbols',editorial:'Retro & documentary',collage:'Evidence & collage',shades:'Dark shades',textures:'Textures'};
+import { thumbnailArrowDefaults,drawThumbnailArrow } from './thumbnail-arrows.mjs';
+export const THUMBNAIL_ELEMENT_GROUPS={brush:'Brush & paint',arrows:'Arrows',objects:'Objects & badges',highlights:'Highlights',symbols:'Symbols',editorial:'Retro & documentary',collage:'Evidence & collage',shades:'Dark shades',textures:'Textures'};
 export const THUMBNAIL_ELEMENTS={
   'dry-brush':{name:'Dry brush',group:'brush',w:48,h:17,color:'#ede4cc'},
   'paint-swipe':{name:'Paint swipe',group:'brush',w:42,h:20,color:'#efe4cd'},
@@ -11,6 +12,18 @@ export const THUMBNAIL_ELEMENTS={
   'zigzag-arrow':{name:'Zigzag arrow',group:'arrows',w:30,h:26,color:'#f7e3ab'},
   'swoosh-arrow':{name:'Swoosh arrow',group:'arrows',w:32,h:24,color:'#f7e3ab'},
   'double-arrow':{name:'Double-ended arrow',group:'arrows',w:34,h:21,color:'#f7e3ab'},
+  'star-badge':{name:'Five-point star',group:'objects',w:22,h:37,color:'#ffd34e'},
+  'seal-badge':{name:'Seal badge',group:'objects',w:24,h:40,color:'#e8bc62'},
+  'heart':{name:'Heart',group:'objects',w:22,h:34,color:'#ec5365'},
+  'speech-bubble':{name:'Speech bubble',group:'objects',w:33,h:35,color:'#f4e6c7'},
+  'thought-bubble':{name:'Thought bubble',group:'objects',w:30,h:38,color:'#f4e6c7'},
+  'location-marker':{name:'Location marker',group:'objects',w:15,h:36,color:'#e65142'},
+  'target':{name:'Target crosshair',group:'objects',w:23,h:40,color:'#f3d167'},
+  'camera':{name:'Camera',group:'objects',w:29,h:34,color:'#cbd8df'},
+  'magnifier':{name:'Magnifying glass',group:'objects',w:23,h:41,color:'#f1d796'},
+  'compass':{name:'Compass rose',group:'objects',w:24,h:42,color:'#e7cd91'},
+  'crown':{name:'Crown',group:'objects',w:29,h:30,color:'#ffd45d'},
+  'shield':{name:'Shield',group:'objects',w:23,h:42,color:'#a6c9cd'},
   'rough-circle':{name:'Hand-drawn circle',group:'highlights',w:25,h:42,color:'#f4d26c'},
   'underline-stroke':{name:'Scribble underline',group:'highlights',w:40,h:10,color:'#f4d26c'},
   'double-underline':{name:'Double underline',group:'highlights',w:40,h:12,color:'#f4d26c'},
@@ -61,7 +74,7 @@ export function thumbnailRandom(seed){let value=seed>>>0;return()=>{value=(Math.
 export function thumbnailElementDefaults(key){
   const spec=Object.hasOwn(THUMBNAIL_ELEMENTS,key)&&THUMBNAIL_ELEMENTS[key];if(!spec)throw Error('Choose an element from the library.');
   const texture=spec.group==='textures';
-  return{element:key,name:spec.name,w:spec.w,h:spec.h,fill:spec.color,opacity:spec.opacity??1,seed:217,elementWeight:1,roughness:.6,flipX:false,flipY:false,locked:texture||spec.group==='shades',...(texture?{blendMode:spec.blend,textureScale:1,textureDensity:.45}:{})};
+  return{element:key,name:spec.name,w:spec.w,h:spec.h,fill:spec.color,opacity:spec.opacity??1,seed:217,elementWeight:1,roughness:.6,flipX:false,flipY:false,locked:texture||spec.group==='shades',...(texture?{blendMode:spec.blend,textureScale:1,textureDensity:.45}:{}),...(spec.group==='arrows'?thumbnailArrowDefaults(key):{})};
 }
 export function validateThumbnailElement(l){
   const spec=Object.hasOwn(THUMBNAIL_ELEMENTS,l.element)&&THUMBNAIL_ELEMENTS[l.element],number=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -73,7 +86,8 @@ export function validateThumbnailElement(l){
 function arrowHead(ctx,x,y,angle,length){ctx.moveTo(x-Math.cos(angle-.55)*length,y-Math.sin(angle-.55)*length);ctx.lineTo(x,y);ctx.lineTo(x-Math.cos(angle+.55)*length,y-Math.sin(angle+.55)*length);}
 /** Composite ink once so overlapping bristles respect the layer's opacity. */
 const marks=new Map();let markPixels=0;
-export function drawThumbnailElement(ctx,l,b){
+export function drawThumbnailElement(ctx,l,b,unit=1){
+  if(l.arrowPoints){drawThumbnailArrow(ctx,l,b,unit);return;}
   const scale=Math.min(1,4096/Math.max(b.w,b.h),Math.sqrt(2e6/(b.w*b.h))),w=Math.max(1,Math.ceil(b.w*scale)),h=Math.max(1,Math.ceil(b.h*scale));
   const key=[l.element,l.seed,l.fill,l.elementWeight,l.roughness,l.flipX,l.flipY,w,h].join(':');
   let mark=marks.get(key);
@@ -90,7 +104,29 @@ function drawInk(ctx,l,b){
   const p=(x,y)=>[x*w,y*h],ink=l.fill,baseAlpha=ctx.globalAlpha;
   ctx.save();ctx.translate(-w/2,-h/2);ctx.scale(l.flipX?-1:1,l.flipY?-1:1);if(l.flipX)ctx.translate(-w,0);if(l.flipY)ctx.translate(0,-h);
   ctx.fillStyle=ink;ctx.strokeStyle=ink;ctx.lineCap='round';ctx.lineJoin='round';
-  if(key==='red-string'){
+  if(key==='star-badge'||key==='seal-badge'||key==='compass'){
+    const count=key==='seal-badge'?24:key==='compass'?8:10;ctx.beginPath();
+    for(let i=0;i<count;i++){const a=i/count*Math.PI*2-Math.PI/2,r=i%2?(key==='seal-badge'?.39:key==='compass'?.13:.2):.46;i?ctx.lineTo(...p(.5+Math.cos(a)*r,.5+Math.sin(a)*r)):ctx.moveTo(...p(.5+Math.cos(a)*r,.5+Math.sin(a)*r));}ctx.closePath();ctx.fill();
+    if(key==='seal-badge'){ctx.lineWidth=Math.min(w,h)*.025;ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*.32,h*.32,0,0,Math.PI*2);ctx.stroke();}
+  }else if(key==='heart'){
+    ctx.beginPath();ctx.moveTo(...p(.5,.94));ctx.bezierCurveTo(...p(-.25,.45),...p(.14,-.18),...p(.5,.22));ctx.bezierCurveTo(...p(.86,-.18),...p(1.25,.45),...p(.5,.94));ctx.closePath();ctx.fill();
+  }else if(key==='speech-bubble'||key==='thought-bubble'){
+    ctx.beginPath();ctx.ellipse(w*.5,h*.39,w*.46,h*.34,0,0,Math.PI*2);ctx.fill();
+    if(key==='speech-bubble'){ctx.beginPath();ctx.moveTo(...p(.2,.55));ctx.lineTo(...p(.14,.94));ctx.lineTo(...p(.46,.65));ctx.closePath();ctx.fill();}
+    else for(const [x,y,r]of [[.25,.77,.09],[.12,.94,.045]]){ctx.beginPath();ctx.ellipse(x*w,y*h,r*w,r*h,0,0,Math.PI*2);ctx.fill();}
+  }else if(key==='location-marker'){
+    ctx.beginPath();ctx.moveTo(...p(.5,.97));ctx.bezierCurveTo(...p(.4,.7),...p(.04,.5),...p(.04,.3));ctx.bezierCurveTo(...p(.04,-.05),...p(.96,-.05),...p(.96,.3));ctx.bezierCurveTo(...p(.96,.5),...p(.6,.7),...p(.5,.97));ctx.closePath();ctx.fill();ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.ellipse(w*.5,h*.29,w*.18,h*.14,0,0,Math.PI*2);ctx.fill();
+  }else if(key==='target'){
+    ctx.lineWidth=Math.max(1,Math.min(w,h)*.035*weight);for(const r of [.2,.38]){ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*r,h*r,0,0,Math.PI*2);ctx.stroke();}ctx.beginPath();for(const [a,b]of [[[.5,.02],[.5,.3]],[[.5,.7],[.5,.98]],[[.02,.5],[.3,.5]],[[.7,.5],[.98,.5]]]){ctx.moveTo(...p(...a));ctx.lineTo(...p(...b));}ctx.stroke();
+  }else if(key==='camera'){
+    ctx.beginPath();ctx.roundRect(w*.05,h*.22,w*.9,h*.66,Math.min(w,h)*.08);ctx.fill();ctx.fillRect(w*.18,h*.08,w*.3,h*.25);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.ellipse(w*.55,h*.54,w*.22,h*.25,0,0,Math.PI*2);ctx.fill();
+  }else if(key==='magnifier'){
+    ctx.lineWidth=Math.max(1,Math.min(w,h)*.09*weight);ctx.beginPath();ctx.ellipse(w*.4,h*.36,w*.3,h*.29,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(...p(.63,.61));ctx.lineTo(...p(.93,.94));ctx.stroke();
+  }else if(key==='crown'){
+    ctx.beginPath();for(const [i,point]of [[.08,.2],[.32,.48],[.5,.03],[.68,.48],[.92,.2],[.83,.85],[.17,.85]].entries())i?ctx.lineTo(...p(...point)):ctx.moveTo(...p(...point));ctx.closePath();ctx.fill();ctx.fillRect(w*.18,h*.91,w*.64,h*.06);
+  }else if(key==='shield'){
+    ctx.beginPath();ctx.moveTo(...p(.5,.03));ctx.lineTo(...p(.94,.2));ctx.bezierCurveTo(...p(.94,.65),...p(.75,.84),...p(.5,.97));ctx.bezierCurveTo(...p(.25,.84),...p(.06,.65),...p(.06,.2));ctx.closePath();ctx.fill();
+  }else if(key==='red-string'){
     ctx.save();ctx.shadowColor='#000000aa';ctx.shadowBlur=3;ctx.shadowOffsetY=3;ctx.lineWidth=Math.max(1,Math.min(w,h)*.035*weight);ctx.beginPath();ctx.moveTo(...p(.04,.3));ctx.quadraticCurveTo(...p(.5,.75),...p(.96,.3));ctx.stroke();
     for(const x of [.04,.96]){ctx.beginPath();ctx.arc(x*w,h*.3,Math.max(3,Math.min(w,h)*.1),0,Math.PI*2);ctx.fill();}ctx.restore();
   }else if(key==='pushpin'){

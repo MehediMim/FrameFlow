@@ -1,9 +1,9 @@
 const externalUrls = value => [...value.matchAll(/url\(([^)]*)\)/gi)].some(m => !m[1].trim().replace(/^['"]|['"]$/g, '').startsWith('#'));
 /** Rasterize uploaded artwork once; saved projects and exports need no external files. */
-export async function importObjectImage(file, max = 1024) {
+export async function importObjectImage(file, max = 1024, {maxFileBytes=15e6,maxDataURLLength=1.9e6} = {}) {
   const svg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
   if (!svg && !/^image\//.test(file.type)) throw Error('Choose an SVG, PNG or other image file.');
-  if (file.size > 15e6) throw Error('That image is larger than 15 MB.');
+  if (file.size > maxFileBytes) throw Error(`Choose an image smaller than ${Math.round(maxFileBytes/1e6)} MB.`);
   let source = file;
   if (svg) {
     const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
@@ -31,11 +31,27 @@ export async function importObjectImage(file, max = 1024) {
   try {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('That image could not be read.')); i.src = url; });
     if (!img.naturalWidth || !img.naturalHeight) throw Error('That image has no visible dimensions.');
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * k)); canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    const out = canvas.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', .88);
-    if (out.length > 1.9e6) throw Error('That image is too detailed. Try a smaller one.');
-    return out;
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), canvas = document.createElement('canvas'),context=canvas.getContext('2d');
+    let width=Math.max(1,Math.round(img.naturalWidth*k)),height=Math.max(1,Math.round(img.naturalHeight*k));
+    const draw=()=>{canvas.width=width;canvas.height=height;context.drawImage(img,0,0,width,height);};
+    draw();
+    const jpeg=/^image\/jpe?g$/i.test(file.type)||!file.type&&/\.jpe?g$/i.test(file.name);
+    let out=canvas.toDataURL(jpeg?'image/jpeg':'image/png',.9);
+    if(out.length<=maxDataURLLength)return out;
+    // Keep compact artwork lossless. For detailed photos, trade encoding size
+    // before resolution; transparent cutouts must never be flattened to JPEG.
+    let transparent=false;
+    if(!jpeg){const pixels=context.getImageData(0,0,width,height).data;for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255){transparent=true;break;}}
+    const format=transparent?'image/webp':'image/jpeg';
+    for(let attempt=0;attempt<12;attempt++){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      for(const quality of [.92,.84,.76]){
+        out=canvas.toDataURL(format,quality);
+        if(out.length<=maxDataURLLength)return out;
+      }
+      const scale=Math.max(.5,Math.min(.85,Math.sqrt(maxDataURLLength/out.length)*.92));
+      width=Math.max(1,Math.floor(width*scale));height=Math.max(1,Math.floor(height*scale));draw();
+    }
+    throw Error('That image could not be prepared. Try saving it as PNG or JPEG and upload it again.');
   } finally { URL.revokeObjectURL(url); }
 }

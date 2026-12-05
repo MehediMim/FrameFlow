@@ -18,7 +18,25 @@ export const THUMBNAIL_TEXT_PRESETS={
   bnSubtitle:{name:'বাংলা · উপশিরোনাম',sample:'যে গল্প আগে শোনেননি',lang:'bn',style:{font:'Hind Siliguri',fontSize:42,weight:600,italic:false,align:'left',color:'#ffffff',lineHeight:1.3,letterSpacing:0,strokeWidth:0,shadow:true,box:false,textCase:'none',underline:false}},
   bnCaption:{name:'বাংলা · ছোট লেখা',sample:'একটি বিশেষ প্রতিবেদন',lang:'bn',style:{font:'Kalpurush',fontSize:32,weight:400,italic:false,align:'left',color:'#ffffff',lineHeight:1.35,letterSpacing:0,strokeWidth:0,shadow:false,box:true,boxColor:'#141519',boxOpacity:.8,boxPadding:12,textCase:'none',underline:false}},
 };
-for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS))if(preset.lang==='bn')preset.style={warp:'none',textFill:'solid',depth3d:false,textWear:0,skewX:0,skewY:0,textScaleX:1,textScaleY:1,flipX:false,flipY:false,...preset.style};
+const displayStyle={...THUMBNAIL_TEXT_PRESETS.headline.style,font:'Impact',fontSize:108,align:'center',stroke:'#15151e',strokeWidth:6,shadowColor:'#000000',shadowOpacity:.85,shadowBlur:10,shadowX:0,shadowY:5};
+const creativeStyles={
+  electric:{name:'Electric neon',sample:'AFTER DARK',style:{color:'#c8ffff',stroke:'#097d93',strokeWidth:3,shadowColor:'#00eaff',shadowBlur:28,shadowY:0}},
+  comic:{name:'Comic pop',sample:'WHAT JUST HAPPENED?',style:{color:'#ffed38',strokeWidth:10,skewX:-10,depth3d:true,depth:9,depthAngle:45,depthColor:'#f1426b',shadowBlur:0}},
+  ice:{name:'Ice chrome',sample:'FROZEN SECRETS',style:{textFill:'linear',color:'#83d7ff',gradientStart:'#ffffff',gradientMid:'#b6eeff',gradientEnd:'#2582bc',gradientMiddle:true,gradientAngle:90,depth3d:true,depth:10,depthAngle:90,depthColor:'#183d72',stroke:'#163452',strokeWidth:4}},
+  candy:{name:'Candy 3D',sample:'SWEET SURPRISE',style:{textFill:'linear',color:'#ff85d3',gradientStart:'#ffe9fa',gradientEnd:'#ed36a9',gradientAngle:90,stroke:'#70166a',strokeWidth:5,depth3d:true,depth:12,depthAngle:60,depthColor:'#8e246e',skewX:-6}},
+  fire:{name:'Fire headline',sample:'THE HEAT IS ON',style:{textFill:'linear',color:'#ff9535',gradientStart:'#fff7ab',gradientEnd:'#ff3d16',gradientAngle:90,stroke:'#46140a',strokeWidth:7,depth3d:true,depth:7,depthAngle:90,depthColor:'#8c210d'}},
+  cinematicTitle:{name:'Cinema title',sample:'THE UNTOLD STORY',style:{font:'Georgia',fontSize:88,weight:700,color:'#f4e0b1',letterSpacing:2,strokeWidth:1,stroke:'#5d4829',shadowBlur:18,shadowY:8}},
+};
+Object.assign(THUMBNAIL_TEXT_PRESETS,Object.fromEntries(Object.entries(creativeStyles).map(([key,p])=>[key,{...p,style:{...displayStyle,...p.style}}])));
+for(const [key,name,sample,font] of [
+  ['electric','বাংলা · নিয়ন','রহস্যের রাত','Anek Bangla'],
+  ['comic','বাংলা · কমিক','এ কী কাণ্ড!','Baloo Da 2'],
+  ['ice','বাংলা · আইস ক্রোম','অজানা রহস্য','Hind Siliguri'],
+  ['candy','বাংলা · ক্যান্ডি 3D','রঙিন স্বপ্ন','Baloo Da 2'],
+  ['fire','বাংলা · আগুন','আগুনের খেলা','Anek Bangla'],
+  ['cinematicTitle','বাংলা · সিনেমা','অজানা অধ্যায়','Noto Serif Bengali'],
+])THUMBNAIL_TEXT_PRESETS['bn'+key[0].toUpperCase()+key.slice(1)]={name,sample,lang:'bn',style:{...displayStyle,...creativeStyles[key].style,font,letterSpacing:0,lineHeight:1.3}};
+for(const preset of Object.values(THUMBNAIL_TEXT_PRESETS))preset.style={warp:'none',textFill:'solid',gradientMiddle:false,depth3d:false,textWear:0,skewX:0,skewY:0,textScaleX:1,textScaleY:1,flipX:false,flipY:false,stroke:'#111b19',shadowColor:'#000000',shadowOpacity:.6,shadowBlur:8,shadowX:0,shadowY:2,...preset.style};
 const segmenter=new Intl.Segmenter('bn',{granularity:'grapheme'});
 export const thumbnailDisplayText=l=>l.textCase==='upper'?l.text.toUpperCase():l.textCase==='lower'?l.text.toLowerCase():l.text;
 /** Offsets refer to the original displayed string, including wrapped spaces. */

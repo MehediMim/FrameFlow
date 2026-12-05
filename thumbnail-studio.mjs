@@ -135,8 +135,20 @@ const check=(field,title,value)=>`<label class="t-chk"><input data-field="${fiel
 const slider=(field,title,value,min,max,unit='')=>`<label class="t-slider-label">${title}<output>${value}${unit}</output><input data-field="${field}" type="range" value="${value}" min="${min}" max="${max}" step="1" data-unit="${unit}"></label>`;
 const transformSlider=(field,title,value,min,max,step,scale=1)=>`<div class="t-transform-label">${title}<div class="t-transform-control"><input data-field="${field}" data-value-scale="${scale}" aria-label="${title}" type="range" value="${value}" min="${min}" max="${max}" step="${step}"><input data-proxy-field="${field}" aria-label="${title} precise value" type="number" value="${value}" min="${min}" max="${max}" step="${step}"></div></div>`;
 const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+function textColorFields(l){
+  const fill=l.textFill||'solid';
+  return '<h2>Text fill</h2>'+color('color','Text color',l.color)
+    +'<p class="t-help">Choose Text color for a solid fill. For multicolor lettering, choose a gradient and edit its colors below.</p>'
+    +options('textFill','Fill style',fill,[['solid','Solid color'],['linear','Linear gradient'],['radial','Radial gradient']])
+    +(fill!=='solid'?'<div class="t-two">'+color('gradientStart','Start color',l.gradientStart||l.color)+color('gradientEnd','End color',l.gradientEnd||'#ff8c69')+'</div>'+check('gradientMiddle','Add a middle color',!!l.gradientMiddle)+(l.gradientMiddle?color('gradientMid','Middle color',l.gradientMid||'#ffffff'):'')+(fill==='linear'?slider('gradientAngle','Gradient angle',l.gradientAngle??90,-180,180,'°'):''):'');
+}
+function paintTextPreset(button,key){
+  const preset=THUMBNAIL_TEXT_PRESETS[key],c=button.querySelector('canvas');if(!c)return;
+  const preview=()=>{if(!c.isConnected)return;const context=c.getContext('2d'),unit=c.width/914,l=thumbnailLayer('text',{...preset.style,text:preset.sample,align:'center'});context.clearRect(0,0,c.width,c.height);context.save();context.translate(c.width/2,c.height/2);context.lineWidth=l.strokeWidth*unit;context.strokeStyle=l.stroke;drawThumbnailText(context,l,{w:c.width-16,h:c.height-12},unit);context.restore();};
+  preview();loadFont(preset.style.font).then(preview);
+}
 function textEffectFields(l){
-  const warp=l.warp||'none',fill=l.textFill||'solid';
+  const warp=l.warp||'none';
   return '<div class="t-effect-links" role="group" aria-label="Text effect controls">'+[['Warp & rotation','Warp'],['Skew, shear & stretch','Skew / shear'],['Text fill','Gradient'],['3D depth','3D']].map(([section,name])=>`<button type="button" data-open-text-section="${section}">${name}</button>`).join('')+'</div>'
     +'<h2>Text effects</h2><div class="t-effect-presets">'+Object.entries(THUMBNAIL_TEXT_EFFECT_PRESETS).map(([key,p])=>`<button type="button" data-text-effect="${key}"><span class="t-effect-sample t-effect-sample-${key}" aria-hidden="true">Aa</span>${p.name}</button>`).join('')+'</div>'
     +'<h2>Warp & rotation</h2>'+options('warp','Warp shape',warp,Object.entries(THUMBNAIL_TEXT_WARPS))
@@ -148,8 +160,6 @@ function textEffectFields(l){
     +transformSlider('skewX','Horizontal skew / shear (°)',l.skewX??0,-45,45,.1)+transformSlider('skewY','Vertical skew / shear (°)',l.skewY??0,-30,30,.1)
     +transformSlider('textScaleX','Width stretch (%)',Math.round((l.textScaleX??1)*100),50,200,1,.01)+transformSlider('textScaleY','Height stretch (%)',Math.round((l.textScaleY??1)*100),50,200,1,.01)
     +'<div class="t-two">'+check('flipX','Flip horizontally',!!l.flipX)+check('flipY','Flip vertically',!!l.flipY)+'</div><p class="t-help">Slant or stretch the whole word while keeping Bangla lettering connected. These controls combine with rotation, warp, gradients and 3D.</p>'
-    +'<h2>Text fill</h2>'+options('textFill','Fill style',fill,[['solid','Solid color'],['linear','Linear gradient'],['radial','Radial gradient']])
-    +(fill!=='solid'?'<div class="t-two">'+color('gradientStart','Start color',l.gradientStart||l.color)+color('gradientEnd','End color',l.gradientEnd||'#ff8c69')+'</div>'+check('gradientMiddle','Add a middle color',!!l.gradientMiddle)+(l.gradientMiddle?color('gradientMid','Middle color',l.gradientMid||'#ffffff'):'')+(fill==='linear'?slider('gradientAngle','Gradient angle',l.gradientAngle??90,-180,180,'°'):''):'<p class="t-help">Set the solid text color in Typography.</p>')
     +'<h2>3D depth</h2>'+check('depth3d','Extruded 3D text',!!l.depth3d)
     +(l.depth3d?slider('depth','Depth',l.depth??18,0,80)+'<div class="t-two">'+number('depthAngle','Depth direction',l.depthAngle??45,-180,180)+color('depthColor','Side color',l.depthColor||'#253047')+'</div>'+check('depthShade','Shade the sides',l.depthShade!==false):'')
     +'<h2>Distressed print</h2>'+number('textWear','Print wear',l.textWear??0,0,1,.05)+color('textWearColor','Wear ink color',l.textWearColor||'#681916')+number('textWearSeed','Print variation',l.textWearSeed??217,0,999999999)
@@ -197,8 +207,10 @@ function shadeFields(photo,prefix=''){
     +number(prefix+'dim','Overall darkness',photo.dim??0,0,.9,.05)+number(prefix+'vignette','Dark edge vignette',photo.vignette??0,0,1,.05)+number(prefix+'letterbox','Cinematic bars',photo.letterbox??0,0,.2,.01);
 }
 function portraitFields(l){
-  return '<h2>Portrait & cutout</h2>'+options('imageMask','Photo mask',l.imageMask||'none',Object.entries(THUMBNAIL_IMAGE_MASKS))
-    +number('cutoutOutline','Silhouette outline',l.cutoutOutline??0,0,24)+color('cutoutColor','Outline color',l.cutoutColor||'#ffffff')
+  return '<h2>PNG outline</h2><div class="t-effect-links" role="group" aria-label="PNG outline styles">'+[['white','White'],['dark','Dark'],['gold','Gold'],['none','None']].map(([key,name])=>`<button type="button" data-image-outline="${key}">${name}</button>`).join('')+'</div>'
+    +'<div class="t-two">'+number('cutoutOutline','Outline width',l.cutoutOutline??0,0,24)+color('cutoutColor','Outline color',l.cutoutColor||'#ffffff')+'</div>'
+    +'<p class="t-help">Follows the visible edges of a transparent PNG. Set the width to 0 to remove the outline.</p>'
+    +'<h2>Portrait & cutout</h2>'+options('imageMask','Photo mask',l.imageMask||'none',Object.entries(THUMBNAIL_IMAGE_MASKS))
     +number('imageGlow','Outer glow',l.imageGlow??0,0,60)+color('glowColor','Glow color',l.glowColor||'#ffc23b')+number('fadeBottom','Fade bottom edge',l.fadeBottom??0,0,1,.05)
     +check('imageShadow','Photo shadow',!!l.imageShadow)+(l.imageShadow?color('imageShadowColor','Shadow color',l.imageShadowColor||'#000000')+number('imageShadowBlur','Shadow softness',l.imageShadowBlur??22,0,80)+'<div class="t-two">'+number('imageShadowX','Horizontal offset',l.imageShadowX??0,-60,60)+number('imageShadowY','Vertical offset',l.imageShadowY??10,-60,60)+'</div>':'')
     +'<p class="t-help">Outlines and glows follow transparent PNG edges. A photo mask crops the image; it does not remove its background.</p>'
@@ -208,9 +220,9 @@ function portraitFields(l){
 function textFields(l){
   const options=(key,title,value,choices)=>`<label>${title}<select data-field="${key}">${choices.map(([v,n])=>`<option value="${v}" ${v===value?'selected':''}>${n}</option>`).join('')}</select></label>`;
   return '<button type="button" data-edit-canvas class="t-full">Edit text on canvas</button><p class="t-help">Double-click the text in your design to type directly.</p>'
-    +'<div class="t-text-presets" role="group" aria-label="Text styles">'+Object.entries(THUMBNAIL_TEXT_PRESETS).map(([key,p])=>`<button type="button" data-text-preset="${key}">${p.name}</button>`).join('')+'</div>'
-    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label>`+textEffectFields(l)+'<h2>Typography</h2><label>Find a font / ফন্ট খুঁজুন<input id="tFontSearch" type="search" placeholder="বাংলা, Anek, Atma…"></label>'+fontPickerHtml('tFont','Font / ফন্ট',l.font,{preferredGroup:5,extraFonts:(project.fonts||[]).map(f=>f.name)})
-    +'<div class="t-two">'+number('fontSize','Text size',l.fontSize,8,400)+color('color','Text color',l.color)+'</div>'
+    +'<div class="t-text-presets" role="group" aria-label="Text styles">'+Object.entries(THUMBNAIL_TEXT_PRESETS).map(([key,p])=>`<button type="button" data-text-preset="${key}"><canvas width="240" height="76" aria-hidden="true"></canvas><span>${esc(p.name)}</span></button>`).join('')+'</div>'
+    +`<label>Text<textarea data-field="text" maxlength="500">${esc(l.text)}</textarea></label>`+textColorFields(l)+textEffectFields(l)+'<h2>Typography</h2><label>Find a font / ফন্ট খুঁজুন<input id="tFontSearch" type="search" placeholder="বাংলা, Anek, Atma…"></label>'+fontPickerHtml('tFont','Font / ফন্ট',l.font,{preferredGroup:5,extraFonts:(project.fonts||[]).map(f=>f.name)})
+    +number('fontSize','Text size',l.fontSize,8,400)
     +'<div class="t-two">'+options('weight','Weight',String(l.weight),[[400,'Regular'],[600,'Semibold'],[700,'Bold'],[800,'Extra bold']].map(([v,n])=>[String(v),n]))+options('align','Alignment',l.align,[['left','Left'],['center','Center'],['right','Right']])+'</div>'
     +'<div class="t-two">'+options('verticalAlign','Vertical alignment',l.verticalAlign||'middle',[['top','Top'],['middle','Middle'],['bottom','Bottom']])+options('textCase','Letter case',l.textCase||'none',[['none','As typed'],['upper','UPPERCASE'],['lower','lowercase']])+'</div>'
     +'<div class="t-two">'+number('lineHeight','Line spacing',l.lineHeight??1.1,.7,2.5,.05)+number('letterSpacing','Letter spacing',l.letterSpacing??0,-5,30,.25)+'</div>'
@@ -243,7 +255,7 @@ function renderInspector(){
     else html+=color('fill','Shape color',l.fill==='transparent'?'#b6f36e':l.fill)+`<label class="t-chk"><input data-no-fill type="checkbox" ${l.fill==='transparent'?'checked':''}>Outline only</label>`;
     if(isThumbnailArrow(l)||l.type==='element'&&THUMBNAIL_ELEMENTS[l.element].group==='arrows')html+=arrowFields(l);
     if(['element','arrow','rect','circle'].includes(l.type))html+=objectEffectFields(l);
-    if(!['element','texture'].includes(l.type))html+='<h2>Outline</h2><div class="t-two">'+color('stroke','Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
+    if(!['element','texture'].includes(l.type))html+='<h2>'+(l.type==='image'?'Frame border':'Outline')+'</h2><div class="t-two">'+color('stroke',l.type==='image'?'Border color':'Outline color',l.stroke)+number('strokeWidth','Width',l.strokeWidth,0,30)+'</div>';
     html+='<h2>Position & size</h2><div class="t-two">'+number('x','Horizontal (%)',l.x,-100,200,.1)+number('y','Vertical (%)',l.y,-100,200,.1)+number('w','Width (%)',l.w,1,300,.1)+number('h','Height (%)',l.h,1,300,.1)+'</div>'
       +(l.type==='text'?'':number('rotation','Rotation',l.rotation,-180,180))+(l.type==='texture'?'':number('opacity','Opacity',l.opacity,0,1,.05))+check('locked','Lock layer on canvas',!!l.locked)
       +'<div class="t-actions"><button type="button" data-layer-action="front">To front</button><button type="button" data-layer-action="back">To back</button><button type="button" data-layer-action="duplicate">Duplicate</button><button type="button" data-layer-action="delete" class="t-danger">Delete</button></div>'
@@ -273,7 +285,7 @@ function renderInspector(){
       });
       box.querySelectorAll('[data-text-rotate]').forEach(button=>button.onclick=()=>{checkpoint();const angle=Number(button.dataset.textRotate);l.rotation=angle?clamp(l.rotation+angle,-180,180):0;changed();});
       box.querySelectorAll('[data-text-shear]').forEach(button=>button.onclick=()=>{checkpoint();Object.assign(l,THUMBNAIL_TEXT_SHEAR_PRESETS[button.dataset.textShear].style);changed();});
-      box.querySelectorAll('[data-text-preset]').forEach(button=>button.onclick=()=>{checkpoint();const {rotation,...effects}=THUMBNAIL_TEXT_EFFECT_PRESETS.reset.style;Object.assign(l,effects,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();});
+      box.querySelectorAll('[data-text-preset]').forEach(button=>{paintTextPreset(button,button.dataset.textPreset);button.onclick=()=>{checkpoint();const {rotation,...effects}=THUMBNAIL_TEXT_EFFECT_PRESETS.reset.style;Object.assign(l,effects,THUMBNAIL_TEXT_PRESETS[button.dataset.textPreset].style);loadFont(l.font).then(draw);changed();};});
       box.querySelectorAll('[data-text-place]').forEach(button=>button.onclick=()=>{
         checkpoint();const [vertical,horizontal]=button.dataset.textPlace.split('-'),angle=l.rotation*Math.PI/180,b=thumbnailLayerBox(project,l);
         const width=(Math.abs(Math.cos(angle))*b.w+Math.abs(Math.sin(angle))*b.h)/project.width*100,height=(Math.abs(Math.sin(angle))*b.w+Math.abs(Math.cos(angle))*b.h)/project.height*100;
@@ -282,6 +294,7 @@ function renderInspector(){
       });
     }
     const replace=box.querySelector('[data-replace-image]');if(replace)replace.onclick=()=>{imageTarget=l.id;$('#tImageFile').click();};
+    box.querySelectorAll('[data-image-outline]').forEach(button=>button.onclick=()=>{checkpoint();const style=button.dataset.imageOutline;if(style==='none')l.cutoutOutline=0;else{l.cutoutOutline=l.cutoutOutline||6;l.cutoutColor={white:'#ffffff',dark:'#15151e',gold:'#ffd166'}[style];}changed();});
     const noFill=box.querySelector('[data-no-fill]');if(noFill)noFill.onchange=()=>{checkpoint();l.fill=noFill.checked?'transparent':'#b6f36e';changed();};
     box.querySelectorAll('[data-layer-action]').forEach(button=>button.onclick=()=>layerAction(button.dataset.layerAction));
   }
@@ -301,6 +314,7 @@ function renderInspector(){
         if(THUMBNAIL_ELEMENTS[value]?.group==='arrows')Object.assign(object,thumbnailArrowDefaults(value));
       }
       object[field]=value;
+      if(object.type==='text'&&field==='color'){object.textFill='solid';const fill=box.querySelector('[data-field="textFill"]');if(fill)fill.value='solid';}
       if(field==='arrowCurve'&&object.arrowPoints)Object.assign(object,fitThumbnailArrow(project,object,object.arrowPoints));
       if(input.type==='range'){const output=input.closest('label')?.querySelector('output');if(output)output.value=displayValue+(input.dataset.unit||'');const proxy=box.querySelector(`[data-proxy-field="${key}"]`);if(proxy)proxy.value=displayValue;}
       if(commit){editing=false;changed();}else{draw();renderLayers();updateHistory();revision++;$('#tSaveState').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
@@ -316,7 +330,7 @@ function groupInspectorSections(box){
   for(const child of [...box.children]){
     if(child.tagName==='H2'){
       const title=child.textContent,key=(current()?.type||'canvas')+':'+title,section=document.createElement('details'),summary=document.createElement('summary');
-      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text effects','Typography','Arrow path','Portrait & cutout','Photo looks','Photo crop','Headline readability'].includes(title);summary.textContent=title;
+      section.className='t-inspector-section';section.open=inspectorSections.get(key)??['Text fill','PNG outline','Text effects','Typography','Arrow path','Portrait & cutout','Photo looks','Photo crop','Headline readability'].includes(title);summary.textContent=title;
       body=document.createElement('div');body.className='t-inspector-section-body';section.append(summary,body);child.replaceWith(section);
       section.ontoggle=()=>{if(section.isConnected)inspectorSections.set(key,section.open);};
     }else if(child.classList.contains('t-actions'))body=null;
@@ -464,8 +478,7 @@ $('#tAddSubtitle').onclick=()=>addText('subtitle');$('#tAddCaption').onclick=()=
 $('#tTextLanguage').onchange=e=>{checkpoint();project.language=e.target.value;changed();toast(project.language==='bn'?'নতুন লেখা ও লেআউটে বাংলা ব্যবহার হবে।':'New text and layouts will use English.');};
 $('#tBanglaStyles').innerHTML=Object.entries(THUMBNAIL_TEXT_PRESETS).filter(([,p])=>p.lang==='bn').map(([key,p])=>`<button type="button" data-add-bangla-style="${key}"><canvas width="320" height="100" aria-hidden="true"></canvas><span>${esc(p.name)}</span></button>`).join('');
 $$('[data-add-bangla-style]').forEach(button=>{
-  const preset=THUMBNAIL_TEXT_PRESETS[button.dataset.addBanglaStyle],preview=()=>{const c=button.querySelector('canvas'),context=c.getContext('2d'),l=thumbnailLayer('text',{...preset.style,text:preset.sample,align:'center'});context.clearRect(0,0,c.width,c.height);context.save();context.translate(160,50);context.lineWidth=l.strokeWidth*.35;context.strokeStyle=l.stroke;drawThumbnailText(context,l,{w:300,h:84},.35);context.restore();};
-  preview();loadFont(preset.style.font).then(preview);button.onclick=()=>{addText(button.dataset.addBanglaStyle);};
+  paintTextPreset(button,button.dataset.addBanglaStyle);button.onclick=()=>{addText(button.dataset.addBanglaStyle);};
 });
 function renderFontLibrary(){
   const fill=(selector,fonts)=>{$(selector).innerHTML=fonts.map(name=>`<button type="button" data-use-font="${esc(name)}"><strong style="font-family:${esc(fontStack(name))}" lang="bn">বাংলার গল্প</strong><span>${esc(name)}</span></button>`).join('');};
@@ -475,8 +488,8 @@ function renderFontLibrary(){
 $('.t-font-library').ontoggle=e=>{if(e.target.open)loadFonts(Object.keys(BUNDLED_BANGLA_FONTS)).then(draw);};
 $('#tUploadFont').onclick=()=>$('#tFontFile').click();
 $('#tFontFile').onchange=async e=>{const file=e.target.files?.[0],version=generation;e.target.value='';if(!file)return;try{const {font,fonts}=await importThumbnailFont(file,project);if(version!==generation)return;checkpoint();project.fonts=fonts;if(current()?.type==='text')current().font=font.name;renderFontLibrary();changed();toast('Font added and saved in this project.');}catch(error){toast(error.message);}};
-$('#tTextStyles').innerHTML=['editorial','kicker'].map(key=>`<button type="button" data-add-text-style="${key}" style="font-family:${THUMBNAIL_TEXT_PRESETS[key].style.font};${key==='editorial'?'font-size:20px':'letter-spacing:2px;font-size:11px'}">${key==='editorial'?'Editorial title':'SMALL LABEL'}</button>`).join('');
-$$('[data-add-text-style]').forEach(button=>button.onclick=()=>addText(button.dataset.addTextStyle));
+$('#tTextStyles').innerHTML=Object.entries(THUMBNAIL_TEXT_PRESETS).filter(([key,p])=>!p.lang&&!['headline','subtitle','caption'].includes(key)).map(([key,p])=>`<button type="button" data-add-text-style="${key}"><canvas width="320" height="100" aria-hidden="true"></canvas><span>${esc(p.name)}</span></button>`).join('');
+$$('[data-add-text-style]').forEach(button=>{paintTextPreset(button,button.dataset.addTextStyle);button.onclick=()=>addText(button.dataset.addTextStyle);});
 $('#tTextStyles').insertAdjacentHTML('afterend','<h2>Creative text</h2><div class="t-effect-presets">'+['arc','wave','sunset','depth','chrome'].map(key=>`<button type="button" data-add-text-effect="${key}"><span class="t-effect-sample t-effect-sample-${key}" aria-hidden="true">Aa</span>${THUMBNAIL_TEXT_EFFECT_PRESETS[key].name}</button>`).join('')+'</div>');
 $$('[data-add-text-effect]').forEach(button=>button.onclick=()=>{
   const preset=THUMBNAIL_TEXT_EFFECT_PRESETS[button.dataset.addTextEffect];addLayer('text',{...THUMBNAIL_TEXT_PRESETS.headline.style,...preset.style,text:'Your headline',name:preset.name,w:68,h:32,align:'center'});

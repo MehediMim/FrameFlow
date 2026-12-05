@@ -170,8 +170,13 @@ summary{cursor:pointer}
 .t-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:16px;margin:16px 0;border-top:1px solid var(--ff-border)}
 .t-actions button{font-size:11px}
 .t-danger{color:#efa59e}
-.t-text-presets{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 17px}
-.t-text-presets button{font-size:10px;min-height:29px;padding:5px 8px}
+.t-text-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 17px;max-height:280px;overflow:auto}
+.t-text-presets button{font-size:10px;min-width:0;padding:0 0 6px;overflow:hidden;background:linear-gradient(135deg,#2c3039,#171a20)}
+.t-text-presets canvas{display:block;width:100%;height:auto}
+.t-text-presets span{display:block;padding:0 4px}
+#tTextStyles>button{padding:0 0 8px;overflow:hidden;background:linear-gradient(135deg,#2c3039,#171a20)}
+#tTextStyles canvas{display:block;width:100%;height:auto}
+#tTextStyles span{font-size:12px}
 .t-effect-links{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}.t-effect-links button{flex:1 0 auto;min-height:30px;padding:7px 6px;font-size:11px;white-space:nowrap;background:transparent}
 .t-effect-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}.t-effect-presets>button{min-width:0;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 6px}
 .t-effect-sample{display:block;font:800 28px/1.4 Arial;color:var(--ff-text)}.t-effect-sample-arc{transform:rotate(-8deg)}.t-effect-sample-wave{transform:skewY(-10deg)}

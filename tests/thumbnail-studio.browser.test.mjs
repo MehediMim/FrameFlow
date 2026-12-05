@@ -308,17 +308,43 @@ try {
   const localFonts=await evaluate(`(async()=>{const F=await import('./fonts.mjs'),B=await import('./assets/fonts/bangla/catalog.mjs');const result=await F.loadFonts(Object.keys(B.BUNDLED_BANGLA_FONTS));return{loaded:result.every(Boolean),families:Object.keys(B.BUNDLED_BANGLA_FONTS).filter(name=>[...document.fonts].some(face=>face.family.replace(/^['"]|['"]$/g,'')===name&&face.status==='loaded'))};})()`);
   assert.equal(localFonts.loaded,true);assert.equal(localFonts.families.length,11,'all bundled Bangla families load without Google Fonts');
   await click('#tTextButton');await change('#tTextLanguage','bn');await settle();
-  assert.equal(await evaluate(`document.querySelectorAll('[data-add-bangla-style]').length`),10);
+  const presetKeys=await evaluate(`(async()=>{const {THUMBNAIL_TEXT_PRESETS:P}=await import('./thumbnail-text.mjs');return Object.keys(P);})()`);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-add-bangla-style]').length`),16);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-add-text-style] canvas').length`),8,'English styles have rendered previews');
   for(const key of ['bnGold','bnWhite','bnCrisis','bnRed','bnDocumentary','bnPoster','bnRounded','bnHand','bnSubtitle','bnCaption']){
     await click(`[data-add-bangla-style="${key}"]`);await settle();const text=(await stored()).layers.at(-1);assert.match(text.text,/[\u0980-\u09ff]/);assert.equal(text.letterSpacing,0,'Bangla presets preserve connected glyphs');
   }
   await click('[data-add-bangla-style="bnGold"]');await change('[data-field="text"]','রাষ্ট্রশক্তির দ্বন্দ্ব ও স্বাধীনতা');await settle();
+  for(const key of presetKeys){
+    await click(`[data-text-preset="${key}"]`);await settle();const before=await stored(),layer=before.layers.at(-1);
+    assert.equal(layer.text,'রাষ্ট্রশক্তির দ্বন্দ্ব ও স্বাধীনতা','style changes preserve the wording');
+    const beforePixels=await evaluate(`document.querySelector('#tCanvas').toDataURL()`);
+    await change('[data-field="color"]','#00e5a0');await settle();const after=await stored(),colored=after.layers.at(-1);
+    assert.equal(colored.color,'#00e5a0');assert.equal(colored.textFill,'solid',key+' main color overrides gradient fill');
+    assert.equal(colored.depth3d,layer.depth3d,'recoloring preserves 3D');
+    assert.notEqual(await evaluate(`document.querySelector('#tCanvas').toDataURL()`),beforePixels,key+' recolors visible text pixels');
+    const ink=await evaluate(`(async()=>{const {drawThumbnailText}=await import('./thumbnail-text.mjs'),l=${JSON.stringify(colored)},c=document.createElement('canvas');c.width=640;c.height=240;const ctx=c.getContext('2d');ctx.translate(320,120);ctx.lineWidth=l.strokeWidth*.5;ctx.strokeStyle=l.stroke;drawThumbnailText(ctx,l,{w:600,h:200},.5);const d=ctx.getImageData(0,0,640,240).data;let count=0;for(let i=0;i<d.length;i+=4)if(d[i]<30&&d[i+1]>190&&d[i+2]>120&&d[i+3]>200)count++;return count;})()`);
+    assert.ok(ink>100,key+' draws the chosen color inside the glyphs');
+    if(key==='bnGold'){await click('#tUndo');await settle();assert.deepEqual(await stored(),before,'recolor is one undo step');await click('#tRedo');await settle();assert.deepEqual(await stored(),after);await click(`[data-select="${colored.id}"]`);}
+  }
+  await click('[data-text-preset="bnIce"]');await change('[data-field="gradientStart"]','#ff00cc');await change('[data-field="gradientEnd"]','#3300aa');await settle();assert.equal((await stored()).layers.at(-1).textFill,'linear','gradient colors stay independently editable');
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-stylish-text.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  await click('[data-text-preset="bnGold"]');
   await click('[data-open-text-section="Skew, shear & stretch"]');await click('[data-text-shear="poster"]');await change('[data-proxy-field="textScaleX"]',135);await change('[data-proxy-field="textScaleY"]',125);await settle();
   const banglaBeforeUpload=await stored();await click('#tUploadFont');await upload('#tFontFile',resolve(workspace,'assets/fonts/bangla/Alkatra[wght].ttf'));await settle();
   await waitFor(`document.querySelector('#tUploadedFonts [data-use-font]')!==null`);await settle();
   assert.equal((await stored()).fonts.length,1);assert.ok((await stored()).fonts[0].source.startsWith('data:font/ttf;base64,'),'custom font bytes are embedded in the project');
   assert.equal((await stored()).layers.at(-1).font,(await stored()).fonts[0].name);
   await click('#tUndo');await settle();assert.deepEqual(await stored(),banglaBeforeUpload,'font import is one undo step');await click('#tRedo');await settle();
+  const transparentPNG=await evaluate(`(()=>{const c=document.createElement('canvas');c.width=c.height=100;const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(50,50,30,0,Math.PI*2);ctx.fill();return c.toDataURL();})()`),pngFixture=join(profile,'transparent.png');await writeFile(pngFixture,Buffer.from(transparentPNG.split(',')[1],'base64'));
+  await click('#tPhotosButton');await click('#tAddImage');await upload('#tImageFile',pngFixture);await waitFor(`document.querySelector('[data-image-outline="white"]')!==null`);await settle();
+  assert.equal(await evaluate(`document.querySelector('[data-field="cutoutOutline"]').closest('details').open`),true,'PNG outline controls are visible for regular image uploads');
+  for(const [look,color]of [['white','#ffffff'],['dark','#15151e'],['gold','#ffd166']]){await click(`[data-image-outline="${look}"]`);await settle();const l=(await stored()).layers.at(-1);assert.equal(l.cutoutOutline,6);assert.equal(l.cutoutColor,color);}
+  await change('[data-field="cutoutOutline"]',12);await change('[data-field="cutoutColor"]','#00ff00');await settle();const outlined=await stored();
+  await click('[data-image-outline="none"]');await settle();assert.equal((await stored()).layers.at(-1).cutoutOutline,0);await click('#tUndo');await settle();assert.deepEqual(await stored(),outlined,'outline removal can be undone');
+  const silhouettePixels=await evaluate(`(async()=>{const M=await import('./thumbnail-project.mjs'),R=await import('./thumbnail-renderer.mjs'),p=M.newThumbnailProject('blank');p.width=p.height=1280;p.background.color='#000000';p.layers=[M.thumbnailLayer('image',{source:${JSON.stringify(transparentPNG)},x:50,y:50,w:7.8125,h:7.8125,cutoutOutline:10,cutoutColor:'#00ff00'})];await R.prepareThumbnailImages(p);const c=document.createElement('canvas');c.width=c.height=1280;const ctx=c.getContext('2d'),pixel=(x,y)=>[...ctx.getImageData(x,y,1,1).data];R.drawThumbnail(ctx,p);const outlined=pixel(678,640),corner=pixel(672,672);p.layers[0].cutoutColor='#ff0000';R.drawThumbnail(ctx,p);const recolored=pixel(678,640);p.layers[0].cutoutOutline=0;R.drawThumbnail(ctx,p);return{outlined,corner,recolored,removed:pixel(678,640)};})()`);
+  assert.ok(silhouettePixels.outlined[1]>100&&silhouettePixels.outlined[0]<20,'outline paints along PNG alpha edges');assert.deepEqual(silhouettePixels.corner,[0,0,0,255],'outline does not draw a rectangular border');assert.ok(silhouettePixels.recolored[0]>100&&silhouettePixels.recolored[1]<20,'outline color updates cached pixels');assert.deepEqual(silhouettePixels.removed,[0,0,0,255]);
+  await writeFile(join(tmpdir(),'frameflow-thumbnail-png-outline.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   const cutoutFixture=join(profile,'portrait.svg');await writeFile(cutoutFixture,'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><ellipse cx="200" cy="130" rx="90" ry="110" fill="#efbd83"/><path d="M65 600V350Q65 240 200 240T335 350V600Z" fill="#1c5267"/></svg>');
   await click('#tPhotosButton');await click('#tAddPortrait');await upload('#tImageFile',cutoutFixture);await waitFor(`document.querySelector('[data-field="cutoutOutline"]')!==null`);await settle();
   assert.equal((await stored()).layers.at(-1).cutoutOutline,5);assert.equal((await stored()).layers.at(-1).imageShadow,true);
